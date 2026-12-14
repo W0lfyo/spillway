@@ -12,8 +12,8 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 |---|---|---|---|
 | 0 | Research, idea choice, project docs, git init | ✅ done (2026-12-14) | 1 |
 | 1 | Tooling and technical spike | ✅ done (2026-12-15) | 1 |
-| 2 | UX sketches (front first) | ⏳ mockups drafted in `docs/mockups/index.html`, awaiting user validation | 1 |
-| 3 | Simulated fund environment (contracts) | ⬜ | 1–2 |
+| 2 | UX sketches (front first) | ✅ done (2026-12-15), mockups in `docs/mockups/index.html` | 1 |
+| 3 | Simulated fund environment (contracts) | ⏳ next | 1–2 |
 | 4 | Spillway vault core (contracts) | ⬜ | 2 |
 | 5 | Testnet deploy, one-command demo, README v1: **MVP submittable** | ⬜ | 1 |
 | 6 | Web app, live on GitHub Pages | ⬜ | 2 |

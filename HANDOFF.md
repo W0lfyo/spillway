@@ -1,6 +1,6 @@
 # HANDOFF.md: current state for the next session
 
-_Last updated: 2026-12-15, end of session 2 ("Spillway: step 1, tooling and spike")._
+_Last updated: 2026-12-15, end of session 3 (step 2, UX mockups)._
 
 ## State
 - **Done:**
@@ -35,9 +35,11 @@ _Last updated: 2026-12-15, end of session 2 ("Spillway: step 1, tooling and spik
 - Stellar Skills plugin (`stellar-dev`) installed on 2026-12-15: use its skills (`stellar-dev:smart-contracts`, `stellar-dev:dapp`, `stellar-dev:assets`, ...) and the Stellar Docs MCP before writing Stellar code.
 
 ## Next task
-1. **PLAN.md step 2:** mockups drafted in `docs/mockups/index.html` (4 screens, dark and light). Wait for the user feedback, iterate, then validate the visual style (colours, logo). No real UI code before validation.
+1. **PLAN.md step 3: simulated fund environment** (`nav-oracle`, `redemption-desk`, `test-usd`; extend `mock-fund`). Rust integration test subscribe → redeem → settle. Use `stellar-dev:smart-contracts` and the Stellar Docs MCP first.
 
-**Recommended model for the next session: Sonnet, medium effort** (mockups). Go back to Opus, high effort, for step 3 (contracts).
+**Step 2 result:** mockups in `docs/mockups/index.html` (4 screens, light theme by default, dark toggle). The user delegated the style choice: sober fintech look. The front gets a real polish pass in step 6 and step 9 (a nice front helps first impressions with judges).
+
+**Recommended model for the next session: Opus, high effort** (contracts).
 
 ## Message to paste in the new conversation
 ```
