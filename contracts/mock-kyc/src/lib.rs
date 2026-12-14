@@ -10,13 +10,18 @@
 //! with [`RWAError::IdentityVerificationFailed`] when the account is not on
 //! the allowlist, which reverts the whole token operation.
 //!
+//! **Testnet only:** when the admin turns it on, any account can add itself
+//! with [`MockKyc::self_verify`], so that the demo can use fresh throwaway
+//! accounts. This stands for "the investor completed the issuer's KYC" and
+//! must not exist in a real registry.
+//!
 //! A real deployment would use OpenZeppelin's claim-based identity verifier
 //! (identity registry storage plus claim topics and issuers) instead.
 #![no_std]
 
 use soroban_sdk::{
-    contract, contractevent, contractimpl, contracttype, panic_with_error, Address, Env, Symbol,
-    Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, Address,
+    Env, Symbol, Vec,
 };
 use stellar_access::access_control::{self as access_control, AccessControl};
 use stellar_macros::only_admin;
@@ -33,6 +38,17 @@ const VERIFIED_TTL_THRESHOLD: u32 = VERIFIED_TTL_EXTEND - 17_280;
 enum DataKey {
     /// `true` when the account has passed (simulated) KYC.
     Verified(Address),
+    /// `true` when [`MockKyc::self_verify`] is open (instance storage).
+    SelfVerifyEnabled,
+}
+
+/// Errors returned by the registry.
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum MockKycError {
+    /// [`MockKyc::self_verify`] is turned off.
+    SelfVerifyDisabled = 1,
 }
 
 /// Emitted when an account is added to or removed from the allowlist.
@@ -44,6 +60,14 @@ pub struct VerificationSet {
     pub account: Address,
     /// The new status.
     pub verified: bool,
+}
+
+/// Emitted when the admin opens or closes [`MockKyc::self_verify`].
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SelfVerifySet {
+    /// The new setting.
+    pub enabled: bool,
 }
 
 /// The simulated KYC registry contract.
@@ -73,6 +97,56 @@ impl MockKyc {
             e.storage().persistent().remove(&key);
         }
         VerificationSet { account, verified }.publish(e);
+    }
+
+    /// Opens (`enabled = true`) or closes [`MockKyc::self_verify`].
+    ///
+    /// Requires the admin's authorization. Closed by default.
+    /// Emits [`SelfVerifySet`].
+    #[only_admin]
+    pub fn set_self_verify_enabled(e: &Env, enabled: bool) {
+        e.storage()
+            .instance()
+            .set(&DataKey::SelfVerifyEnabled, &enabled);
+        e.storage()
+            .instance()
+            .extend_ttl(VERIFIED_TTL_THRESHOLD, VERIFIED_TTL_EXTEND);
+        SelfVerifySet { enabled }.publish(e);
+    }
+
+    /// Returns `true` when [`MockKyc::self_verify`] is open.
+    pub fn self_verify_enabled(e: &Env) -> bool {
+        e.storage()
+            .instance()
+            .get(&DataKey::SelfVerifyEnabled)
+            .unwrap_or(false)
+    }
+
+    /// **Testnet only (SIMULATED KYC).** Adds `account` to the allowlist.
+    /// Stands for "this investor completed the issuer's KYC", so that the
+    /// demo can use fresh accounts.
+    ///
+    /// Requires `account`'s authorization.
+    /// Emits [`VerificationSet`].
+    ///
+    /// # Errors
+    ///
+    /// [`MockKycError::SelfVerifyDisabled`] when the admin has not opened it.
+    pub fn self_verify(e: &Env, account: Address) {
+        account.require_auth();
+        if !Self::self_verify_enabled(e) {
+            panic_with_error!(e, MockKycError::SelfVerifyDisabled);
+        }
+        let key = DataKey::Verified(account.clone());
+        e.storage().persistent().set(&key, &true);
+        e.storage()
+            .persistent()
+            .extend_ttl(&key, VERIFIED_TTL_THRESHOLD, VERIFIED_TTL_EXTEND);
+        VerificationSet {
+            account,
+            verified: true,
+        }
+        .publish(e);
     }
 
     /// Returns `true` when `account` is on the allowlist.

@@ -192,5 +192,6 @@ https://github.com/briwylde08/stellar-hackathon-faq dates from February 2025 and
 - [x] Which OZ `stellar-contracts` release works with `soroban-sdk` 30.0.0? None on crates.io yet (0.8.0 and v0.9.0-rc.1 target sdk 28). `main` commit `a3725b8` (2026-12-14) is the first on sdk 30; we pin it (decision 0001).
 - [ ] Is the name "Spillway" free in crypto or fintech? (before step 9)
 - [x] Faucet stablecoin or Circle testnet USDC: our own `test-usd` faucet token; the vault accepts any SEP-41 token (decision 0002).
+- [x] How to simulate the issuer side (NAV, redemption window, gate)? SEP-40-shaped NAV oracle, a redemption desk with T+1, forward pricing and a 10% daily gate (decision 0003).
 - [ ] Can a DoraHacks BUIDL be edited after it is first submitted? (step 5)
 - [ ] Does Templar Precept or XOXNO already offer RWA exits? (their pages refused to load; recheck before step 9)

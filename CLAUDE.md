@@ -45,11 +45,13 @@ Every new session: read this file, then `PLAN.md`, then `HANDOFF.md`. `RESEARCH.
 contracts/            Cargo workspace
   spillway-vault/     the product: LP vault, instant exit, T+1 redemption queue
   mock-fund/          simulated gated fund share token (OZ RWA token, dOVN)
-  mock-kyc/           simulated KYC registry (identity verifier allowlist)
+  sep40/              shared SEP-40 price feed types and client (no contract)
+  mock-kyc/           simulated KYC registry (allowlist, testnet-only self_verify)
   mock-compliance/    simulated compliance contract (OZ compliance, modules optional)
   nav-oracle/         simulated issuer NAV feed (with timestamps)
   redemption-desk/    simulated issuer redemption window (T+1, daily gate)
   test-usd/           faucet stablecoin for the demo (decision 0002)
+  integration-tests/  shared test fixture (FundEnv) and cross-contract scenarios, never deployed
 apps/web/             front end
 scripts/              deploy.ts, demo.ts (the one-command demo)
 deployments/          testnet.json: contract IDs written by deploy.ts

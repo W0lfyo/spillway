@@ -975,6 +975,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8e04e2fd2b8188ea827b32ef11de88377086d690286ab35747ef7f9bf3ccb590"
 
 [[package]]
+name = "integration-tests"
+version = "0.1.0"
+dependencies = [
+ "mock-compliance",
+ "mock-fund",
+ "mock-kyc",
+ "nav-oracle",
+ "redemption-desk",
+ "sep40",
+ "soroban-sdk",
+ "test-usd",
+]
+
+[[package]]
 name = "itertools"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1230,6 +1244,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nav-oracle"
+version = "0.1.0"
+dependencies = [
+ "sep40",
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-macros",
+]
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1428,6 +1452,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "redemption-desk"
+version = "0.1.0"
+dependencies = [
+ "mock-compliance",
+ "mock-fund",
+ "mock-kyc",
+ "nav-oracle",
+ "sep40",
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-contract-utils",
+ "stellar-macros",
+ "test-usd",
+]
+
+[[package]]
 name = "ref-cast"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1525,6 +1565,13 @@ name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+
+[[package]]
+name = "sep40"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
 
 [[package]]
 name = "serde"
@@ -2032,6 +2079,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "test-usd"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "stellar-access",
+ "stellar-macros",
+ "stellar-tokens",
 ]
 
 [[package]]

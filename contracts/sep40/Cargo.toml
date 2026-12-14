@@ -1,0 +1,15 @@
+[package]
+name = "sep40"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "SEP-40 price feed types and client, shared by the NAV oracle and its consumers"
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }

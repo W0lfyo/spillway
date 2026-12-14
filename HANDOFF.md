@@ -1,45 +1,47 @@
 # HANDOFF.md: current state for the next session
 
-_Last updated: 2026-12-15, end of session 3 (step 2, UX mockups)._
+_Last updated: 2026-12-15, end of session 4 (step 3, simulated fund environment)._
 
 ## State
 - **Done:**
   - step 0: research, idea (**Spillway**), project docs, local git repo;
-  - step 1, complete; the repo is public at https://github.com/W0lfyo/spillway (`origin`, branch `main`):
-    - Stellar CLI 30.0.1 installed (winget);
-    - Stellar Docs MCP added to Claude Code (user scope; active in new conversations);
-    - Cargo workspace `contracts/` with three simulated contracts: `mock-fund` (OZ RWA token, dOVN), `mock-kyc` (allowlist identity verifier), `mock-compliance` (OZ compliance, no module);
-    - 12 unit tests pass, `cargo clippy --all-targets -- -D warnings` is clean;
-    - the three contracts are deployed on testnet, with a KYC, a mint and a rejected transfer to an unverified account (`docs/DEPLOYMENTS.md`).
+  - step 1: tooling, OZ spike, three contracts deployed on testnet (`docs/DEPLOYMENTS.md`); repo public at https://github.com/W0lfyo/spillway (`origin`, branch `main`);
+  - step 2: UX mockups in `docs/mockups/index.html` (validated; sober fintech look, light theme by default);
+  - step 3: simulated fund environment (decision 0003):
+    - `sep40`: shared SEP-40 types (`Asset`, `PriceData`) and `PriceFeedClient`; no contract;
+    - `nav-oracle`: issuer NAV feed, SEP-40 read side, `publisher` role, strictly increasing ledger timestamps, 30-record history, `publish_accrued(asset, apy_bps)` for daily NAV growth;
+    - `test-usd`: OZ fungible token, `faucet` (≤ 1,000,000 tUSD per call, self only) and `mint` (`minter` role);
+    - `redemption-desk`: `subscribe` (instant, at NAV), `request_redemption` (T+1, 10% daily gate on the supply snapshot, rejected above the gate), `settle` (anyone; forward pricing: needs a NAV published after the request; fails if the reserve is short), `set_schedule`, pause, views `config`, `request`, `gate_remaining`, `quote_redemption`, `reserve`, `next_request_id`;
+    - `mock-kyc`: `self_verify` (testnet only, off by default, `set_self_verify_enabled`);
+    - `integration-tests`: `FundEnv` fixture (deploys and wires everything, NAV 1.0, T+1, 10% gate) and 4 scenarios in `tests/fund_lifecycle.rs`.
+  - Checks: `cargo test` 70 tests pass; `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt` applied; `stellar contract build` builds the six contracts (19–42 KB).
 - **Not done yet:**
-  - no `test-usd`, NAV oracle, redemption desk or vault yet;
-  - no CI, no scripts, no web app.
+  - the new contracts are **not deployed** (step 5 deploys everything with `scripts/deploy.ts`);
+  - no vault, no CI, no scripts, no web app.
 
 ## Decisions taken
-- Everything from session 1 still holds (see PLAN.md and CLAUDE.md).
-- **OpenZeppelin pinned to git commit `a3725b8`** with `soroban-sdk` 30.0.0: no crates.io release supports sdk 30 yet. `docs/decisions/0001-openzeppelin-version.md`.
-- **Build with `stellar contract build`**: sdk 30 refuses a plain `cargo build --target wasm32v1-none`. `cargo test` and `cargo clippy` work normally.
-- **Demo stablecoin: our own `test-usd` faucet token**; the vault will accept any SEP-41 token (so Circle USDC works by configuration). `docs/decisions/0002-demo-stablecoin.md`.
-- **Separate crates** for the simulated KYC and compliance (a Soroban contract cannot call itself, so the token needs them as separate contracts).
-- **Git email:** the user keeps `dev.wolfyo@gmail.com` for public commits (it is a dedicated dev address).
-- **Disk space is limited** (about 39 GB free): the cargo target dir lives at `C:/Users/nicol/.spillway-target`, set by the gitignored `contracts/.cargo/config.toml`. Clean up after experiments.
-- `test_snapshots/` folders written by `cargo test` are gitignored.
+- Everything from earlier sessions still holds (PLAN.md, CLAUDE.md, decisions 0001 and 0002).
+- **Decision 0003** (simulated fund environment): SEP-40 shape for the NAV, instant subscription, forward pricing at settlement, daily gate rejects (no partial deferral), desk pays from its own tUSD reserve (issuer tops it up with `test-usd.mint`), `self_verify` for demo onboarding, short settlement delay on testnet (about a minute, stated in the README).
+- **Wiring** (as in `FundEnv::new` and the future `deploy.ts`): bind the fund in compliance; `kyc.set_verified(desk)`; `fund.grant_role(desk, "manager", admin)`; publish a first NAV.
+- `#[only_admin]` checks the admin's signature; the `caller` argument of `pause`/`unpause` is informational (OZ pattern). Tests check admin auth with `set_auths(&[])`.
+- In tests, `e.events().all()` and `e.auths()` only show the **last** top-level call: assert them right after the call under test.
+- Git email: `dev.wolfyo@gmail.com` for public commits. Disk space is limited: cargo target dir at `C:/Users/nicol/.spillway-target` (gitignored `contracts/.cargo/config.toml`).
 
 ## Testnet identities (Stellar CLI keystore, `C:\Users\nicol\.config\stellar\identity\`, never in git)
 - `spillway-deployer`: `GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ`, admin and manager of the spike contracts.
 - `spillway-stranger`: an unverified account used to show a rejected transfer.
-- CLI aliases: `spillway-kyc`, `spillway-compliance`, `spillway-fund`.
+- CLI aliases: `spillway-kyc`, `spillway-compliance`, `spillway-fund` (step 1 spike; step 5 redeploys everything).
 
 ## Open problems and questions
-- The OZ audits cover released versions, not commit `a3725b8`: say so in `docs/SECURITY.md` (step 7). Switch to a crates.io release if one ships on sdk 30 before the deadline.
-- Stellar Skills plugin (`stellar-dev`) installed on 2026-12-15: use its skills (`stellar-dev:smart-contracts`, `stellar-dev:dapp`, `stellar-dev:assets`, ...) and the Stellar Docs MCP before writing Stellar code.
+- OZ audits cover released versions, not commit `a3725b8`: say so in `docs/SECURITY.md` (step 7).
+- **For the vault (step 4):** when the vault calls `desk.request_redemption(vault, shares)`, the desk's nested `fund.transfer(vault, desk, shares)` needs the vault's auth for a call it does not make directly → use `e.authorize_as_current_contract(...)` for that sub-invocation. Same pattern for any nested token pull.
+- The vault reads the NAV through `sep40::PriceFeedClient` (`lastprice`, `decimals`) and the gate through `desk.gate_remaining()`.
+- Use the Stellar Skills plugin (`stellar-dev:smart-contracts`, see its `testing.md` for proptest/fuzz) and the Stellar Docs MCP before writing Stellar code.
 
 ## Next task
-1. **PLAN.md step 3: simulated fund environment** (`nav-oracle`, `redemption-desk`, `test-usd`; extend `mock-fund`). Rust integration test subscribe → redeem → settle. Use `stellar-dev:smart-contracts` and the Stellar Docs MCP first.
+1. **PLAN.md step 4: Spillway vault core** (`contracts/spillway-vault`): OZ Vault (ERC-4626) for LP shares, async LP withdraw queue, `quote_exit` / `instant_exit` with eligibility + NAV guard + caps, keeper `submit_redemptions` / `settle`, accounting, roles, pause, events, typed errors. Integration test of the full scenario on top of `integration_tests::FundEnv` (LP deposit → holder exit → submit → T+1 → settle → LP withdraw with profit). Check the OZ vault module at `a3725b8` first (`packages/tokens/src/vault`, `examples/fungible-vault`).
 
-**Step 2 result:** mockups in `docs/mockups/index.html` (4 screens, light theme by default, dark toggle). The user delegated the style choice: sober fintech look. The front gets a real polish pass in step 6 and step 9 (a nice front helps first impressions with judges).
-
-**Recommended model for the next session: Opus, high effort** (contracts).
+**Recommended model for the next session: Opus, high effort** (contracts). Step 4 is planned for 2 sessions; plan mode at the start is worth it (vault accounting is the core of the product).
 
 ## Message to paste in the new conversation
 ```

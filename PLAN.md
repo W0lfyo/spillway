@@ -13,8 +13,8 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 | 0 | Research, idea choice, project docs, git init | ✅ done (2026-12-14) | 1 |
 | 1 | Tooling and technical spike | ✅ done (2026-12-15) | 1 |
 | 2 | UX sketches (front first) | ✅ done (2026-12-15), mockups in `docs/mockups/index.html` | 1 |
-| 3 | Simulated fund environment (contracts) | ⏳ next | 1–2 |
-| 4 | Spillway vault core (contracts) | ⬜ | 2 |
+| 3 | Simulated fund environment (contracts) | ✅ done (2026-12-15), decision 0003 | 1 |
+| 4 | Spillway vault core (contracts) | ⏳ next | 2 |
 | 5 | Testnet deploy, one-command demo, README v1: **MVP submittable** | ⬜ | 1 |
 | 6 | Web app, live on GitHub Pages | ⬜ | 2 |
 | 7 | Quality pass (tests, fuzz, CI, docs) | ⬜ | 1–2 |
@@ -56,7 +56,9 @@ Then agree on a visual style: colours, typography, logo.
 
 **Done when:** the user has validated the mockups. No real UI code before that.
 
-## Step 3: Simulated fund environment (1–2 sessions, Opus high effort)
+## Step 3: Simulated fund environment (1–2 sessions, Opus high effort) ✅
+
+**Result (2026-12-15):** new crates `sep40` (shared SEP-40 types), `nav-oracle`, `test-usd`, `redemption-desk` (subscribe, T+1 redemption with forward pricing, 10% daily gate), `integration-tests` (shared `FundEnv` fixture + 4 cross-contract scenarios); `mock-kyc` gained a testnet-only `self_verify`. 70 tests pass, clippy clean, all six contracts build to Wasm (19–42 KB). Design choices in `docs/decisions/0003-simulated-fund-environment.md`. Not deployed yet (step 5 deploys everything with `deploy.ts`).
 
 These contracts stand in for the real-world parts that do not exist on testnet. Every one is labelled "simulated" in the code and README.
 

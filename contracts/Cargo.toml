@@ -1,6 +1,15 @@
 [workspace]
 resolver = "2"
-members = ["mock-fund", "mock-kyc", "mock-compliance"]
+members = [
+    "sep40",
+    "mock-kyc",
+    "mock-compliance",
+    "mock-fund",
+    "nav-oracle",
+    "test-usd",
+    "redemption-desk",
+    "integration-tests",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -19,8 +28,13 @@ stellar-contract-utils = { git = "https://github.com/OpenZeppelin/stellar-contra
 stellar-macros = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "a3725b841f2209cb686e7597258b71e852c928f1" }
 stellar-tokens = { git = "https://github.com/OpenZeppelin/stellar-contracts", rev = "a3725b841f2209cb686e7597258b71e852c928f1" }
 
+sep40 = { path = "sep40" }
 mock-kyc = { path = "mock-kyc" }
 mock-compliance = { path = "mock-compliance" }
+mock-fund = { path = "mock-fund" }
+nav-oracle = { path = "nav-oracle" }
+test-usd = { path = "test-usd" }
+redemption-desk = { path = "redemption-desk" }
 
 [profile.release]
 opt-level = "z"

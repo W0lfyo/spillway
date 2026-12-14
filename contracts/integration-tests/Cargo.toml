@@ -1,0 +1,22 @@
+[package]
+name = "integration-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Cross-contract scenarios and a shared test fixture (never deployed)"
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+sep40 = { workspace = true }
+mock-kyc = { workspace = true }
+mock-compliance = { workspace = true }
+mock-fund = { workspace = true }
+nav-oracle = { workspace = true }
+test-usd = { workspace = true }
+redemption-desk = { workspace = true }
