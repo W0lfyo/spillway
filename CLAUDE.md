@@ -25,7 +25,7 @@ Every new session: read this file, then `PLAN.md`, then `HANDOFF.md`. `RESEARCH.
 | Layer | Choice |
 |---|---|
 | Network | Stellar **testnet**, Protocol 30 "Bell" |
-| Contracts | Rust, `soroban-sdk` 30.0.0, target `wasm32v1-none`, OpenZeppelin Stellar Contracts (RWA token / SEP-57, Vault / ERC-4626, access control, pausable). The exact OZ version compatible with sdk 30 is confirmed in PLAN step 1. |
+| Contracts | Rust, `soroban-sdk` 30.0.0, target `wasm32v1-none`, OpenZeppelin Stellar Contracts (RWA token / SEP-57, Vault / ERC-4626, access control, pausable). OZ is pinned to git commit `a3725b8` (first commit on sdk 30, no crates.io release yet): see `docs/decisions/0001-openzeppelin-version.md`. Build contracts with `stellar contract build`, not plain `cargo build`. |
 | CLI | Stellar CLI 30.0.1 |
 | Scripts and demo | Node 22.12 or later (26 installed), TypeScript, `@stellar/stellar-sdk` 17.4.0, TS bindings generated with `stellar contract bindings typescript` |
 | Web app | Vite + React + TypeScript, Stellar Wallets Kit, plus a "demo mode" with throwaway testnet accounts. Static deploy (GitHub Pages). |
@@ -35,18 +35,21 @@ Every new session: read this file, then `PLAN.md`, then `HANDOFF.md`. `RESEARCH.
 - Windows 11, Git Bash and PowerShell.
 - `rustc` 1.100.0 with `wasm32v1-none`, VS Build Tools 18.
 - Node 26.13.1 and npm 11.20, git 2.56, Docker 29.8 (usable for a local Stellar network via `stellar/quickstart`).
-- **Missing:** Stellar CLI and `gh`.
-- The repo lives in OneDrive. If cargo hits file-lock errors, set `CARGO_TARGET_DIR` to a folder outside OneDrive.
+- Stellar CLI 30.0.1 installed 2026-12-15 (`C:\Program Files (x86)\Stellar CLI`). **Missing:** `gh`.
+- **Disk space is limited** (about 39 GB free on 2026-12-15): keep caches small, clean up after experiments.
+- The repo lives in OneDrive. The cargo target dir is set outside OneDrive by `contracts/.cargo/config.toml` (gitignored, local only) to `C:/Users/nicol/.spillway-target`.
 
 ## Repository layout (target)
 
 ```
 contracts/            Cargo workspace
   spillway-vault/     the product: LP vault, instant exit, T+1 redemption queue
-  mock-fund/          simulated gated fund (OZ RWA token + mock identity registry + compliance)
+  mock-fund/          simulated gated fund share token (OZ RWA token, dOVN)
+  mock-kyc/           simulated KYC registry (identity verifier allowlist)
+  mock-compliance/    simulated compliance contract (OZ compliance, modules optional)
   nav-oracle/         simulated issuer NAV feed (with timestamps)
   redemption-desk/    simulated issuer redemption window (T+1, daily gate)
-  test-usd/           faucet stablecoin for the demo (unless Circle testnet USDC is chosen)
+  test-usd/           faucet stablecoin for the demo (decision 0002)
 apps/web/             front end
 scripts/              deploy.ts, demo.ts (the one-command demo)
 deployments/          testnet.json: contract IDs written by deploy.ts

@@ -1,46 +1,51 @@
 # HANDOFF.md: current state for the next session
 
-_Last updated: 2026-12-14, end of session 1 ("Spillway: research and project setup")._
+_Last updated: 2026-12-15, end of session 2 ("Spillway: step 1, tooling and spike")._
 
 ## State
 - **Done:**
-  - research in two rounds (see RESEARCH.md);
-  - idea chosen: **Spillway**, instant exits for gated tokenized funds on Stellar;
-  - CLAUDE.md, PLAN.md, RESEARCH.md, SUBMISSION_CHECKLIST.md written;
-  - local git repo initialised on `main`, with a first commit.
+  - step 0: research, idea (**Spillway**), project docs, local git repo;
+  - step 1 (except the push):
+    - Stellar CLI 30.0.1 installed (winget);
+    - Stellar Docs MCP added to Claude Code (user scope; active in new conversations);
+    - Cargo workspace `contracts/` with three simulated contracts: `mock-fund` (OZ RWA token, dOVN), `mock-kyc` (allowlist identity verifier), `mock-compliance` (OZ compliance, no module);
+    - 12 unit tests pass, `cargo clippy --all-targets -- -D warnings` is clean;
+    - the three contracts are deployed on testnet, with a KYC, a mint and a rejected transfer to an unverified account (`docs/DEPLOYMENTS.md`).
 - **Not done yet:**
-  - no code;
-  - Stellar CLI not installed;
-  - no GitHub remote;
-  - nothing deployed.
+  - no GitHub remote, so nothing is pushed (waiting on the user, see below);
+  - no `test-usd`, NAV oracle, redemption desk or vault yet;
+  - no CI, no scripts, no web app.
 
 ## Decisions taken
-- **Product scope:**
-  - LP vault, instant exit at a guarded NAV, T+1 redemption queue with a simulated issuer desk;
-  - the simulated fund is an OZ RWA (SEP-57) token with a mock KYC registry.
-- **Simulated on testnet, and said so in the README:** the fund, KYC, NAV feed and redemption desk.
-- **Stack:** soroban-sdk 30.0.0, OpenZeppelin Stellar Contracts, Stellar CLI 30.0.1, TypeScript with stellar-sdk 17.4.0, Vite + React web app, GitHub Pages, GitHub Actions.
-- **No AI agent and no ZK in the core:** they would be gadget-like and risky here (RESEARCH.md §5).
-- **The project stays in the OneDrive folder** (the user's choice). If cargo hits file locks, use `CARGO_TARGET_DIR` outside OneDrive.
-- **`HACKATHON_BRIEF.md` is gitignored:** it holds the user's personal details and the organisers' text. It stays local.
-- **Never add `Co-Authored-By` lines to commits.**
+- Everything from session 1 still holds (see PLAN.md and CLAUDE.md).
+- **OpenZeppelin pinned to git commit `a3725b8`** with `soroban-sdk` 30.0.0: no crates.io release supports sdk 30 yet. `docs/decisions/0001-openzeppelin-version.md`.
+- **Build with `stellar contract build`**: sdk 30 refuses a plain `cargo build --target wasm32v1-none`. `cargo test` and `cargo clippy` work normally.
+- **Demo stablecoin: our own `test-usd` faucet token**; the vault will accept any SEP-41 token (so Circle USDC works by configuration). `docs/decisions/0002-demo-stablecoin.md`.
+- **Separate crates** for the simulated KYC and compliance (a Soroban contract cannot call itself, so the token needs them as separate contracts).
+- **Git email:** the user keeps `dev.wolfyo@gmail.com` for public commits (it is a dedicated dev address).
+- **Disk space is limited** (about 39 GB free): the cargo target dir lives at `C:/Users/nicol/.spillway-target`, set by the gitignored `contracts/.cargo/config.toml`. Clean up after experiments.
+- `test_snapshots/` folders written by `cargo test` are gitignored.
+
+## Testnet identities (Stellar CLI keystore, `C:\Users\nicol\.config\stellar\identity\`, never in git)
+- `spillway-deployer`: `GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ`, admin and manager of the spike contracts.
+- `spillway-stranger`: an unverified account used to show a rejected transfer.
+- CLI aliases: `spillway-kyc`, `spillway-compliance`, `spillway-fund`.
 
 ## Open problems and questions
-- The OZ `stellar-contracts` release compatible with soroban-sdk 30 is unconfirmed (step 1).
-- Faucet stablecoin or Circle testnet USDC (step 1; default: faucet).
-- The git email configured on this machine is a personal address, so it will be public in commits once pushed. The user may switch to their GitHub noreply address before the first push (see the step 1 notes).
+- **User action:** create the empty public GitHub repo `spillway`, then we add the remote and push. Assumed URL: `https://github.com/W0lfyo/spillway` (it is in `contracts/Cargo.toml`, so fix it if the handle differs).
+- The OZ audits cover released versions, not commit `a3725b8`: say so in `docs/SECURITY.md` (step 7). Switch to a crates.io release if one ships on sdk 30 before the deadline.
+- Optional: the Stellar Skills plugin (`/plugin marketplace add stellar/stellar-dev-skill`, then `/plugin install stellar-dev@stellar-dev`). The user must type these commands.
 
-## Next task: PLAN.md step 1 (tooling and technical spike)
-1. Ask permission, then install Stellar CLI 30.0.1. Optionally the Stellar Skills plugin and the Stellar Docs MCP.
-2. The user creates the empty public GitHub repo `spillway`. Before the first push, decide on the git email (personal or noreply).
-3. Create the Cargo workspace skeleton. Confirm the OZ version. Deploy a minimal OZ RWA token on testnet.
+## Next task
+1. Finish step 1: push to GitHub once the repo exists.
+2. **PLAN.md step 2: UX sketches (front first).** Static HTML mockups of landing, Instant exit, Provide liquidity and Vault dashboard, then agree on the visual style. No real UI code before the user validates.
 
-**Recommended model for the next session: Opus, high effort.**
+**Recommended model for the next session: Sonnet, medium effort** (mockups). Go back to Opus, high effort, for step 3 (contracts).
 
 ## Message to paste in the new conversation
 ```
 We are continuing the Spillway project (Stellar Hacks: Full Orbit hackathon, deadline 29/12/2026 21:00 Paris).
 Read CLAUDE.md, then PLAN.md, then HANDOFF.md (and RESEARCH.md if needed).
-Then run the next unfinished step of PLAN.md (step 1: tooling and technical spike).
+Then run the next unfinished step of PLAN.md.
 Remember: talk to me in French, ask me before any install, tell me exactly what I need to do on my side.
 ```
