@@ -103,6 +103,8 @@ docs/                 architecture, security model, decision records, deployment
 
 ## Session organisation (Claude Code)
 
+**Name every conversation.** At the start of a session, rename it (desktop app session title) to `Spillway · Étape N : <short topic in French>`, for example `Spillway · Étape 4 : vault`, so the user can tell sessions apart.
+
 **When to switch conversations.** Claude tells the user to open a new conversation when:
 - the context gets heavy;
 - a PLAN.md step ends;
