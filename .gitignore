@@ -1,0 +1,32 @@
+# Local-only reference (personal details + organiser text)
+HACKATHON_BRIEF.md
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.secret
+*.key
+.stellar/
+
+# Rust
+target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+coverage/
+*.log
+.vite/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code local settings
+.claude/settings.local.json
