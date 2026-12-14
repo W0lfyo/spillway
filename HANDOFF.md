@@ -32,7 +32,7 @@ _Last updated: 2026-12-15, end of session 2 ("Spillway: step 1, tooling and spik
 
 ## Open problems and questions
 - The OZ audits cover released versions, not commit `a3725b8`: say so in `docs/SECURITY.md` (step 7). Switch to a crates.io release if one ships on sdk 30 before the deadline.
-- The user is installing the Stellar Skills plugin (`/plugin marketplace add stellar/stellar-dev-skill`, then `/plugin install stellar-dev@stellar-dev`). The user must type these commands.
+- Stellar Skills plugin (`stellar-dev`) installed on 2026-12-15: use its skills (`stellar-dev:smart-contracts`, `stellar-dev:dapp`, `stellar-dev:assets`, ...) and the Stellar Docs MCP before writing Stellar code.
 
 ## Next task
 1. **PLAN.md step 2: UX sketches (front first).** Static HTML mockups of landing, Instant exit, Provide liquidity and Vault dashboard, then agree on the visual style. No real UI code before the user validates.
