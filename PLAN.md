@@ -11,7 +11,7 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 | # | Step | Status | Sessions |
 |---|---|---|---|
 | 0 | Research, idea choice, project docs, git init | ✅ done (2026-12-14) | 1 |
-| 1 | Tooling and technical spike | 🟡 done except GitHub push (2026-12-15) | 1 |
+| 1 | Tooling and technical spike | ✅ done (2026-12-15) | 1 |
 | 2 | UX sketches (front first) | ⏳ next | 1 |
 | 3 | Simulated fund environment (contracts) | ⬜ | 1–2 |
 | 4 | Spillway vault core (contracts) | ⬜ | 2 |
@@ -26,9 +26,9 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 ## Step 0: Research and project setup ✅
 - Done: research (RESEARCH.md), shortlist in two rounds, Spillway chosen, CLAUDE.md, PLAN.md, HANDOFF.md, SUBMISSION_CHECKLIST.md, git repo initialised.
 
-## Step 1: Tooling and technical spike (1 session, Opus high effort): 🟡 done except the push
+## Step 1: Tooling and technical spike (1 session, Opus high effort) ✅
 
-**Result (2026-12-15):** Stellar CLI 30.0.1 installed; workspace `contracts/` with `mock-fund`, `mock-kyc`, `mock-compliance` (12 tests, clippy clean); OZ pinned to `a3725b8` (decision 0001); `test-usd` faucet chosen (decision 0002); the three contracts deployed on testnet, with a mint and a rejected transfer (`docs/DEPLOYMENTS.md`). Left: the user creates the GitHub repo, then we push.
+**Result (2026-12-15):** Stellar CLI 30.0.1 installed; workspace `contracts/` with `mock-fund`, `mock-kyc`, `mock-compliance` (12 tests, clippy clean); OZ pinned to `a3725b8` (decision 0001); `test-usd` faucet chosen (decision 0002); the three contracts deployed on testnet, with a mint and a rejected transfer (`docs/DEPLOYMENTS.md`). Pushed to https://github.com/W0lfyo/spillway.
 
 **Do:**
 - Ask the user, then install **Stellar CLI 30.0.1** (`winget install --id Stellar.StellarCLI`, falling back to `cargo install --locked stellar-cli --version 30.0.1`). Check it with `stellar --version`.
@@ -42,7 +42,7 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 **Done when:**
 - `stellar contract build` (sdk 30 refuses a plain `cargo build` to wasm) and `cargo test` pass on the skeleton. ✅
 - One contract is deployed on testnet and its ID is recorded. ✅
-- The repo is pushed to GitHub.
+- The repo is pushed to GitHub. ✅
 
 ## Step 2: UX sketches, front first (1 session, Sonnet medium effort)
 

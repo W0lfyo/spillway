@@ -5,14 +5,13 @@ _Last updated: 2026-12-15, end of session 2 ("Spillway: step 1, tooling and spik
 ## State
 - **Done:**
   - step 0: research, idea (**Spillway**), project docs, local git repo;
-  - step 1 (except the push):
+  - step 1, complete; the repo is public at https://github.com/W0lfyo/spillway (`origin`, branch `main`):
     - Stellar CLI 30.0.1 installed (winget);
     - Stellar Docs MCP added to Claude Code (user scope; active in new conversations);
     - Cargo workspace `contracts/` with three simulated contracts: `mock-fund` (OZ RWA token, dOVN), `mock-kyc` (allowlist identity verifier), `mock-compliance` (OZ compliance, no module);
     - 12 unit tests pass, `cargo clippy --all-targets -- -D warnings` is clean;
     - the three contracts are deployed on testnet, with a KYC, a mint and a rejected transfer to an unverified account (`docs/DEPLOYMENTS.md`).
 - **Not done yet:**
-  - no GitHub remote, so nothing is pushed (waiting on the user, see below);
   - no `test-usd`, NAV oracle, redemption desk or vault yet;
   - no CI, no scripts, no web app.
 
@@ -32,13 +31,11 @@ _Last updated: 2026-12-15, end of session 2 ("Spillway: step 1, tooling and spik
 - CLI aliases: `spillway-kyc`, `spillway-compliance`, `spillway-fund`.
 
 ## Open problems and questions
-- **User action:** create the empty public GitHub repo `spillway`, then we add the remote and push. Assumed URL: `https://github.com/W0lfyo/spillway` (it is in `contracts/Cargo.toml`, so fix it if the handle differs).
 - The OZ audits cover released versions, not commit `a3725b8`: say so in `docs/SECURITY.md` (step 7). Switch to a crates.io release if one ships on sdk 30 before the deadline.
-- Optional: the Stellar Skills plugin (`/plugin marketplace add stellar/stellar-dev-skill`, then `/plugin install stellar-dev@stellar-dev`). The user must type these commands.
+- The user is installing the Stellar Skills plugin (`/plugin marketplace add stellar/stellar-dev-skill`, then `/plugin install stellar-dev@stellar-dev`). The user must type these commands.
 
 ## Next task
-1. Finish step 1: push to GitHub once the repo exists.
-2. **PLAN.md step 2: UX sketches (front first).** Static HTML mockups of landing, Instant exit, Provide liquidity and Vault dashboard, then agree on the visual style. No real UI code before the user validates.
+1. **PLAN.md step 2: UX sketches (front first).** Static HTML mockups of landing, Instant exit, Provide liquidity and Vault dashboard, then agree on the visual style. No real UI code before the user validates.
 
 **Recommended model for the next session: Sonnet, medium effort** (mockups). Go back to Opus, high effort, for step 3 (contracts).
 
