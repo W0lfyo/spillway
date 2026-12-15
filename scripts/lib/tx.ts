@@ -1,0 +1,120 @@
+/**
+ * Sends transactions and keeps a journal of every hash, so each script can
+ * print an explorer link per transaction and a summary at the end.
+ */
+import { TransactionBuilder, type xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
+import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
+import type { Actor } from "./accounts.ts";
+import { explorer, NETWORK, server } from "./network.ts";
+
+export interface TxRecord {
+  label: string;
+  hash: string;
+  /** Ledger close time, in Unix seconds. */
+  closedAt: number;
+}
+
+/** Every transaction a script sent, in order. */
+export class Journal {
+  readonly records: TxRecord[] = [];
+
+  constructor(private readonly log: (line: string) => void = console.log) {}
+
+  add(label: string, hash: string, closedAt: number): TxRecord {
+    const record = { label, hash, closedAt };
+    this.records.push(record);
+    this.log(`    ✔ ${label}`);
+    this.log(`      ${explorer.tx(hash)}`);
+    return record;
+  }
+}
+
+export interface Sent<T> {
+  result: T;
+  record: TxRecord;
+}
+
+/**
+ * Signs and sends a contract call simulated by a generated client, waits for
+ * it to land, and records it. Returns the call's result.
+ */
+export async function send<T>(journal: Journal, label: string, tx: AssembledTransaction<T>): Promise<Sent<T>> {
+  const sent = await tx.signAndSend().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${label}: ${describeContractError(message, tx) ?? message.split("\n")[0]}`);
+  });
+  const response = sent.getTransactionResponse;
+  const hash = sent.sendTransactionResponse?.hash;
+  if (!hash || response?.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    throw new Error(`${label}: transaction did not succeed (${response?.status ?? "not sent"})`);
+  }
+  const record = journal.add(label, hash, response.createdAt);
+  return { result: sent.result, record };
+}
+
+/**
+ * Names the contract error in an error message, for example
+ * `Error(Contract, #304) IdentityVerificationFailed`, using the error table
+ * of the client that built `tx`. Returns undefined when there is none.
+ */
+export function describeContractError(message: string, tx: AssembledTransaction<unknown>): string | undefined {
+  const code = /Error\(Contract, #(\d+)\)/.exec(message)?.[1];
+  if (code === undefined) return undefined;
+  const name = tx.options.errorTypes?.[Number(code)]?.message;
+  return name ? `Error(Contract, #${code}): ${name}` : `Error(Contract, #${code})`;
+}
+
+/**
+ * Simulates a call that must be refused and returns the contract error it
+ * was refused with. Throws if the simulation succeeds.
+ */
+export async function expectRefusal(build: () => Promise<AssembledTransaction<unknown>>): Promise<string> {
+  let tx: AssembledTransaction<unknown> | undefined;
+  try {
+    tx = await build();
+    const result = tx.result;
+    // The SDK returns known contract errors as an `Err` value instead of throwing.
+    if (result instanceof Err) {
+      const name = result.unwrapErr().message;
+      const code = Object.entries(tx.options.errorTypes ?? {}).find(([, e]) => e.message === name)?.[0];
+      return code ? `Error(Contract, #${code}): ${name}` : name;
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return (tx && describeContractError(message, tx)) ?? message.split("\n")[0] ?? message;
+  }
+  throw new Error("expected the call to be refused, but its simulation succeeded");
+}
+
+/**
+ * Builds, simulates, signs and sends a transaction with one operation that
+ * is not a contract call through a client (for example a Wasm upload).
+ */
+export async function sendOperation(
+  journal: Journal,
+  label: string,
+  source: Actor,
+  operation: xdr.Operation,
+): Promise<TxRecord> {
+  const account = await server.getAccount(source.address);
+  const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
+    .addOperation(operation)
+    .setTimeout(60)
+    .build();
+  const prepared = await server.prepareTransaction(built);
+  prepared.sign(source.keypair);
+  const submitted = await server.sendTransaction(prepared);
+  if (submitted.status === "ERROR") {
+    throw new Error(`${label}: rejected by the network (${submitted.errorResult?.toXDR("base64") ?? "no detail"})`);
+  }
+  const final = await server.pollTransaction(submitted.hash, { attempts: 30 });
+  if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    throw new Error(`${label}: transaction did not succeed (${final.status})`);
+  }
+  return journal.add(label, submitted.hash, final.createdAt);
+}
+
+/** An operation that uploads a Wasm blob. */
+export function uploadWasmOperation(wasm: Buffer): xdr.Operation {
+  return Operation.uploadContractWasm({ wasm });
+}

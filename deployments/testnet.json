@@ -1,0 +1,112 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "updatedAt": "2026-12-15T00:44:46.719Z",
+  "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
+  "settings": {
+    "settlementDelaySeconds": 60,
+    "gateBps": 1000,
+    "selfVerify": true,
+    "vaultParams": {
+      "fee_bps": 20,
+      "max_nav_age": "93600",
+      "max_nav_jump_bps": 50,
+      "max_exit_per_tx": "500000000000",
+      "max_exit_per_holder_per_day": "1000000000000",
+      "max_exit_per_day": "2500000000000"
+    }
+  },
+  "wasm": {
+    "kyc": "68f6cd3a909cbdbc5fd73f2073dccce596a7bcdcb47db99ea71ce3cdce79eb89",
+    "compliance": "5f571831cc486dcf3430292b009005ae50be20c643cdadf5900b3f8568ace816",
+    "fund": "01f11f9d77a0cb873203e5f9ae75c7b8f193e49f94780b87b156d91ea9b83aaf",
+    "oracle": "0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815",
+    "usd": "99dad24499afcb143a102b678c80f465f6d02edcc4c26409a45e7482c547963c",
+    "desk": "7c62e3d59e5760e665ce03eb93f05c7a0df59ba4bb98cb0b39e9b6e551476034",
+    "vault": "70a5ed978c0d1f211acdb639842266aae3d18c55323ce5d0ae402b27dadb4661"
+  },
+  "contracts": {
+    "kyc": "CD64DS7PHJKQS4PS5FV5CW2LZGNM3PVQYBUX6UBFVL5472V35DNRYKZB",
+    "compliance": "CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2",
+    "fund": "CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ",
+    "oracle": "CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G",
+    "usd": "CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX",
+    "desk": "CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE",
+    "vault": "CDFQK3FIAUMYTAPJXYTW2QS5XF45TFQCD4HZLQGHUDIXJISSTSI2MJFN"
+  },
+  "transactions": [
+    {
+      "label": "upload mock_kyc.wasm",
+      "hash": "434c053cdca2741d144df714af766b0fc8ca7f301f76a5ee623c1524c75d6335"
+    },
+    {
+      "label": "upload nav_oracle.wasm",
+      "hash": "0f005145d27216721729deb1001e134891a17a096b6745e19a662fbc609537f6"
+    },
+    {
+      "label": "upload test_usd.wasm",
+      "hash": "0335099ecc88bd8e918f2b433cb76652c0ba4f56fa469546d5b244b920effc10"
+    },
+    {
+      "label": "upload redemption_desk.wasm",
+      "hash": "77f687a52ffc36b36e5ca70f203c805d3c623d32259819bef843aa4c09bd1366"
+    },
+    {
+      "label": "upload spillway_vault.wasm",
+      "hash": "b565362c50f11b3f4f5ee2c059f8258827d09b1ac85865ceaa7f55e0a6ed448d"
+    },
+    {
+      "label": "deploy mock-kyc → CD64DS7PHJKQS4PS5FV5CW2LZGNM3PVQYBUX6UBFVL5472V35DNRYKZB",
+      "hash": "46f728c0e0206bf59bc0fea5b8e6fc2a094e1aaf4cffdfde10457c549dddb25b"
+    },
+    {
+      "label": "deploy mock-compliance → CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2",
+      "hash": "9aad2804f774b16c6d9c5423635bb7d01b215fa2749154c5f789cdd25b730c58"
+    },
+    {
+      "label": "deploy mock-fund → CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ",
+      "hash": "4a10cb6e9e8e0865b0d50e53d39febb05dd1fd726a0dfed81ac5b19dcf7c4a9a"
+    },
+    {
+      "label": "deploy nav-oracle → CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G",
+      "hash": "6efae636554d9ac39ea54ddf3dec97baf09a665935a90eeaf8c951b8bc3b97c0"
+    },
+    {
+      "label": "deploy test-usd → CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX",
+      "hash": "48b6739b51f4c357cd336c4209907515b28debcbb5f0fa908abe86fde36ff0ee"
+    },
+    {
+      "label": "deploy redemption-desk → CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE",
+      "hash": "661709ec3d62e8e0164d1447cacc38b67e2ca0f1c0228486467f17adefda91a2"
+    },
+    {
+      "label": "deploy spillway-vault → CDFQK3FIAUMYTAPJXYTW2QS5XF45TFQCD4HZLQGHUDIXJISSTSI2MJFN",
+      "hash": "8f1eef3df7b8edc0d8e13f9d07d756537016fda564ebccc7a8efacef28fed26f"
+    },
+    {
+      "label": "compliance.bind_token(fund)",
+      "hash": "a97b080a3c2ad229d6c565fdc77477924983b24e5d60a24f82b4e0041e95fb6f"
+    },
+    {
+      "label": "kyc.set_verified(desk)",
+      "hash": "228b5db9e29ee93b33e8c5e45975bdaa1b2f02ea3dff41ca23a851262f3c9c81"
+    },
+    {
+      "label": "kyc.set_verified(vault)",
+      "hash": "a8e7abc600aed3f2a83ae5dcf69dbff1a1cb67de3af0fcf19a82484dfa6f50d3"
+    },
+    {
+      "label": "fund.grant_role(desk, manager)",
+      "hash": "a65d439efb7984c2d85debfbd78c9e2ec23a32c1dd07f80354eed14f875a06b5"
+    },
+    {
+      "label": "oracle.publish(NAV 1.0000000)",
+      "hash": "5495931d51aab4472e5eefa71e68a3b4677259f821ae9db346eb500e82a852fa"
+    },
+    {
+      "label": "kyc.set_self_verify_enabled(true)",
+      "hash": "e5458ef395c6e8cbf20c7c35b26c833d1114a77d37a2ff964136d98bf671f759"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "spillway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Spillway: instant exits for gated tokenized funds on Stellar",
+  "license": "MIT",
+  "repository": "github:W0lfyo/spillway",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "demo": "tsx scripts/demo.ts",
+    "deploy": "tsx scripts/deploy.ts",
+    "build:contracts": "stellar contract build --manifest-path contracts/Cargo.toml --out-dir deployments/wasm",
+    "bindings": "tsx scripts/bindings.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@spillway/contracts": "0.1.0",
+    "@stellar/stellar-sdk": "17.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3"
+  }
+}
