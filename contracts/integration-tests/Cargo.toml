@@ -20,3 +20,4 @@ mock-fund = { workspace = true }
 nav-oracle = { workspace = true }
 test-usd = { workspace = true }
 redemption-desk = { workspace = true }
+spillway-vault = { workspace = true }

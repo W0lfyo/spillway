@@ -8,6 +8,7 @@ members = [
     "nav-oracle",
     "test-usd",
     "redemption-desk",
+    "spillway-vault",
     "integration-tests",
 ]
 
@@ -35,6 +36,7 @@ mock-fund = { path = "mock-fund" }
 nav-oracle = { path = "nav-oracle" }
 test-usd = { path = "test-usd" }
 redemption-desk = { path = "redemption-desk" }
+spillway-vault = { path = "spillway-vault" }
 
 [profile.release]
 opt-level = "z"

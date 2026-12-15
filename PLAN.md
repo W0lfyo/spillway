@@ -14,8 +14,8 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 | 1 | Tooling and technical spike | ✅ done (2026-12-15) | 1 |
 | 2 | UX sketches (front first) | ✅ done (2026-12-15), mockups in `docs/mockups/index.html` | 1 |
 | 3 | Simulated fund environment (contracts) | ✅ done (2026-12-15), decision 0003 | 1 |
-| 4 | Spillway vault core (contracts) | ⏳ next | 2 |
-| 5 | Testnet deploy, one-command demo, README v1: **MVP submittable** | ⬜ | 1 |
+| 4 | Spillway vault core (contracts) | ✅ done (2026-12-15), decision 0004 | 1 (2 planned) |
+| 5 | Testnet deploy, one-command demo, README v1: **MVP submittable** | ⏳ next | 1 |
 | 6 | Web app, live on GitHub Pages | ⬜ | 2 |
 | 7 | Quality pass (tests, fuzz, CI, docs) | ⬜ | 1–2 |
 | 8 | Impact improvements (8a→8d) | ⬜ | 1–2 |
@@ -72,7 +72,9 @@ These contracts stand in for the real-world parts that do not exist on testnet. 
 
 **Done when:** unit tests pass for each contract, and a Rust integration test runs subscribe → redeem → settle.
 
-## Step 4: Spillway vault core (2 sessions, Opus high effort)
+## Step 4: Spillway vault core (2 sessions, Opus high effort) ✅
+
+**Result (2026-12-15, one session):** new crate `spillway-vault` (74 KB Wasm): OZ `FungibleVault` (ERC-4626) interface with our own valuation plugged into `VaultOverrides` (`SpillwayShares`), `quote_exit` / `instant_exit` (eligibility via the fund's identity verifier, NAV staleness and jump guards, slippage, three caps, free liquidity), keeper `submit_redemptions` / `settle`, LP queue `request_withdraw` / `claim` (FIFO, amount fixed at request), `guardian` pause that never blocks LP exits, bounded `set_params`. `SpillwayEnv` fixture and 36 new tests (`vault_lp`, `vault_exit`, `vault_keeper`, `vault_scenario`): 106 tests pass, clippy clean. Design in `docs/decisions/0004-vault-accounting.md`. Not deployed yet (step 5).
 
 **LP side:**
 - `deposit` gives vault shares, built on the OZ Vault (ERC-4626).

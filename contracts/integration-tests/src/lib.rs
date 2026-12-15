@@ -1,7 +1,8 @@
 //! Shared fixture for cross-contract tests: deploys the whole simulated fund
 //! environment (KYC, compliance, fund token, NAV oracle, test stablecoin,
 //! redemption desk) in a test [`Env`] and wires it the way
-//! `scripts/deploy.ts` does on testnet.
+//! `scripts/deploy.ts` does on testnet. [`SpillwayEnv`] adds the Spillway
+//! vault on top.
 //!
 //! This crate is test tooling only: it is never built to Wasm nor deployed.
 
@@ -16,6 +17,7 @@ use soroban_sdk::{
     testutils::{Address as _, Ledger as _},
     Address, Env, String,
 };
+use spillway_vault::{SpillwayVault, SpillwayVaultClient, VaultParams, GUARDIAN_ROLE};
 use test_usd::{TestUsd, TestUsdClient};
 
 /// One whole unit (7 decimals) of shares, tUSD or NAV.
@@ -148,5 +150,92 @@ impl FundEnv {
 impl Default for FundEnv {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Risk parameters used by the tests and the testnet deployment: 0.20% fee,
+/// NAV at most 26 hours old and within 0.5% of the previous one, caps of
+/// 50,000 / 100,000 / 250,000 tUSD.
+pub fn default_params() -> VaultParams {
+    VaultParams {
+        fee_bps: 20,
+        max_nav_age: 26 * 3_600,
+        max_nav_jump_bps: 50,
+        max_exit_per_tx: 50_000 * ONE,
+        max_exit_per_holder_per_day: 100_000 * ONE,
+        max_exit_per_day: 250_000 * ONE,
+    }
+}
+
+/// The simulated fund environment plus a Spillway vault, wired the way
+/// `scripts/deploy.ts` does it: the vault is on the fund's KYC allowlist and
+/// a `guardian` can pause it.
+pub struct SpillwayEnv {
+    pub base: FundEnv,
+    pub vault: SpillwayVaultClient<'static>,
+    /// Holds the vault's `guardian` role.
+    pub guardian: Address,
+}
+
+impl SpillwayEnv {
+    /// Deploys the fund environment and the vault with [`default_params`].
+    pub fn new() -> Self {
+        let base = FundEnv::new();
+        let vault_id = base.e.register(
+            SpillwayVault,
+            (
+                &base.issuer,
+                &base.fund.address,
+                &base.usd.address,
+                &base.oracle.address,
+                &base.desk.address,
+                default_params(),
+            ),
+        );
+        let vault = SpillwayVaultClient::new(&base.e, &vault_id);
+        base.kyc.set_verified(&vault_id, &true);
+        let guardian = Address::generate(&base.e);
+        vault.grant_role(&guardian, &GUARDIAN_ROLE, &base.issuer);
+        Self {
+            base,
+            vault,
+            guardian,
+        }
+    }
+
+    /// A liquidity provider (no KYC needed) who deposits `usd` tUSD. Returns
+    /// the LP's address.
+    pub fn lp(&self, usd: i128) -> Address {
+        let lp = Address::generate(&self.e);
+        self.usd.faucet(&lp, &usd);
+        self.vault.deposit(&usd, &lp, &lp, &lp);
+        lp
+    }
+
+    /// A verified fund holder who subscribed `usd` tUSD at the desk, so holds
+    /// `usd / NAV` fund shares.
+    pub fn holder(&self, usd: i128) -> Address {
+        let holder = self.verified_investor(usd);
+        self.desk.subscribe(&holder, &usd);
+        holder
+    }
+
+    /// The vault's tUSD balance.
+    pub fn vault_cash(&self) -> i128 {
+        self.usd.balance(&self.vault.address)
+    }
+}
+
+impl Default for SpillwayEnv {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl core::ops::Deref for SpillwayEnv {
+    type Target = FundEnv;
+
+    fn deref(&self) -> &FundEnv {
+        &self.base
     }
 }

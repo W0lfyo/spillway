@@ -1,0 +1,654 @@
+//! # Spillway vault
+//!
+//! Instant exits for gated tokenized funds. Holders of a tokenized
+//! money-market fund (an allowlisted SEP-57 / RWA token) can only leave
+//! through the issuer's redemption desk, which pays T+1 on business days and
+//! may gate large redemptions. Spillway is a liquidity vault that is itself
+//! an approved holder:
+//!
+//! - **Liquidity providers** deposit a stablecoin and receive LP shares
+//!   (`spLP`) through the standard [`FungibleVault`] (ERC-4626) interface.
+//! - **An eligible holder** sells fund shares to the vault at once with
+//!   [`SpillwayVault::instant_exit`], at a guarded NAV minus a small fee.
+//! - **A keeper** (anyone) sends the vault's fund shares to the desk with
+//!   [`SpillwayVault::submit_redemptions`] and collects the cash with
+//!   [`SpillwayVault::settle`].
+//! - LPs earn the exit fees plus the fund's yield while the shares wait for
+//!   redemption. An LP withdraws at once up to the free cash, or queues with
+//!   [`SpillwayVault::request_withdraw`] and is paid in order by
+//!   [`SpillwayVault::claim`].
+//!
+//! ## Guards on every instant exit
+//!
+//! 1. Eligibility: the fund's own identity verifier must accept the holder.
+//! 2. NAV: fresh (`max_nav_age`) and no jump above `max_nav_jump_bps` from
+//!    the previous NAV.
+//! 3. Caps: per transaction, per holder per day, per vault per day.
+//! 4. Liquidity: only cash not owed to queued LPs pays exits.
+//!
+//! ## Roles
+//!
+//! - `admin` (OpenZeppelin access control): parameters, roles, unpause.
+//! - `guardian` role: may pause. A pause stops deposits and instant exits
+//!   only; LP withdrawals, claims and the keeper functions stay open, so LPs
+//!   can always get their money out.
+#![no_std]
+
+mod accounting;
+mod guards;
+pub mod interfaces;
+mod storage;
+mod types;
+
+pub use accounting::{SpillwayShares, DECIMALS_OFFSET};
+pub use guards::{MAX_FEE_BPS, MAX_NAV_AGE, MAX_NAV_JUMP_BPS, MIN_NAV_AGE};
+pub use interfaces::DeskRequest;
+pub use types::{
+    DailyUsage, ExitQuote, OpenRedemption, QueueTotals, VaultConfig, VaultError, VaultParams,
+    WithdrawRequest,
+};
+
+use soroban_sdk::{
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contractevent, contractimpl, panic_with_error, symbol_short,
+    token::TokenClient,
+    vec, Address, Env, IntoVal, MuxedAddress, String, Symbol, Vec,
+};
+use stellar_access::access_control::{self as access_control, AccessControl};
+use stellar_contract_utils::{
+    math::{i128_fixed_point::mul_div_with_rounding, Rounding},
+    pausable::{self as pausable, Pausable},
+};
+use stellar_macros::{only_admin, when_not_paused};
+use stellar_tokens::{
+    fungible::{
+        total_supply::{decrease_total_supply, FungibleTotalSupply},
+        Base, FungibleToken,
+    },
+    vault::{FungibleVault, Vault},
+};
+
+use crate::guards::{add, BPS};
+use crate::interfaces::{DeskClient, FundClient, IdentityVerifierClient};
+
+/// Role allowed to pause the vault (next to the admin).
+pub const GUARDIAN_ROLE: Symbol = symbol_short!("guardian");
+/// Most desk redemptions the vault waits for at once.
+pub const MAX_OPEN_REDEMPTIONS: u32 = 16;
+
+/// Emitted for every instant exit.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InstantExit {
+    /// The holder who sold.
+    #[topic]
+    pub holder: Address,
+    /// Fund shares bought by the vault.
+    pub shares: i128,
+    /// NAV used.
+    pub nav: i128,
+    /// Value of the shares at NAV.
+    pub gross: i128,
+    /// Fee kept for the LPs.
+    pub fee: i128,
+    /// Stablecoin paid to the holder.
+    pub payout: i128,
+}
+
+/// Emitted when the vault sends fund shares to the desk.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RedemptionSubmitted {
+    /// The desk's request id.
+    #[topic]
+    pub id: u64,
+    /// Fund shares sent.
+    pub shares: i128,
+}
+
+/// Emitted when a desk redemption of the vault is settled.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RedemptionSettled {
+    /// The desk's request id.
+    #[topic]
+    pub id: u64,
+    /// Fund shares redeemed.
+    pub shares: i128,
+    /// Stablecoin received.
+    pub payout: i128,
+}
+
+/// Emitted when an LP queues a withdrawal.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WithdrawRequested {
+    /// The request id.
+    #[topic]
+    pub id: u64,
+    /// The LP whose shares were burned.
+    #[topic]
+    pub owner: Address,
+    /// The account paid at claim.
+    pub receiver: Address,
+    /// LP shares burned.
+    pub shares: i128,
+    /// Stablecoin owed.
+    pub assets: i128,
+}
+
+/// Emitted when a queued withdrawal is paid.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WithdrawClaimed {
+    /// The request id.
+    #[topic]
+    pub id: u64,
+    /// The account paid.
+    #[topic]
+    pub receiver: Address,
+    /// Stablecoin paid.
+    pub assets: i128,
+}
+
+/// Emitted when the admin changes the risk parameters.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ParamsUpdated {
+    /// The new parameters.
+    pub params: VaultParams,
+}
+
+/// The Spillway liquidity vault.
+#[contract]
+pub struct SpillwayVault;
+
+#[contractimpl]
+impl SpillwayVault {
+    /// Creates the vault.
+    ///
+    /// - `admin` sets parameters, grants roles and unpauses.
+    /// - `fund`, `asset`, `oracle` and `desk` are the gated fund share, the
+    ///   stablecoin, the fund's SEP-40 NAV feed and its redemption desk.
+    /// - `params` are the initial risk parameters.
+    ///
+    /// The vault must then be added to the fund's KYC allowlist, or it cannot
+    /// receive shares.
+    ///
+    /// # Errors
+    ///
+    /// [`VaultError::InvalidParameter`] when a parameter is out of bounds or
+    /// when the fund and the stablecoin do not have the same decimals.
+    pub fn __constructor(
+        e: &Env,
+        admin: Address,
+        fund: Address,
+        asset: Address,
+        oracle: Address,
+        desk: Address,
+        params: VaultParams,
+    ) {
+        guards::check_params(e, &params);
+        if TokenClient::new(e, &fund).decimals() != TokenClient::new(e, &asset).decimals() {
+            panic_with_error!(e, VaultError::InvalidParameter);
+        }
+        access_control::set_admin(e, &admin);
+        storage::set_config(
+            e,
+            &VaultConfig {
+                fund,
+                asset: asset.clone(),
+                oracle,
+                desk,
+            },
+        );
+        storage::set_params(e, &params);
+        Vault::set_asset(e, asset);
+        Vault::set_decimals_offset(e, DECIMALS_OFFSET);
+        Base::set_metadata(
+            e,
+            Vault::decimals(e),
+            String::from_str(e, "Spillway LP"),
+            String::from_str(e, "spLP"),
+        );
+        storage::bump_instance(e);
+    }
+
+    // ---------------------------------------------------------------- exits
+
+    /// Prices an instant exit of `shares` fund shares at the guarded NAV.
+    /// Changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`VaultError::InvalidAmount`] when `shares <= 0`, and the NAV guard
+    /// errors ([`VaultError::NoNav`], [`VaultError::NavStale`],
+    /// [`VaultError::NavJump`]).
+    pub fn quote_exit(e: &Env, shares: i128) -> ExitQuote {
+        quote(e, &storage::config(e), &storage::params(e), shares)
+    }
+
+    /// Sells `shares` fund shares to the vault at once. Returns the
+    /// stablecoin paid to `holder`.
+    ///
+    /// Requires `holder`'s authorization. The payout is the shares' value at
+    /// the guarded NAV, minus the exit fee, which stays in the vault for the
+    /// LPs. Emits [`InstantExit`].
+    ///
+    /// # Errors
+    ///
+    /// - [`VaultError::InvalidAmount`] when `shares <= 0` or the payout is 0.
+    /// - [`VaultError::NotEligible`] when the fund's identity verifier
+    ///   rejects `holder`.
+    /// - NAV guard errors (see [`SpillwayVault::quote_exit`]).
+    /// - [`VaultError::SlippageExceeded`] when the payout is below `min_out`.
+    /// - [`VaultError::InsufficientLiquidity`] when the free cash cannot pay.
+    /// - [`VaultError::TxCapExceeded`], [`VaultError::HolderCapExceeded`],
+    ///   [`VaultError::DailyCapExceeded`] above a cap.
+    /// - Pausable `EnforcedPause` when the vault is paused.
+    #[when_not_paused]
+    pub fn instant_exit(e: &Env, holder: Address, shares: i128, min_out: i128) -> i128 {
+        holder.require_auth();
+        let config = storage::config(e);
+        let params = storage::params(e);
+
+        // Checks.
+        check_eligible(e, &config, &holder);
+        let q = quote(e, &config, &params, shares);
+        if q.payout <= 0 {
+            panic_with_error!(e, VaultError::InvalidAmount);
+        }
+        if q.payout < min_out {
+            panic_with_error!(e, VaultError::SlippageExceeded);
+        }
+        if q.payout > accounting::free_liquidity(e) {
+            panic_with_error!(e, VaultError::InsufficientLiquidity);
+        }
+
+        // Effects.
+        guards::charge_caps(e, &holder, q.gross, &params);
+        storage::bump_instance(e);
+
+        // Interactions.
+        let vault = e.current_contract_address();
+        TokenClient::new(e, &config.fund).transfer(&holder, &vault, &shares);
+        TokenClient::new(e, &config.asset).transfer(&vault, &holder, &q.payout);
+
+        InstantExit {
+            holder,
+            shares,
+            nav: q.nav,
+            gross: q.gross,
+            fee: q.fee,
+            payout: q.payout,
+        }
+        .publish(e);
+        q.payout
+    }
+
+    /// Largest value (stablecoin at NAV) `holder` can exit now: the smallest
+    /// of the remaining caps and the free liquidity.
+    pub fn exit_capacity(e: &Env, holder: Address) -> i128 {
+        let params = storage::params(e);
+        guards::cap_room(e, &holder, &params).min(accounting::free_liquidity(e))
+    }
+
+    // --------------------------------------------------------------- keeper
+
+    /// Sends the vault's fund shares to the desk for redemption, up to what
+    /// is left of the desk's daily gate. Anyone can call it. Returns the
+    /// desk's request id.
+    ///
+    /// Emits [`RedemptionSubmitted`].
+    ///
+    /// # Errors
+    ///
+    /// - [`VaultError::NothingToSubmit`] when the vault holds no fund shares
+    ///   or the desk's gate is used up for today.
+    /// - [`VaultError::TooManyOpenRedemptions`] when
+    ///   [`MAX_OPEN_REDEMPTIONS`] desk requests are already open.
+    pub fn submit_redemptions(e: &Env) -> u64 {
+        let config = storage::config(e);
+        let vault = e.current_contract_address();
+        let desk = DeskClient::new(e, &config.desk);
+        let shares = TokenClient::new(e, &config.fund)
+            .balance(&vault)
+            .min(desk.gate_remaining());
+        if shares <= 0 {
+            panic_with_error!(e, VaultError::NothingToSubmit);
+        }
+        let mut open = storage::open_redemptions(e);
+        if open.len() >= MAX_OPEN_REDEMPTIONS {
+            panic_with_error!(e, VaultError::TooManyOpenRedemptions);
+        }
+
+        // The desk pulls the shares with `fund.transfer(vault, desk, shares)`.
+        // That call is not made by the vault itself, so the vault authorizes
+        // it explicitly.
+        e.authorize_as_current_contract(vec![
+            e,
+            InvokerContractAuthEntry::Contract(SubContractInvocation {
+                context: ContractContext {
+                    contract: config.fund.clone(),
+                    fn_name: Symbol::new(e, "transfer"),
+                    args: (vault.clone(), config.desk.clone(), shares).into_val(e),
+                },
+                sub_invocations: Vec::new(e),
+            }),
+        ]);
+        // The desk is the fund issuer's contract, trusted by construction;
+        // the id it returns is recorded right after.
+        let id = desk.request_redemption(&vault, &shares);
+
+        open.push_back(OpenRedemption { id, shares });
+        storage::set_open_redemptions(e, &open);
+        storage::bump_instance(e);
+        RedemptionSubmitted { id, shares }.publish(e);
+        id
+    }
+
+    /// Collects desk redemption `id` once it is mature: settles it at the
+    /// desk (or only records it, if someone already settled it there).
+    /// Anyone can call it. Returns the stablecoin received.
+    ///
+    /// Emits [`RedemptionSettled`].
+    ///
+    /// # Errors
+    ///
+    /// - [`VaultError::UnknownRedemption`] when the vault is not waiting for
+    ///   `id`.
+    /// - The desk's errors when it cannot settle yet (for example `NotReady`
+    ///   or `NavNotUpdated`).
+    pub fn settle(e: &Env, id: u64) -> i128 {
+        let config = storage::config(e);
+        let mut open = storage::open_redemptions(e);
+        let index = open
+            .iter()
+            .position(|r| r.id == id)
+            .unwrap_or_else(|| panic_with_error!(e, VaultError::UnknownRedemption));
+        let index =
+            u32::try_from(index).unwrap_or_else(|_| panic_with_error!(e, VaultError::MathOverflow));
+        let shares = open.get_unchecked(index).shares;
+        let desk = DeskClient::new(e, &config.desk);
+        let request = desk
+            .request(&id)
+            .unwrap_or_else(|| panic_with_error!(e, VaultError::UnknownRedemption));
+
+        // Effects.
+        open.remove(index);
+        storage::set_open_redemptions(e, &open);
+        storage::bump_instance(e);
+
+        // Interaction (reverts everything if the desk cannot settle yet).
+        let payout = if request.settled {
+            request.payout
+        } else {
+            desk.settle(&id)
+        };
+        RedemptionSettled { id, shares, payout }.publish(e);
+        payout
+    }
+
+    // ------------------------------------------------------------ LP queue
+
+    /// Queues a withdrawal of `shares` LP shares when the free cash is not
+    /// enough for [`FungibleVault::redeem`]. Returns the request id.
+    ///
+    /// Requires `owner`'s authorization. The shares are burned now and the
+    /// stablecoin owed is fixed now, at the current share price (rounded
+    /// down): the LP stops earning and stops bearing risk. Queued requests
+    /// are paid first-in, first-out by [`SpillwayVault::claim`]. Emits
+    /// [`WithdrawRequested`].
+    ///
+    /// # Errors
+    ///
+    /// - [`VaultError::InvalidAmount`] when `shares <= 0`.
+    /// - [`VaultError::InsufficientShares`] when `owner` holds fewer shares.
+    /// - [`VaultError::ZeroAssets`] when the shares are worth nothing.
+    /// - NAV guard errors when the vault holds fund shares.
+    pub fn request_withdraw(e: &Env, owner: Address, receiver: Address, shares: i128) -> u64 {
+        owner.require_auth();
+        if shares <= 0 {
+            panic_with_error!(e, VaultError::InvalidAmount);
+        }
+        accounting::require_lp_pricing(e);
+        if shares > Base::balance(e, &owner) {
+            panic_with_error!(e, VaultError::InsufficientShares);
+        }
+        let assets = accounting::to_assets(e, shares, Rounding::Floor);
+        if assets == 0 {
+            panic_with_error!(e, VaultError::ZeroAssets);
+        }
+
+        Base::update(e, Some(&owner), None, shares);
+        decrease_total_supply(e, shares);
+        let mut queue = storage::queue(e);
+        queue.requested = add(e, queue.requested, assets);
+        storage::set_queue(e, &queue);
+        let id = storage::take_withdraw_id(e);
+        storage::set_withdraw_request(
+            e,
+            id,
+            &WithdrawRequest {
+                owner: owner.clone(),
+                receiver: receiver.clone(),
+                shares,
+                assets,
+                queue_end: queue.requested,
+                claimed: false,
+            },
+        );
+        storage::bump_instance(e);
+
+        WithdrawRequested {
+            id,
+            owner,
+            receiver,
+            shares,
+            assets,
+        }
+        .publish(e);
+        id
+    }
+
+    /// Pays queued withdrawal `id` to its receiver once the vault has the
+    /// cash for it and for every earlier request. Anyone can call it.
+    /// Returns the stablecoin paid.
+    ///
+    /// Emits [`WithdrawClaimed`].
+    ///
+    /// # Errors
+    ///
+    /// - [`VaultError::RequestNotFound`] when `id` is unknown.
+    /// - [`VaultError::AlreadyClaimed`] when it was paid before.
+    /// - [`VaultError::NotClaimable`] when the vault's cash does not cover
+    ///   it yet.
+    pub fn claim(e: &Env, id: u64) -> i128 {
+        let mut request = storage::withdraw_request(e, id)
+            .unwrap_or_else(|| panic_with_error!(e, VaultError::RequestNotFound));
+        if request.claimed {
+            panic_with_error!(e, VaultError::AlreadyClaimed);
+        }
+        if !claimable(e, &request) {
+            panic_with_error!(e, VaultError::NotClaimable);
+        }
+
+        request.claimed = true;
+        storage::set_withdraw_request(e, id, &request);
+        let mut queue = storage::queue(e);
+        queue.claimed = add(e, queue.claimed, request.assets);
+        storage::set_queue(e, &queue);
+        storage::bump_instance(e);
+
+        let config = storage::config(e);
+        TokenClient::new(e, &config.asset).transfer(
+            &e.current_contract_address(),
+            &request.receiver,
+            &request.assets,
+        );
+        WithdrawClaimed {
+            id,
+            receiver: request.receiver,
+            assets: request.assets,
+        }
+        .publish(e);
+        request.assets
+    }
+
+    // ---------------------------------------------------------------- admin
+
+    /// Replaces the risk parameters. Admin only. Emits [`ParamsUpdated`].
+    ///
+    /// # Errors
+    ///
+    /// [`VaultError::InvalidParameter`] when a value is out of bounds (see
+    /// [`VaultParams`]).
+    #[only_admin]
+    pub fn set_params(e: &Env, params: VaultParams) {
+        guards::check_params(e, &params);
+        storage::set_params(e, &params);
+        storage::bump_instance(e);
+        ParamsUpdated { params }.publish(e);
+    }
+
+    // ---------------------------------------------------------------- views
+
+    /// The contracts the vault works with.
+    pub fn config(e: &Env) -> VaultConfig {
+        storage::config(e)
+    }
+
+    /// The current risk parameters.
+    pub fn params(e: &Env) -> VaultParams {
+        storage::params(e)
+    }
+
+    /// Cash not owed to queued LP withdrawals: what exits and instant LP
+    /// withdrawals can use now.
+    pub fn free_liquidity(e: &Env) -> i128 {
+        accounting::free_liquidity(e)
+    }
+
+    /// Fund shares held by the vault or waiting at the desk.
+    pub fn fund_exposure(e: &Env) -> i128 {
+        accounting::fund_exposure(e, &storage::config(e))
+    }
+
+    /// Stablecoin owed to queued LP withdrawals and not paid yet.
+    pub fn queue_debt(e: &Env) -> i128 {
+        accounting::queue_debt(e)
+    }
+
+    /// Running totals of the LP withdrawal queue.
+    pub fn queue_totals(e: &Env) -> QueueTotals {
+        storage::queue(e)
+    }
+
+    /// Desk redemptions the vault is waiting for.
+    pub fn open_redemptions(e: &Env) -> Vec<OpenRedemption> {
+        storage::open_redemptions(e)
+    }
+
+    /// Queued LP withdrawal `id`, if it exists.
+    pub fn withdraw_request(e: &Env, id: u64) -> Option<WithdrawRequest> {
+        storage::withdraw_request(e, id)
+    }
+
+    /// `true` when queued withdrawal `id` exists, is unpaid and can be
+    /// claimed now.
+    pub fn is_claimable(e: &Env, id: u64) -> bool {
+        storage::withdraw_request(e, id).is_some_and(|r| !r.claimed && claimable(e, &r))
+    }
+
+    /// Id the next queued LP withdrawal will get.
+    pub fn next_withdraw_id(e: &Env) -> u64 {
+        storage::next_withdraw_id(e)
+    }
+}
+
+#[contractimpl(contracttrait)]
+impl FungibleToken for SpillwayVault {
+    type ContractType = SpillwayShares;
+}
+
+#[contractimpl(contracttrait)]
+impl FungibleTotalSupply for SpillwayVault {}
+
+#[contractimpl(contracttrait)]
+impl FungibleVault for SpillwayVault {}
+
+#[contractimpl(contracttrait)]
+impl Pausable for SpillwayVault {
+    /// Stops deposits and instant exits. The admin or a `guardian`.
+    ///
+    /// LP withdrawals, queued claims and the keeper functions stay open.
+    ///
+    /// # Errors
+    ///
+    /// [`VaultError::Unauthorized`] when `caller` is neither the admin nor a
+    /// guardian.
+    fn pause(e: &Env, caller: Address) {
+        caller.require_auth();
+        let is_admin = access_control::get_admin(e).is_some_and(|admin| admin == caller);
+        if !is_admin && access_control::has_role(e, &caller, &GUARDIAN_ROLE).is_none() {
+            panic_with_error!(e, VaultError::Unauthorized);
+        }
+        pausable::pause(e);
+    }
+
+    /// Resumes deposits and instant exits. Admin only.
+    #[only_admin]
+    fn unpause(e: &Env, _caller: Address) {
+        pausable::unpause(e);
+    }
+}
+
+#[contractimpl(contracttrait)]
+impl AccessControl for SpillwayVault {}
+
+/// Panics with [`VaultError::NotEligible`] unless the fund's own identity
+/// verifier accepts `holder`.
+fn check_eligible(e: &Env, config: &VaultConfig, holder: &Address) {
+    let verifier = FundClient::new(e, &config.fund).identity_verifier();
+    let accepted = matches!(
+        IdentityVerifierClient::new(e, &verifier).try_verify_identity(holder),
+        Ok(Ok(()))
+    );
+    if !accepted {
+        panic_with_error!(e, VaultError::NotEligible);
+    }
+}
+
+/// Prices an exit of `shares` at the guarded NAV.
+fn quote(e: &Env, config: &VaultConfig, params: &VaultParams, shares: i128) -> ExitQuote {
+    if shares <= 0 {
+        panic_with_error!(e, VaultError::InvalidAmount);
+    }
+    let nav = guards::guarded_nav(e, config, params);
+    let gross = accounting::fund_value(e, config, shares, nav.price);
+    let fee = if gross == 0 {
+        0
+    } else {
+        mul_div_with_rounding(e, gross, i128::from(params.fee_bps), BPS, Rounding::Ceil)
+    };
+    ExitQuote {
+        shares,
+        nav: nav.price,
+        nav_timestamp: nav.timestamp,
+        gross,
+        fee,
+        payout: gross - fee,
+    }
+}
+
+/// `true` when the vault's cash covers `request` and every earlier unpaid
+/// request: `queue_end <= claimed + cash`. Paying any claimable request
+/// leaves `claimed + cash` unchanged, so claims never hurt earlier requests.
+fn claimable(e: &Env, request: &WithdrawRequest) -> bool {
+    let cash = accounting::cash(e, &storage::config(e));
+    let queue = storage::queue(e);
+    queue
+        .claimed
+        .checked_add(cash)
+        .is_some_and(|covered| request.queue_end <= covered)
+}
