@@ -27,7 +27,7 @@ Every new session: read this file, then `PLAN.md`, then `HANDOFF.md`. `RESEARCH.
 | Network | Stellar **testnet**, Protocol 30 "Bell" |
 | Contracts | Rust, `soroban-sdk` 30.0.0, target `wasm32v1-none`, OpenZeppelin Stellar Contracts (RWA token / SEP-57, Vault / ERC-4626, access control, pausable). OZ is pinned to git commit `a3725b8` (first commit on sdk 30, no crates.io release yet): see `docs/decisions/0001-openzeppelin-version.md`. Build contracts with `stellar contract build`, not plain `cargo build`. |
 | CLI | Stellar CLI 30.0.1 |
-| Scripts and demo | Node 22.12 or later (26 installed), TypeScript, `@stellar/stellar-sdk` 17.4.0, TS bindings generated with `stellar contract bindings typescript` |
+| Scripts and demo | Node 22.12 or later (26 installed), TypeScript 6.0 run with tsx, `@stellar/stellar-sdk` 17.4.0, TS clients generated with `stellar-js generate` (from the SDK; the CLI command is deprecated) into `packages/contracts` |
 | Web app | Vite + React + TypeScript, Stellar Wallets Kit, plus a "demo mode" with throwaway testnet accounts. Static deploy (GitHub Pages). |
 | CI | GitHub Actions: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, wasm build, web lint/test/build |
 
@@ -52,9 +52,10 @@ contracts/            Cargo workspace
   redemption-desk/    simulated issuer redemption window (T+1, daily gate)
   test-usd/           faucet stablecoin for the demo (decision 0002)
   integration-tests/  shared test fixture (FundEnv) and cross-contract scenarios, never deployed
-apps/web/             front end
-scripts/              deploy.ts, demo.ts (the one-command demo)
-deployments/          testnet.json: contract IDs written by deploy.ts
+apps/web/             front end (step 6)
+packages/contracts/   @spillway/contracts: generated TS clients (npm run bindings)
+scripts/              deploy.ts, demo.ts (the one-command demo), bindings.ts, lib/
+deployments/          testnet.json (written by deploy.ts) and wasm/ (committed release builds)
 docs/                 architecture, security model, decision records, deployments and tx hashes
 ```
 

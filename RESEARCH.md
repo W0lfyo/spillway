@@ -195,3 +195,15 @@ https://github.com/briwylde08/stellar-hackathon-faq dates from February 2025 and
 - [x] How to simulate the issuer side (NAV, redemption window, gate)? SEP-40-shaped NAV oracle, a redemption desk with T+1, forward pricing and a 10% daily gate (decision 0003).
 - [ ] Can a DoraHacks BUIDL be edited after it is first submitted? (step 5)
 - [ ] Does Templar Precept or XOXNO already offer RWA exits? (their pages refused to load; recheck before step 9)
+
+## 12. Learned while building (step 5, 2026-12-15)
+
+- **Testnet resets:** "Testnet resets typically happen 2-4 times per year", announced at least two weeks ahead; "There are no more resets scheduled for 2026." Source: https://developers.stellar.org/docs/networks (section "Testnet and Futurenet data reset"). The demo re-uploads the committed Wasm if testnet loses it (decision 0005).
+- **TypeScript bindings:** Stellar CLI 30.0.1 prints that `stellar contract bindings typescript` is deprecated in favour of the generator shipped with `@stellar/stellar-sdk` (`stellar-js generate --wasm … --output-dir … --contract-name …`). It outputs `client.ts`, `types.ts` (with typed events and event topic filters) and `index.ts`, and no static `deploy`: use `contract.Client.deploy(args, { wasmHash, salt, … })` from the SDK. Source: the SDK README, section "CLI".
+- **SDK 17 behaviour:**
+  - the generated client's `tx.result` returns a known contract error as an `Err` value (message = the Rust doc comment of the variant) instead of throwing; `signAndSend()` throws on a failed simulation;
+  - the XDR layer is new (`@stellar/js-xdr` 5): enum values are static properties (`xdr.ContractDataDurability.persistent`), struct fields are read-only properties;
+  - `hash()` returns a `Uint8Array`.
+- **Timing:** about 5 s per transaction on testnet (simulate, send, poll). The full demo is 22 transactions plus a 60 s settlement wait, about 3 minutes.
+- **npm 11.20:** install scripts need an `allowScripts` approval; `esbuild`'s postinstall is skipped with a warning, and `tsx` still works because the platform binary is an optional dependency.
+- **typescript-eslint 8.76** supports TypeScript `>=4.8.4 <6.1.0`, so the repo pins TypeScript 6.0.3 rather than 7.
