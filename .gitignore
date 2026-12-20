@@ -1,6 +1,14 @@
 # Local-only reference (personal details + organiser text)
 HACKATHON_BRIEF.md
 
+# Local working notes for the coding assistant (plan, handoff, research,
+# checklist). Kept on the developer's machine, not part of the product.
+CLAUDE.md
+HANDOFF.md
+PLAN.md
+RESEARCH.md
+SUBMISSION_CHECKLIST.md
+
 # Secrets: never commit
 .env
 .env.*

@@ -6,7 +6,7 @@
 
 Spillway needs a gated fund to exit from. On testnet no real tokenized money-market fund exists, so we simulate the issuer's side: the share token and its KYC (step 1), plus the NAV feed, the stablecoin and the transfer agent that subscribes and redeems shares. The simulation must follow the rules of real funds closely enough that the vault's logic would carry over, while staying small and testable.
 
-Reference rules (Spiko SAFO prospectus, see RESEARCH.md §3): daily dealing at NAV, T+1 settlement, a redemption gate at 10% of net assets per day.
+Reference rules for the Spiko SAFO funds, as summarised by [RedStone (October 2026)](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/): daily dealing at NAV, T+1 settlement, a redemption gate at 10% of net assets per day.
 
 ## Decisions
 
