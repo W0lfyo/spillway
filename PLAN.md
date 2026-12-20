@@ -5,6 +5,13 @@ The steps are ordered. Each step lists what we do, what must work at the end ("D
 - **Step 5 produces a minimal version that is already submittable.** Everything after it improves the score, ordered by impact.
 - **Deadline:** 2026-12-29 21:00 Paris. Target: submission ready on **2026-12-27**, which leaves 2 days of margin.
 - **Budget:** about 11 to 13 sessions over the 15 days left on 2026-12-14, so roughly one session per day. If we fall behind, apply the cut list at the bottom.
+- **Revised calendar (2026-12-21):** steps 0–5 took 6 sessions on 14–15 Dec, then no work until 21 Dec. 5 to 7 sessions remain for 7 days before the target, so one session a day from now on:
+  - 21 Dec: step 6, session 1 (app skeleton, wallet and demo mode, Instant exit and LP screens);
+  - 22 Dec: step 6, session 2 (dashboard, NAV publisher and keeper job, GitHub Pages);
+  - 23 Dec: step 7 (CI, ESLint, property tests, SECURITY.md, ARCHITECTURE.md);
+  - 24–26 Dec: step 8a and 8b if time allows; 8c and 8d are cut first;
+  - 27 Dec: step 9 (final README, video script; the user records the video and submits);
+  - 28–29 Dec: margin only.
 
 ## Status
 

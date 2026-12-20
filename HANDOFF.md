@@ -1,6 +1,6 @@
 # HANDOFF.md: current state for the next session
 
-_Last updated: 2026-12-15, end of session 6 (step 5, testnet deploy and one-command demo)._
+_Last updated: 2026-12-15, end of session 6 (step 5, testnet deploy and one-command demo). Note 2026-12-21: no work 16–20 Dec; follow the revised calendar in PLAN.md (one session a day, step 6 in two sessions on 21–22 Dec)._
 
 ## State
 - **Done:**
