@@ -46,10 +46,32 @@ npm run deploy
 
 Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`.
 
+## Web app
+
+```sh
+npm install
+npm run dev -w @spillway/web        # http://localhost:5173
+npm run test -w @spillway/web       # vitest
+npm run build -w @spillway/web      # typecheck + production build in apps/web/dist
+```
+
+Vite + React + TypeScript in `apps/web`. It reads contract IDs from `deployments/testnet.json` at build time and talks to Stellar testnet from the browser. Visitors sign with a demo account (a throwaway testnet key kept in localStorage, funded by Friendbot) or with a wallet through Stellar Wallets Kit. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it on GitHub Pages.
+
+## Keeper
+
+```sh
+npm run keeper                   # publish the NAV if older than 20 min, settle, submit
+npm run keeper -- --force-nav    # publish the NAV whatever its age
+```
+
+Keeps the long-lived deployment usable: the vault refuses exits once the NAV is 26 hours old. Needs a key with the oracle's `publisher` role: `SPILLWAY_KEEPER_SECRET`, or a Stellar CLI identity named by `SPILLWAY_KEEPER` (default `spillway-keeper`). `npm run deploy` grants the role to that key when it finds one. [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml) runs it every 30 minutes with the `SPILLWAY_KEEPER_SECRET` repository secret, and skips the run when the secret is not set.
+
 ## Layout
 
 - `contracts/`: Cargo workspace. `spillway-vault` is the product; `mock-*`, `nav-oracle`, `redemption-desk` and `test-usd` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`) and cross-contract tests.
-- `scripts/`: `demo.ts`, `deploy.ts`, `bindings.ts`; shared code in `scripts/lib/`.
+- `apps/web/`: the web app.
+- `packages/contracts/`: generated TypeScript clients (`@spillway/contracts`).
+- `scripts/`: `demo.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
 - `deployments/`: `testnet.json` and the deployed Wasm.
 - `docs/`: decision records, `DEPLOYMENTS.md` (contract IDs and transaction hashes), UX mockups.
 

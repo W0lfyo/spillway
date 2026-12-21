@@ -8,7 +8,7 @@ All Wasm files are the release builds committed in [`deployments/wasm`](../deplo
 
 ## Testnet: long-lived deployment (step 5, 2026-12-15)
 
-Made by `npm run deploy` and recorded in [`deployments/testnet.json`](../deployments/testnet.json). The web app (step 6) will use it.
+Made by `npm run deploy` and recorded in [`deployments/testnet.json`](../deployments/testnet.json). The web app and the keeper use it.
 
 - Admin of every contract and simulated issuer (NAV publisher, tUSD minter): `GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ` (testnet only).
 - Settings: settlement delay 60 s (T+1 compressed for testnet), daily gate 10% of the fund supply, `self_verify` on (anyone can join the simulated KYC allowlist), vault fee 0.20%, NAV at most 26 h old and within 0.5% of the previous one, caps 50,000 / 100,000 / 250,000 tUSD (per exit, per holder per day, per vault per day).
@@ -45,6 +45,31 @@ Transactions (`mock_compliance` and `mock_fund` Wasm were already uploaded by th
 | fund.grant_role(desk, manager) | [`a65d439e…`](https://stellar.expert/explorer/testnet/tx/a65d439efb7984c2d85debfbd78c9e2ec23a32c1dd07f80354eed14f875a06b5) |
 | oracle.publish(NAV 1.0000000) | [`5495931d…`](https://stellar.expert/explorer/testnet/tx/5495931d51aab4472e5eefa71e68a3b4677259f821ae9db346eb500e82a852fa) |
 | kyc.set_self_verify_enabled(true) | [`e5458ef3…`](https://stellar.expert/explorer/testnet/tx/e5458ef395c6e8cbf20c7c35b26c833d1114a77d37a2ff964136d98bf671f759) |
+
+### Keeper (step 6, 2026-12-21)
+
+`npm run deploy` gave the oracle's `publisher` role, and nothing else, to a dedicated keeper key, `GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN` (testnet only), so the NAV can be kept fresh from CI without the admin key. `npm run keeper` (scheduled by [`.github/workflows/keeper.yml`](../.github/workflows/keeper.yml)) publishes the next simulated NAV, settles mature redemptions and sends the vault's fund shares to the desk.
+
+| Step | Transaction |
+|---|---|
+| oracle.grant_role(keeper, publisher) | [`2bef707d…`](https://stellar.expert/explorer/testnet/tx/2bef707dc6ed29c38ce2b58e9d9dcb821942e212ab8f185ca9fd71ad30eac69d) |
+| keeper: publish_accrued (NAV 1.0000000 → 1.0006540 after 6 days at 4%) | [`4dd94550…`](https://stellar.expert/explorer/testnet/tx/4dd9455052fd7a5191e038428f998749b36699cc54cd6602c81174296c8d4636) |
+| keeper: publish_accrued (NAV 1.0006552) | [`fdb1b6f3…`](https://stellar.expert/explorer/testnet/tx/fdb1b6f39bf93dadea912099e4dd2be3a72118f0978b02459827a43c0edbe232) |
+| keeper: vault.settle(#1), 999.3464274 dOVN redeemed for 1,000.0011991 tUSD | [`9a596bda…`](https://stellar.expert/explorer/testnet/tx/9a596bdac5514c94ee2ad6f1fdd626a19b51587efeaa5eda344c0c197f76d3a4) |
+
+### First run of the web app (step 6, 2026-12-21)
+
+From the web app on a local dev server (`npm run dev -w @spillway/web`), with a demo account (`GDVGY5W34V34PXIVXDXL4O4TFFU54DWVHHY5D5HFFY2MVOJXOOSDJY23`, a throwaway testnet key created in the browser), on the long-lived deployment above:
+
+| Step | Transaction |
+|---|---|
+| Get 10,000 test tUSD (faucet) | [`c635d977…`](https://stellar.expert/explorer/testnet/tx/c635d977483b0a2d337e23e1848bc09a30fc2550d8ee9a5c3dcfbe31687c3a9b) |
+| LP deposit: 10,000 tUSD → 10,000 spLP | [`5d2bab3a…`](https://stellar.expert/explorer/testnet/tx/5d2bab3a2fe021cffd7d29e710f273062959f0c50f9f5bee03d21ae01a443a3e) |
+| Verify me (simulated KYC, `self_verify`) | [`9620740c…`](https://stellar.expert/explorer/testnet/tx/9620740c29bb124192453ff7cd4899e27f66fb96f099c992cf45a62548662def) |
+| Get 10,000 test tUSD (faucet) | [`d53eb261…`](https://stellar.expert/explorer/testnet/tx/d53eb2616da1cf20a710b819cba741b40f91cb542f45162ce84c2de271fcf612) |
+| Subscribe 10,000 tUSD at the desk → 9,993.46 dOVN | [`cdad87ed…`](https://stellar.expert/explorer/testnet/tx/cdad87ed5fef480fe48a33e4b38c6abb392af84e0448d46c89bedbc4be92aba6) |
+| Instant exit: 5,000 dOVN → 4,993.26 tUSD (fee 10.00) | [`3034af7e…`](https://stellar.expert/explorer/testnet/tx/3034af7e10606e9538c99d36ce4dff4ed8291aecc89c62c231bc2da6769f0e62) |
+| Run keeper: submit_redemptions (999.35 dOVN, the desk's daily gate) | [`ed7cae3e…`](https://stellar.expert/explorer/testnet/tx/ed7cae3e88b56c5d97198fd1cbabde8423ad9f0f95458afc60f0fcef8944d9dd) |
 
 ## Testnet: `npm run demo` from a fresh clone (2026-12-15)
 

@@ -64,7 +64,7 @@ Every transaction is printed with a [stellar.expert](https://stellar.expert/expl
 
 Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
 
-**Long-lived deployment** (`npm run deploy`, recorded in [`deployments/testnet.json`](deployments/testnet.json); the web app will use it):
+**Long-lived deployment** (`npm run deploy`, recorded in [`deployments/testnet.json`](deployments/testnet.json); the web app and the keeper use it):
 
 | Contract | ID |
 |---|---|
@@ -98,11 +98,11 @@ Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/
 | Redemption desk ([`redemption-desk`](contracts/redemption-desk)) | Simulated | Settlement after a delay at the next NAV, with a gate of 10% of the fund supply per day, as in Spiko's prospectus. No business days or cut-off times. |
 | Stablecoin, tUSD ([`test-usd`](contracts/test-usd)) | Simulated | A faucet token. The vault takes any SEP-41 token, such as USDC's Stellar Asset Contract. |
 | T+1 settlement | Compressed | 60 seconds on testnet so the demo can show it; the Rust tests use one day. |
-| Web app | Not built yet | Planned next, with the mockups in [`docs/mockups`](docs/mockups/index.html). |
+| Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit, LP deposit and withdrawal, vault dashboard, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Run it with `npm run dev -w @spillway/web`; the public link comes with the GitHub Pages deploy. |
 | CI, property tests, fuzzing, security model | Not yet | Planned before submission. |
 | Audit | None | OpenZeppelin Stellar Contracts are pinned to an unreleased commit (`a3725b8`, the first on `soroban-sdk` 30); OpenZeppelin's audits cover released versions. |
 
-The long-lived deployment's NAV is published by its admin. Its exits need a NAV less than 26 hours old, so they stop when nobody publishes; `npm run demo` is not affected (it publishes its own NAV).
+The long-lived deployment's NAV is published by a keeper key that holds the oracle's `publisher` role and nothing else (`npm run keeper`, scheduled every 30 minutes by [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)). Its exits need a NAV less than 26 hours old, so they stop if the keeper stops; `npm run demo` is not affected (it publishes its own NAV).
 
 ## Build and test
 
