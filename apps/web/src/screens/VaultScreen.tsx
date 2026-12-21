@@ -195,8 +195,8 @@ function Redemptions({ v }: { v?: VaultState }) {
         </div>
       ))}
       <div className="note">
-        Sending shares to the desk and settling are open to anyone (keepers). A scheduled keeper also runs every 30 minutes and
-        publishes the two simulated NAVs.
+        Sending shares to the desk and settling are open to anyone (keepers). A keeper scheduled on GitHub Actions (every 30
+        minutes, though GitHub may delay or skip runs) also does both and publishes the two simulated NAVs.
       </div>
       <p>
         <button className="btn ghost" disabled={!signer || sending || running || (due.length === 0 && !canSubmit)} onClick={() => void runKeeper()}>

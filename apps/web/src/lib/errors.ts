@@ -14,11 +14,11 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   InvalidAmount: "Enter an amount above zero.",
   NotEligible: "This account is not on the fund's KYC allowlist, so the vault cannot buy its shares.",
   NoNav: "The fund has no NAV yet.",
-  NavStale: "The fund's NAV is too old. Exits pause until the issuer publishes a new one (the keeper does it every 30 minutes).",
+  NavStale: "The fund's NAV is too old. Exits pause until the issuer publishes a new one (on testnet, the scheduled keeper does it).",
   NavJump: "The NAV moved more than the vault allows since the previous one, so exits are paused.",
   NavDivergence: "The fund's NAV and the second NAV source disagree by more than the vault allows, so exits pause until they agree.",
   ReferenceNavStale:
-    "The second NAV source has not published recently, so exits pause until it does (the keeper refreshes it every 30 minutes).",
+    "The second NAV source has not published recently, so exits pause until it does (on testnet, the scheduled keeper refreshes it).",
   SlippageExceeded: "The payout would be below your minimum. Refresh the quote and try again.",
   TxCapExceeded: "This is above the vault's per-transaction cap.",
   HolderCapExceeded: "This is above your daily exit cap.",
