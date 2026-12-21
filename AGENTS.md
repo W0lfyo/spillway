@@ -12,7 +12,7 @@ Run steps and conventions for this repository.
 
 ```sh
 npm install
-npm run demo              # about 3 minutes, 22 testnet transactions
+npm run demo              # about 4 minutes, 28 testnet transactions
 npm run demo -- --markdown  # same, plus a Markdown table of the transactions
 ```
 
@@ -60,11 +60,11 @@ Vite + React + TypeScript in `apps/web`. It reads contract IDs from `deployments
 ## Keeper
 
 ```sh
-npm run keeper                   # publish the NAV if older than 20 min, settle, submit
-npm run keeper -- --force-nav    # publish the NAV whatever its age
+npm run keeper                   # publish each NAV older than 20 min, settle, submit
+npm run keeper -- --force-nav    # publish both NAVs whatever their age
 ```
 
-Keeps the long-lived deployment usable: the vault refuses exits once the NAV is 26 hours old. Needs a key with the oracle's `publisher` role: `SPILLWAY_KEEPER_SECRET`, or a Stellar CLI identity named by `SPILLWAY_KEEPER` (default `spillway-keeper`). `npm run deploy` grants the role to that key when it finds one. [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml) runs it every 30 minutes with the `SPILLWAY_KEEPER_SECRET` repository secret, and skips the run when the secret is not set.
+Keeps the long-lived deployment usable: the vault refuses exits once either NAV feed (the fund's own and the reference feed) is 26 hours old. Needs a key with the `publisher` role of both feeds: `SPILLWAY_KEEPER_SECRET`, or a Stellar CLI identity named by `SPILLWAY_KEEPER` (default `spillway-keeper`). `npm run deploy` grants the role to that key when it finds one. [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml) runs it every 30 minutes with the `SPILLWAY_KEEPER_SECRET` repository secret, and skips the run when the secret is not set.
 
 ## Layout
 
