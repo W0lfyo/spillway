@@ -10,11 +10,13 @@
     "node": ">=22.12"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "demo": "tsx scripts/demo.ts",
     "deploy": "tsx scripts/deploy.ts",
+    "keeper": "tsx scripts/keeper.ts",
     "build:contracts": "stellar contract build --manifest-path contracts/Cargo.toml --out-dir deployments/wasm",
     "bindings": "tsx scripts/bindings.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"

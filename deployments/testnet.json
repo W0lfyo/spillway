@@ -2,12 +2,14 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "updatedAt": "2026-12-15T00:44:46.719Z",
+  "updatedAt": "2026-12-20T23:59:09.226Z",
   "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
+  "keeper": "GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN",
   "settings": {
     "settlementDelaySeconds": 60,
     "gateBps": 1000,
     "selfVerify": true,
+    "fundApyBps": 400,
     "vaultParams": {
       "fee_bps": 20,
       "max_nav_age": "93600",
@@ -107,6 +109,10 @@
     {
       "label": "kyc.set_self_verify_enabled(true)",
       "hash": "e5458ef395c6e8cbf20c7c35b26c833d1114a77d37a2ff964136d98bf671f759"
+    },
+    {
+      "label": "oracle.grant_role(keeper, publisher)",
+      "hash": "2bef707dc6ed29c38ce2b58e9d9dcb821942e212ab8f185ca9fd71ad30eac69d"
     }
   ]
 }

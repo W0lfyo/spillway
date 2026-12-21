@@ -8,20 +8,32 @@
  * what changed (and what depends on it).
  *
  * The deployer becomes the admin of every contract and plays the simulated
- * fund issuer (NAV publisher, tUSD minter). Its secret is read from
+ * fund issuer (tUSD minter, first NAV). Its secret is read from
  * `SPILLWAY_DEPLOYER_SECRET`, or from the Stellar CLI identity named by
  * `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is never printed.
  *
+ * When a keeper key is available (`SPILLWAY_KEEPER_SECRET`, or the CLI
+ * identity named by `SPILLWAY_KEEPER`, default `spillway-keeper`), the keeper
+ * gets the oracle's `publisher` role and nothing else, so `npm run keeper`
+ * can keep the NAV fresh from CI without the admin key.
+ *
  * Usage: npm run deploy
  */
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { Keypair } from "@stellar/stellar-sdk";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
-import { CONTRACTS, type ContractKey, TESTNET_DEPLOYMENT } from "./lib/artifacts.ts";
+import { CONTRACTS, type ContractKey } from "./lib/artifacts.ts";
+import { type DeploymentRecord, readDeployment, writeDeployment } from "./lib/deployment.ts";
 import { heading } from "./lib/format.ts";
+import { DEPLOYER_KEY, KEEPER_KEY, loadAddress, loadKeypair } from "./lib/keys.ts";
 import { explorer, NETWORK, server } from "./lib/network.ts";
-import { type ContractIds, DEFAULT_GATE_BPS, DEFAULT_VAULT_PARAMS, deployStack, ensureWasm, type StackConfig, type WasmHashes } from "./lib/stack.ts";
+import {
+  DEFAULT_FUND_APY_BPS,
+  DEFAULT_GATE_BPS,
+  DEFAULT_VAULT_PARAMS,
+  deployStack,
+  ensureWasm,
+  grantPublisher,
+  type StackConfig,
+} from "./lib/stack.ts";
 import { Journal } from "./lib/tx.ts";
 
 /** Settings of the long-lived deployment. */
@@ -34,50 +46,13 @@ const CONFIG: StackConfig = {
   selfVerify: true,
 };
 
-/** The shape of `deployments/testnet.json`. */
-export interface DeploymentRecord {
-  network: string;
-  networkPassphrase: string;
-  rpcUrl: string;
-  updatedAt: string;
-  /** Admin of every contract and simulated issuer. */
-  admin: string;
-  settings: {
-    settlementDelaySeconds: number;
-    gateBps: number;
-    selfVerify: boolean;
-    vaultParams: Record<string, string | number>;
-  };
-  wasm: WasmHashes;
-  contracts: ContractIds;
-  /** Transactions sent by `npm run deploy`, oldest first. */
-  transactions: { label: string; hash: string }[];
-}
-
-function deployerSecret(): string {
-  const fromEnv = process.env.SPILLWAY_DEPLOYER_SECRET;
-  if (fromEnv) return fromEnv;
-  const identity = process.env.SPILLWAY_DEPLOYER ?? "spillway-deployer";
-  try {
-    return execFileSync("stellar", ["keys", "secret", identity], { encoding: "utf8" }).trim();
-  } catch {
-    throw new Error(
-      `No deployer key. Set SPILLWAY_DEPLOYER_SECRET in .env, or create the Stellar CLI identity ` +
-        `"${identity}" (stellar keys generate ${identity} --network testnet --fund).`,
-    );
-  }
-}
-
-function readRecord(): DeploymentRecord | undefined {
-  if (!existsSync(TESTNET_DEPLOYMENT)) return undefined;
-  return JSON.parse(readFileSync(TESTNET_DEPLOYMENT, "utf8")) as DeploymentRecord;
-}
-
 async function main(): Promise<void> {
-  const deployer: Actor = actorFromKeypair("deployer", Keypair.fromSecret(deployerSecret()));
+  const deployer: Actor = actorFromKeypair("deployer", loadKeypair(DEPLOYER_KEY));
+  const keeper = loadAddress(KEEPER_KEY);
   const journal = new Journal();
   console.log(heading("Spillway: long-lived testnet deployment"));
   console.log(`  deployer (admin, simulated issuer): ${deployer.address}`);
+  console.log(`  keeper (NAV publisher):             ${keeper ?? "none (no keeper key found)"}`);
   await server.getAccount(deployer.address).catch(() => friendbot(deployer.address));
 
   console.log(heading("Wasm"));
@@ -85,18 +60,21 @@ async function main(): Promise<void> {
 
   console.log(heading("Contracts and wiring"));
   const contracts = await deployStack(journal, deployer, wasm, CONFIG);
+  if (keeper) await grantPublisher(journal, deployer, contracts, keeper);
 
-  const previous = readRecord();
+  const previous = readDeployment();
   const record: DeploymentRecord = {
     network: NETWORK.name,
     networkPassphrase: NETWORK.passphrase,
     rpcUrl: NETWORK.rpcUrl,
     updatedAt: new Date().toISOString(),
     admin: deployer.address,
+    keeper: keeper ?? previous?.keeper,
     settings: {
       settlementDelaySeconds: Number(CONFIG.settlementDelay),
       gateBps: CONFIG.gateBps,
       selfVerify: CONFIG.selfVerify,
+      fundApyBps: DEFAULT_FUND_APY_BPS,
       vaultParams: Object.fromEntries(
         Object.entries(CONFIG.vaultParams).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]),
       ),
@@ -109,11 +87,15 @@ async function main(): Promise<void> {
     ],
   };
   const unchanged =
-    journal.records.length === 0 && previous !== undefined && JSON.stringify(previous.contracts) === JSON.stringify(contracts);
+    journal.records.length === 0 &&
+    previous !== undefined &&
+    JSON.stringify(previous.contracts) === JSON.stringify(contracts) &&
+    previous.keeper === record.keeper &&
+    previous.settings.fundApyBps === record.settings.fundApyBps;
   if (unchanged) {
     console.log("\nNothing to do: testnet already matches deployments/testnet.json.");
   } else {
-    writeFileSync(TESTNET_DEPLOYMENT, `${JSON.stringify(record, null, 2)}\n`);
+    writeDeployment(record);
     console.log("\nWrote deployments/testnet.json");
   }
 

@@ -22,6 +22,7 @@ import { explorer, ledgerTime, sleep } from "./lib/network.ts";
 import {
   connect,
   type ContractIds,
+  DEFAULT_FUND_APY_BPS,
   DEFAULT_GATE_BPS,
   DEFAULT_VAULT_PARAMS,
   deployStack,
@@ -33,8 +34,6 @@ import { expectRefusal, Journal, send } from "./lib/tx.ts";
 
 /** T+1 compressed to one minute, so the whole demo runs in about 3 minutes. */
 const SETTLEMENT_DELAY = 60n;
-/** Yearly yield of the simulated fund, accrued into its NAV (4%). */
-const FUND_APY_BPS = 400;
 
 const LP_DEPOSIT = 20_000n * ONE;
 const HOLDER_SUBSCRIPTION = 100_000n * ONE;
@@ -135,7 +134,7 @@ async function main(): Promise<void> {
   const { result: nav } = await send(
     journal,
     "issuer publishes the next NAV (4% a year, accrued)",
-    await asIssuer.oracle.publish_accrued({ asset: fundAsset(ids), apy_bps: FUND_APY_BPS, publisher: issuer.address }),
+    await asIssuer.oracle.publish_accrued({ asset: fundAsset(ids), apy_bps: DEFAULT_FUND_APY_BPS, publisher: issuer.address }),
   );
   say(`  New NAV: ${amount(nav, 7)} tUSD per dOVN.`);
   const { result: received } = await send(

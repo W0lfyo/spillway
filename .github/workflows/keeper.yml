@@ -1,0 +1,44 @@
+# Keeps the long-lived testnet deployment running (scripts/keeper.ts):
+# publishes the simulated fund's next NAV, settles matured redemptions and
+# sends the vault's fund shares to the simulated issuer's desk.
+#
+# The SPILLWAY_KEEPER_SECRET repository secret holds a testnet key with the
+# NAV oracle's `publisher` role only (granted by `npm run deploy`). Without
+# the secret, the job skips the keeper run instead of failing.
+name: Keeper
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+
+jobs:
+  keeper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SPILLWAY_KEEPER_SECRET: ${{ secrets.SPILLWAY_KEEPER_SECRET }}
+    steps:
+      - name: No keeper secret
+        if: env.SPILLWAY_KEEPER_SECRET == ''
+        run: echo "::notice::SPILLWAY_KEEPER_SECRET is not set; skipping the keeper run."
+      - uses: actions/checkout@v7
+        if: env.SPILLWAY_KEEPER_SECRET != ''
+      - uses: actions/setup-node@v7
+        if: env.SPILLWAY_KEEPER_SECRET != ''
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: env.SPILLWAY_KEEPER_SECRET != ''
+        run: npm ci --no-audit --no-fund
+      - name: Run the keeper
+        if: env.SPILLWAY_KEEPER_SECRET != ''
+        run: npm run keeper

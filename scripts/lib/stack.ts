@@ -61,7 +61,11 @@ export const DEFAULT_VAULT_PARAMS: spillwayVault.VaultParams = {
 /** The redemption desk's default gate: 10% of the fund supply per day. */
 export const DEFAULT_GATE_BPS = 1_000;
 
+/** Yearly yield of the simulated fund, accrued into its NAV (4%). */
+export const DEFAULT_FUND_APY_BPS = 400;
+
 const MANAGER_ROLE = "manager";
+const PUBLISHER_ROLE = "publisher";
 
 /** Typed clients for every contract of a stack, acting as `actor`. */
 export function connect(ids: ContractIds, actor: Actor) {
@@ -253,4 +257,27 @@ async function wireStack(
     if ((await c.kyc.self_verify_enabled()).result) skip("self_verify enabled");
     else await send(journal, "kyc.set_self_verify_enabled(true)", await c.kyc.set_self_verify_enabled({ enabled: true }));
   }
+}
+
+/**
+ * Gives `keeper` the oracle's `publisher` role, so it can keep the
+ * simulated NAV fresh without holding the admin key. Skipped when done.
+ */
+export async function grantPublisher(
+  journal: Journal,
+  issuer: Actor,
+  ids: ContractIds,
+  keeper: string,
+  log = console.log,
+): Promise<void> {
+  const oracle = connect(ids, issuer).oracle;
+  if ((await oracle.has_role({ account: keeper, role: PUBLISHER_ROLE })).result !== null) {
+    log("    = keeper is NAV publisher: already done");
+    return;
+  }
+  await send(
+    journal,
+    "oracle.grant_role(keeper, publisher)",
+    await oracle.grant_role({ account: keeper, role: PUBLISHER_ROLE, caller: issuer.address }),
+  );
 }

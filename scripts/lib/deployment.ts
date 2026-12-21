@@ -1,0 +1,47 @@
+/**
+ * `deployments/testnet.json`: the long-lived deployment the web app and the
+ * keeper use, written by `npm run deploy`.
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { TESTNET_DEPLOYMENT } from "./artifacts.ts";
+import type { ContractIds, WasmHashes } from "./stack.ts";
+
+/** The shape of `deployments/testnet.json`. */
+export interface DeploymentRecord {
+  network: string;
+  networkPassphrase: string;
+  rpcUrl: string;
+  updatedAt: string;
+  /** Admin of every contract and simulated issuer. */
+  admin: string;
+  /** Account with the oracle's `publisher` role, used by `npm run keeper`. */
+  keeper?: string;
+  settings: {
+    settlementDelaySeconds: number;
+    gateBps: number;
+    selfVerify: boolean;
+    /** Yearly yield the keeper accrues into the simulated NAV, in basis points. */
+    fundApyBps?: number;
+    vaultParams: Record<string, string | number>;
+  };
+  wasm: WasmHashes;
+  contracts: ContractIds;
+  /** Transactions sent by `npm run deploy`, oldest first. */
+  transactions: { label: string; hash: string }[];
+}
+
+export function readDeployment(): DeploymentRecord | undefined {
+  if (!existsSync(TESTNET_DEPLOYMENT)) return undefined;
+  return JSON.parse(readFileSync(TESTNET_DEPLOYMENT, "utf8")) as DeploymentRecord;
+}
+
+/** Like `readDeployment`, but throws when there is no deployment yet. */
+export function requireDeployment(): DeploymentRecord {
+  const record = readDeployment();
+  if (!record) throw new Error("No deployments/testnet.json: run `npm run deploy` first.");
+  return record;
+}
+
+export function writeDeployment(record: DeploymentRecord): void {
+  writeFileSync(TESTNET_DEPLOYMENT, `${JSON.stringify(record, null, 2)}\n`);
+}
