@@ -21,3 +21,6 @@ nav-oracle = { workspace = true }
 test-usd = { workspace = true }
 redemption-desk = { workspace = true }
 spillway-vault = { workspace = true }
+
+[dev-dependencies]
+proptest = { version = "1.11", default-features = false, features = ["std"] }

@@ -1,5 +1,7 @@
 [workspace]
 resolver = "2"
+# The cargo-fuzz crate has its own workspace (nightly, sanitizers).
+exclude = ["fuzz"]
 members = [
     "sep40",
     "mock-kyc",

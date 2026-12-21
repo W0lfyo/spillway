@@ -46,7 +46,7 @@ export function Stat({ label, value, sub }: { label: ReactNode; value: ReactNode
 export type CheckState = "ok" | "warn" | "bad" | "unknown";
 
 export function Check({ state, children }: { state: CheckState; children: ReactNode }) {
-  const mark = { ok: ["", "✓"], warn: ["w", "!"], bad: ["b", "✕"], unknown: ["m", "…"] }[state];
+  const mark = ({ ok: ["", "✓"], warn: ["w", "!"], bad: ["b", "✕"], unknown: ["m", "…"] } as const)[state];
   return (
     <div className="check">
       <span className={`dot ${mark[0]}`}>{mark[1]}</span>

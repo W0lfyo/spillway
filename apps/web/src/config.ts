@@ -21,7 +21,7 @@ export const CONTRACTS: Record<ContractKey, string> = deployment.contracts;
 export const SETTLEMENT_DELAY_SECONDS = deployment.settings.settlementDelaySeconds;
 
 /** Yearly yield of the simulated fund, accrued into its NAV by the keeper. */
-export const FUND_APY_BPS = deployment.settings.fundApyBps ?? 400;
+export const FUND_APY_BPS = deployment.settings.fundApyBps;
 
 export const REPO_URL = "https://github.com/W0lfyo/spillway";
 

@@ -141,7 +141,7 @@ export function contractIdFor(deployer: string, salt: Uint8Array): string {
       ),
     }),
   );
-  return StrKey.encodeContract(hash(preimage.toXDR()));
+  return StrKey.encodeContract(hash(preimage.toXdr()));
 }
 
 /** Deploys one contract unless the same one (same Wasm and arguments) exists. */

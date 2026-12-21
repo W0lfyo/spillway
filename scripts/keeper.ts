@@ -88,7 +88,7 @@ async function main(): Promise<void> {
       continue;
     }
     const ready = request.settled || now >= Number(request.ready_at);
-    const priced = request.settled || (nav !== undefined && nav !== null && nav.timestamp > request.requested_at);
+    const priced = request.settled || (nav !== null && nav.timestamp > request.requested_at);
     if (!ready || !priced) {
       const why = !ready ? `matures in ${Number(request.ready_at) - now}s` : "waits for a NAV published after it";
       say(`  request #${id} (${amount(shares)} dOVN) ${why}`);
@@ -111,7 +111,7 @@ async function main(): Promise<void> {
     // The SDK returns a known contract error as an `Err` value instead of throwing.
     const simulated: unknown = tx.result;
     if (simulated instanceof Err) {
-      say(`  not submitted: ${simulated.unwrapErr().message}`);
+      say(`  not submitted: ${(simulated as Err<{ message: string }>).unwrapErr().message}`);
     } else {
       const { result: id } = await send(journal, "vault.submit_redemptions", tx);
       say(`  desk request #${id}: ${amount(held < gate ? held : gate)} dOVN, settled by a later run`);

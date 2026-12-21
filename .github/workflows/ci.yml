@@ -1,0 +1,117 @@
+# Checks every push and pull request:
+# - contracts: rustfmt, clippy (warnings are errors), unit, integration and
+#   property tests, release Wasm build with the Stellar CLI, and a
+#   comparison of the built Wasm with the committed (deployed) Wasm;
+# - fuzz: two minutes of cargo-fuzz on random vault operation sequences;
+# - typescript: strict typecheck, ESLint, web unit tests and build.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  STELLAR_CLI_VERSION: 30.0.1
+  # sha256 of stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz, from the
+  # release page of stellar/stellar-cli.
+  STELLAR_CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts
+      - name: Format
+        run: |
+          cargo fmt --all --check
+          cargo fmt --manifest-path fuzz/Cargo.toml --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests (unit, integration, property)
+        run: cargo test
+      - name: Install Stellar CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          file="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSLO "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${file}"
+          echo "${STELLAR_CLI_SHA256}  ${file}" | sha256sum --check
+          mkdir -p stellar-cli && tar -xzf "${file}" -C stellar-cli
+          echo "${{ runner.temp }}/stellar-cli" >> "$GITHUB_PATH"
+      - name: Build release Wasm
+        run: |
+          stellar --version
+          stellar contract build --out-dir "${{ runner.temp }}/wasm"
+          ls -l "${{ runner.temp }}/wasm"
+      - name: Compare with the committed Wasm
+        # Reported, not enforced: the hash depends on the exact rustc version.
+        run: |
+          for built in "${{ runner.temp }}"/wasm/*.wasm; do
+            name=$(basename "$built")
+            committed="../deployments/wasm/$name"
+            if [ ! -f "$committed" ]; then echo "$name: not committed"; continue; fi
+            if cmp -s "$built" "$committed"; then echo "$name: identical to the deployed Wasm"; else echo "$name: differs from the deployed Wasm"; fi
+          done
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: contracts/fuzz
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/fuzz
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Fuzz the vault for two minutes
+        run: cargo +nightly fuzz run vault_ops -- -max_total_time=120
+      - name: Keep the crashing input
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fuzz-artifacts
+          path: contracts/fuzz/artifacts
+
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (scripts and clients)
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Web app typecheck, tests and build
+        run: |
+          npm run typecheck -w @spillway/web
+          npm test -w @spillway/web
+          npm run build -w @spillway/web

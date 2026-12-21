@@ -36,7 +36,7 @@ export function ExitScreen() {
     !sending && me?.verified === true && shares !== undefined && shares > 0n && !tooMany && quote !== undefined && minOut !== undefined && !overCapacity;
 
   const sell = async (): Promise<void> => {
-    if (!canSell || shares === undefined || minOut === undefined) return;
+    if (!canSell) return;
     const sent = await send(`Sell ${formatAmount(shares)} dOVN to the vault`, (c) =>
       c.vault.instant_exit({ holder: signer.address, shares, min_out: minOut }),
     );
@@ -63,10 +63,10 @@ export function ExitScreen() {
             </div>
           </div>
           {quoteError !== undefined && <div className="error-box">{explainError(quoteError)}</div>}
-          {tooMany && <div className="error-box">You hold only {formatAmount(balance ?? 0n)} dOVN.</div>}
+          {tooMany && <div className="error-box">You hold only {formatAmount(balance)} dOVN.</div>}
           {overCapacity && (
             <div className="error-box">
-              Above what the vault can take from you right now ({formatAmount(me?.exitCapacity ?? 0n)} tUSD: daily caps and free
+              Above what the vault can take from you right now ({formatAmount(me.exitCapacity ?? 0n)} tUSD: daily caps and free
               liquidity).
             </div>
           )}
@@ -119,7 +119,7 @@ function GuardsCard({ vault, account }: { vault?: VaultState; account?: AccountS
   const maxAge = params ? Number(params.max_nav_age) : undefined;
   const ageState: CheckState = age === undefined || maxAge === undefined ? "unknown" : age <= maxAge ? (age > maxAge * 0.8 ? "warn" : "ok") : "bad";
   const move =
-    nav && vault?.previousNav
+    nav && vault.previousNav
       ? ratioBps(nav.price > vault.previousNav.price ? nav.price - vault.previousNav.price : vault.previousNav.price - nav.price, vault.previousNav.price)
       : undefined;
   const moveState: CheckState = move === undefined || !params ? "unknown" : move <= params.max_nav_jump_bps ? "ok" : "bad";

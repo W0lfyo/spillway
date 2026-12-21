@@ -41,7 +41,7 @@ export interface Sent<T> {
 export async function send<T>(journal: Journal, label: string, tx: AssembledTransaction<T>): Promise<Sent<T>> {
   const sent = await tx.signAndSend().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`${label}: ${describeContractError(message, tx) ?? message.split("\n")[0]}`);
+    throw new Error(`${label}: ${describeContractError(message, tx) ?? message.split("\n")[0] ?? message}`);
   });
   const response = sent.getTransactionResponse;
   const hash = sent.sendTransactionResponse?.hash;
@@ -75,7 +75,7 @@ export async function expectRefusal(build: () => Promise<AssembledTransaction<un
     const result = tx.result;
     // The SDK returns known contract errors as an `Err` value instead of throwing.
     if (result instanceof Err) {
-      const name = result.unwrapErr().message;
+      const name = (result as Err<{ message: string }>).unwrapErr().message;
       const code = Object.entries(tx.options.errorTypes ?? {}).find(([, e]) => e.message === name)?.[0];
       return code ? `Error(Contract, #${code}): ${name}` : name;
     }
@@ -105,7 +105,7 @@ export async function sendOperation(
   prepared.sign(source.keypair);
   const submitted = await server.sendTransaction(prepared);
   if (submitted.status === "ERROR") {
-    throw new Error(`${label}: rejected by the network (${submitted.errorResult?.toXDR("base64") ?? "no detail"})`);
+    throw new Error(`${label}: rejected by the network (${submitted.errorResult?.toXdr("base64") ?? "no detail"})`);
   }
   const final = await server.pollTransaction(submitted.hash, { attempts: 30 });
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {

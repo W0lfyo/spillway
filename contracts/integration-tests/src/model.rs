@@ -1,0 +1,272 @@
+//! A random-operation model of the vault, shared by the property tests
+//! (`tests/vault_props.rs`, proptest) and the fuzz harness (`fuzz/`,
+//! cargo-fuzz).
+//!
+//! A [`World`] is a fresh fund environment and vault with a few LPs and one
+//! large fund holder. [`World::apply`] runs one [`Op`] (LP deposit, instant
+//! exit, keeper call, a day passing with the NAV accruing, LP redemption,
+//! queued withdrawal, claim) and skips the calls the vault refuses (caps,
+//! gate, liquidity). Any input is accepted: amounts and indexes out of range
+//! are ignored or wrapped. [`World::step`] applies an operation and checks
+//! the invariants:
+//!
+//! 1. **The LP share price never falls.** The NAV only rises in these
+//!    scenarios, exit fees go to the LPs and every rounding favours the
+//!    vault, so `(total_assets + 1) / (supply + 10^offset)` is
+//!    non-decreasing.
+//! 2. **LPs can never take out more than the vault owns.** The LPs' shares,
+//!    priced by `convert_to_assets`, add up to at most `total_assets`.
+//! 3. **An exit is priced as quoted.** `payout + fee == gross`, the fee is
+//!    at least `fee_bps` of the gross, the holder receives the payout and
+//!    `total_assets` does not fall.
+//! 4. **A redemption pays its preview, and a queued withdrawal pays the
+//!    amount fixed at request.**
+//!
+//! [`World::round_trip`] checks that a new LP who deposits and redeems at
+//! once never gets back more than the deposit, and [`World::wind_down`]
+//! that everything settles: every redemption, every queued withdrawal and
+//! every LP is paid, and the LP share supply drops to zero.
+//!
+//! A broken invariant panics, which both proptest and libFuzzer report.
+
+use soroban_sdk::{testutils::Address as _, Address};
+use spillway_vault::DECIMALS_OFFSET;
+use test_usd::FAUCET_MAX;
+
+use crate::{SpillwayEnv, ONE};
+
+/// LPs in a [`World`], besides the round-trip LP.
+pub const LPS: usize = 3;
+/// Fund shares the holder subscribes for at the start, in tUSD.
+pub const HOLDER_USD: i128 = 900_000 * ONE;
+const VIRTUAL_SHARES: i128 = 10_i128.pow(DECIMALS_OFFSET);
+const BPS: i128 = 10_000;
+
+/// One operation on the vault. `lp` indexes wrap around [`LPS`]; `percent`
+/// is clamped to 1..=100.
+#[derive(Debug, Clone)]
+pub enum Op {
+    /// An LP takes `assets` tUSD from the faucet and deposits them.
+    Deposit { lp: usize, assets: i128 },
+    /// The holder sells `shares` fund shares to the vault at its quote.
+    Exit { shares: i128 },
+    /// A keeper sends the vault's fund shares to the desk.
+    Submit,
+    /// One day passes; the issuer publishes the accrued NAV.
+    NextDay,
+    /// A keeper settles every open desk redemption it can.
+    Settle,
+    /// An LP redeems `percent` of what it can redeem now.
+    Redeem { lp: usize, percent: i128 },
+    /// An LP queues `percent` of its shares for withdrawal.
+    Queue { lp: usize, percent: i128 },
+    /// Anyone claims every queued withdrawal the vault can pay.
+    Claim,
+}
+
+/// The vault, its LPs, one large fund holder, and the queued withdrawal
+/// requests with the amount each was promised.
+pub struct World {
+    pub env: SpillwayEnv,
+    pub lps: Vec<Address>,
+    pub holder: Address,
+    queued: Vec<(u64, Address, i128)>,
+}
+
+impl World {
+    /// A fresh vault with [`LPS`] LPs (no deposits yet) and a holder of
+    /// about 900,000 fund shares.
+    pub fn new() -> Self {
+        let env = SpillwayEnv::new();
+        let lps = (0..LPS).map(|_| Address::generate(&env.e)).collect();
+        let holder = env.holder(HOLDER_USD);
+        Self {
+            env,
+            lps,
+            holder,
+            queued: Vec::new(),
+        }
+    }
+
+    /// `(total_assets + 1, supply + 10^offset)`: the share price as a fraction.
+    pub fn price(&self) -> (i128, i128) {
+        (
+            self.env.vault.total_assets() + 1,
+            self.env.vault.total_supply() + VIRTUAL_SHARES,
+        )
+    }
+
+    /// Applies `op`, then checks every invariant, including that the share
+    /// price did not fall.
+    pub fn step(&mut self, op: &Op) {
+        let (assets, supply) = self.price();
+        self.apply(op);
+        self.check();
+        let (assets_after, supply_after) = self.price();
+        assert!(
+            assets_after * supply >= assets * supply_after,
+            "share price fell after {op:?}: {assets}/{supply} -> {assets_after}/{supply_after}"
+        );
+    }
+
+    /// Runs `op`, skipping calls the vault refuses.
+    pub fn apply(&mut self, op: &Op) {
+        let env = &self.env;
+        let vault = &env.vault;
+        match *op {
+            Op::Deposit { lp, assets } => {
+                if assets <= 0 || assets > FAUCET_MAX {
+                    return;
+                }
+                let lp = &self.lps[lp % LPS];
+                env.usd.faucet(lp, &assets);
+                let _ = vault.try_deposit(&assets, lp, lp, lp);
+            }
+            Op::Exit { shares } => {
+                let Ok(Ok(quote)) = vault.try_quote_exit(&shares) else {
+                    return;
+                };
+                let fee_bps = i128::from(vault.params().fee_bps);
+                assert_eq!(quote.payout + quote.fee, quote.gross);
+                assert!(
+                    quote.fee * BPS >= quote.gross * fee_bps,
+                    "fee below fee_bps"
+                );
+                let before = vault.total_assets();
+                let cash = env.usd.balance(&self.holder);
+                if let Ok(Ok(paid)) = vault.try_instant_exit(&self.holder, &shares, &quote.payout) {
+                    assert_eq!(paid, quote.payout);
+                    assert_eq!(env.usd.balance(&self.holder), cash + paid);
+                    assert!(vault.total_assets() >= before, "an exit lowered LP assets");
+                }
+            }
+            Op::Submit => {
+                let _ = vault.try_submit_redemptions();
+            }
+            Op::NextDay => {
+                env.pass_days(1);
+            }
+            Op::Settle => {
+                for redemption in vault.open_redemptions().iter() {
+                    let _ = vault.try_settle(&redemption.id);
+                }
+            }
+            Op::Redeem { lp, percent } => {
+                let lp = &self.lps[lp % LPS];
+                let shares = vault.max_redeem(lp) * percent.clamp(1, 100) / 100;
+                if shares > 0 {
+                    let preview = vault.preview_redeem(&shares);
+                    if let Ok(Ok(out)) = vault.try_redeem(&shares, lp, lp, lp) {
+                        assert_eq!(out, preview);
+                    }
+                }
+            }
+            Op::Queue { lp, percent } => {
+                let lp = self.lps[lp % LPS].clone();
+                let shares = vault.balance(&lp) * percent.clamp(1, 100) / 100;
+                if shares > 0 {
+                    let owed = vault.convert_to_assets(&shares);
+                    if let Ok(Ok(id)) = vault.try_request_withdraw(&lp, &lp, &shares) {
+                        self.queued.push((id, lp, owed));
+                    }
+                }
+            }
+            Op::Claim => self.claim_all(),
+        }
+    }
+
+    /// Claims every queued withdrawal the vault can pay now.
+    pub fn claim_all(&mut self) {
+        let env = &self.env;
+        self.queued.retain(|(id, lp, owed)| {
+            let before = env.usd.balance(lp);
+            match env.vault.try_claim(id) {
+                Ok(Ok(paid)) => {
+                    assert_eq!(paid, *owed, "claim paid another amount than promised");
+                    assert_eq!(env.usd.balance(lp), before + paid);
+                    false
+                }
+                _ => true,
+            }
+        });
+    }
+
+    /// Invariant 2: the LPs' shares are worth at most what the vault owns.
+    pub fn check(&self) {
+        let vault = &self.env.vault;
+        let total = vault.total_assets();
+        assert!(total >= 0);
+        let claims: i128 = self
+            .lps
+            .iter()
+            .map(|lp| vault.convert_to_assets(&vault.balance(lp)))
+            .sum();
+        assert!(claims <= total, "LP claims {claims} exceed assets {total}");
+    }
+
+    /// A new LP deposits `assets` and redeems at once, when deposits are
+    /// open: it must not get back more than it put in. What cannot be
+    /// redeemed at once (cash at the desk) is counted at its share value
+    /// and paid in [`World::wind_down`].
+    pub fn round_trip(&mut self, assets: i128) {
+        if assets <= 0 || assets > FAUCET_MAX {
+            return;
+        }
+        let env = &self.env;
+        let vault = &env.vault;
+        if vault.max_deposit(&self.holder) == 0 {
+            return;
+        }
+        let tourist = Address::generate(&env.e);
+        env.usd.faucet(&tourist, &assets);
+        let Ok(Ok(shares)) = vault.try_deposit(&assets, &tourist, &tourist, &tourist) else {
+            return;
+        };
+        if shares == 0 {
+            return;
+        }
+        let instant = vault.max_redeem(&tourist);
+        let mut back = 0;
+        if instant > 0 {
+            back += vault.redeem(&instant, &tourist, &tourist, &tourist);
+        }
+        let rest = vault.balance(&tourist);
+        if rest > 0 {
+            back += vault.convert_to_assets(&rest);
+        }
+        assert!(back <= assets, "round trip of {assets} returned {back}");
+        self.lps.push(tourist);
+    }
+
+    /// Settles every redemption (within the desk's daily gate, so over
+    /// several days), pays every queued withdrawal and redeems every LP.
+    pub fn wind_down(&mut self) {
+        for _ in 0..40 {
+            let vault = &self.env.vault;
+            let _ = vault.try_submit_redemptions();
+            self.env.pass_days(1);
+            for redemption in vault.open_redemptions().iter() {
+                let _ = vault.try_settle(&redemption.id);
+            }
+            if vault.fund_exposure() == 0 {
+                break;
+            }
+        }
+        assert_eq!(self.env.vault.fund_exposure(), 0, "the desk never settled");
+        self.claim_all();
+        assert!(self.queued.is_empty(), "a queued withdrawal stayed unpaid");
+        for lp in &self.lps {
+            let shares = self.env.vault.balance(lp);
+            if shares > 0 {
+                self.env.vault.redeem(&shares, lp, lp, lp);
+            }
+        }
+        assert_eq!(self.env.vault.total_supply(), 0);
+    }
+}
+
+impl Default for World {
+    fn default() -> Self {
+        Self::new()
+    }
+}

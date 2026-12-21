@@ -6,6 +6,8 @@
 //!
 //! This crate is test tooling only: it is never built to Wasm nor deployed.
 
+pub mod model;
+
 use mock_compliance::{MockCompliance, MockComplianceClient};
 use mock_fund::{MockFund, MockFundClient};
 use mock_kyc::{MockKyc, MockKycClient};

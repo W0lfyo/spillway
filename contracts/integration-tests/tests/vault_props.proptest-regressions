@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ce65d65df594730772e2918665e657c743ac0205c8d9b562232003cf2877e6e6 # shrinks to ops = [Deposit { lp: 0, assets: 1 }], tourist = 1
+cc 51a99d9f72a0560f06a84876c152dac7f349712631a6c7d2aab236798802597b # shrinks to ops = [Deposit { lp: 2, assets: 561586797768 }, Deposit { lp: 0, assets: 1 }, Exit { shares: 129224406716 }, Queue { lp: 2, percent: 77 }], tourist = 98757974246

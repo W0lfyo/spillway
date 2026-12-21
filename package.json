@@ -19,15 +19,22 @@
     "keeper": "tsx scripts/keeper.ts",
     "build:contracts": "stellar contract build --manifest-path contracts/Cargo.toml --out-dir deployments/wasm",
     "bindings": "tsx scripts/bindings.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "npm test -w @spillway/web"
   },
   "dependencies": {
     "@spillway/contracts": "0.1.0",
     "@stellar/stellar-sdk": "17.4.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "^22.0.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
     "tsx": "4.23.16",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
   }
 }

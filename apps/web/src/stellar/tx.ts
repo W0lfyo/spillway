@@ -9,7 +9,7 @@ import { ContractError } from "../lib/errors.ts";
  */
 export function valueOf<T>(tx: AssembledTransaction<T>): T {
   const result: unknown = tx.result;
-  if (result instanceof Err) throw new ContractError(result.unwrapErr().message);
+  if (result instanceof Err) throw new ContractError((result as Err<{ message: string }>).unwrapErr().message);
   return result as T;
 }
 

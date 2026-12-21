@@ -20,17 +20,14 @@ function sharePrice(vault?: VaultState): bigint | undefined {
 
 /** A vault view that turns `amount` into another amount, refreshed 400 ms after it stops changing. */
 function usePreview(amount: bigint | undefined, preview: (amount: bigint) => Promise<bigint>, key: unknown) {
-  const [state, setState] = useState<{ value?: bigint; error?: unknown }>({});
+  const [state, setState] = useState<{ amount?: bigint; value?: bigint; error?: unknown }>({});
   useEffect(() => {
-    if (amount === undefined || amount <= 0n) {
-      setState({});
-      return;
-    }
+    if (amount === undefined || amount <= 0n) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       preview(amount).then(
-        (value) => !cancelled && setState({ value }),
-        (error: unknown) => !cancelled && setState({ error }),
+        (value) => !cancelled && setState({ amount, value }),
+        (error: unknown) => !cancelled && setState({ amount, error }),
       );
     }, 400);
     return () => {
@@ -38,7 +35,8 @@ function usePreview(amount: bigint | undefined, preview: (amount: bigint) => Pro
       clearTimeout(timer);
     };
   }, [amount, key, preview]);
-  return state;
+  // A result for another amount is never shown.
+  return amount !== undefined && amount > 0n && state.amount === amount ? { value: state.value, error: state.error } : {};
 }
 
 const previewDeposit = (assets: bigint) => read(reader.vault.preview_deposit({ assets }));
