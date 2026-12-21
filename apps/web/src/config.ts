@@ -5,7 +5,7 @@
  */
 import deployment from "../../../deployments/testnet.json";
 
-export type ContractKey = "kyc" | "compliance" | "fund" | "oracle" | "usd" | "desk" | "vault";
+export type ContractKey = "kyc" | "compliance" | "fund" | "oracle" | "reference" | "usd" | "desk" | "vault";
 
 export const NETWORK = {
   name: deployment.network,

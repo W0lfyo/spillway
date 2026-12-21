@@ -5,14 +5,15 @@ import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from 
 import { useApp } from "../state/app.tsx";
 import { usePolling } from "../state/usePolling.ts";
 import { ActivityFeed } from "../stellar/activity.ts";
-import type { OpenRedemption, VaultState } from "../stellar/reads.ts";
+import { navGapBps, type OpenRedemption, type VaultState } from "../stellar/reads.ts";
 
 const CONTRACT_LABELS: { key: ContractKey; name: string; simulated: boolean }[] = [
   { key: "vault", name: "Spillway vault", simulated: false },
   { key: "fund", name: "Fund share token (dOVN)", simulated: true },
   { key: "kyc", name: "KYC registry", simulated: true },
   { key: "compliance", name: "Compliance", simulated: true },
-  { key: "oracle", name: "NAV oracle", simulated: true },
+  { key: "oracle", name: "NAV oracle (the fund's own feed)", simulated: true },
+  { key: "reference", name: "Second NAV feed (reference)", simulated: true },
   { key: "desk", name: "Redemption desk", simulated: true },
   { key: "usd", name: "tUSD stablecoin", simulated: true },
 ];
@@ -89,6 +90,9 @@ function GuardStatus({ v }: { v?: VaultState }) {
     v?.nav && v.previousNav
       ? ratioBps(v.nav.price > v.previousNav.price ? v.nav.price - v.previousNav.price : v.previousNav.price - v.nav.price, v.previousNav.price)
       : undefined;
+  const reference = v?.referenceNav;
+  const refAge = v && reference ? v.now - reference.timestamp : undefined;
+  const gap = v?.nav && reference ? navGapBps(v.nav, reference) : undefined;
   return (
     <div className="card">
       <h2>Guard status</h2>
@@ -106,6 +110,24 @@ function GuardStatus({ v }: { v?: VaultState }) {
         <span>NAV move vs previous</span>
         <span className={move !== undefined && params && move > params.max_nav_jump_bps ? "bad" : "good"}>
           {move !== undefined ? formatBps(move, 3) : "–"} (max {params ? formatBps(params.max_nav_jump_bps) : "–"})
+        </span>
+      </div>
+      <div className="row">
+        <span>
+          Second NAV source <Sim />
+        </span>
+        <span className={refAge !== undefined && maxAge !== undefined && refAge > maxAge ? "bad" : undefined}>
+          {v?.referenceFeed === null
+            ? "none set"
+            : reference
+              ? `${formatAmount(reference.price, 7, 7)} (${refAge !== undefined ? formatDuration(refAge) : "–"} old)`
+              : "–"}
+        </span>
+      </div>
+      <div className="row">
+        <span>Gap between the two NAVs</span>
+        <span className={gap !== undefined && params && gap > params.max_nav_divergence_bps ? "bad" : "good"}>
+          {gap !== undefined ? formatBps(gap, 3) : "–"} (max {params ? formatBps(params.max_nav_divergence_bps) : "–"})
         </span>
       </div>
       <div className="row">
@@ -174,7 +196,7 @@ function Redemptions({ v }: { v?: VaultState }) {
       ))}
       <div className="note">
         Sending shares to the desk and settling are open to anyone (keepers). A scheduled keeper also runs every 30 minutes and
-        publishes the simulated NAV.
+        publishes the two simulated NAVs.
       </div>
       <p>
         <button className="btn ghost" disabled={!signer || sending || running || (due.length === 0 && !canSubmit)} onClick={() => void runKeeper()}>
@@ -227,7 +249,7 @@ function RecentActivity() {
                         {shortAddress(item.account)}
                       </a>
                     ) : (
-                      <span className="mut small">keeper</span>
+                      <span className="mut small">{item.role ?? "–"}</span>
                     )}
                   </td>
                   <td className="small">{item.detail}</td>

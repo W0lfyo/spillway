@@ -75,7 +75,7 @@ export function HomeScreen() {
           <span className="good">Real contract on testnet</span>
         </div>
         <div className="row">
-          <span>Fund token (dOVN), KYC registry, NAV feed, redemption desk</span>
+          <span>Fund token (dOVN), KYC registry, both NAV feeds, redemption desk</span>
           <span className="warn">Simulated by our contracts</span>
         </div>
         <div className="row">

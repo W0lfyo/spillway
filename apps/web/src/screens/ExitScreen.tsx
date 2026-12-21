@@ -2,10 +2,11 @@ import { useState } from "react";
 import { SETTLEMENT_DELAY_SECONDS } from "../config.ts";
 import { AmountField, Check, type CheckState, ConnectCard, RecentTxs, Sim } from "../components/ui.tsx";
 import { explainError } from "../lib/errors.ts";
-import { formatAmount, formatBps, formatDuration, parseAmount, ratioBps } from "../lib/format.ts";
+import { formatAmount, formatBps, formatDuration, parseAmount, ratioBps, shortAddress } from "../lib/format.ts";
+import { canMux, muxedAddress, parseSubAccount } from "../lib/muxed.ts";
 import { useApp } from "../state/app.tsx";
 import { useExitQuote } from "../state/useQuote.ts";
-import type { AccountState, VaultState } from "../stellar/reads.ts";
+import { type AccountState, navGapBps, type VaultState } from "../stellar/reads.ts";
 import { HolderSetup } from "./HolderSetup.tsx";
 
 /** Slippage allowed between the quote and the exit: 0.5%. */
@@ -14,8 +15,10 @@ const SLIPPAGE_BPS = 50n;
 export function ExitScreen() {
   const { signer, account, vault, send, sending } = useApp();
   const [text, setText] = useState("");
-  const [lastPayout, setLastPayout] = useState<bigint>();
+  const [subText, setSubText] = useState("");
+  const [lastPayout, setLastPayout] = useState<{ amount: bigint; subAccount: bigint | null }>();
   const shares = parseAmount(text);
+  const subAccount = parseSubAccount(subText);
   const { quote, error: quoteError, loading } = useExitQuote(shares, vault.data?.nav?.timestamp);
 
   if (!signer) {
@@ -32,16 +35,28 @@ export function ExitScreen() {
   const minOut = quote ? (quote.payout * (10_000n - SLIPPAGE_BPS)) / 10_000n : undefined;
   const tooMany = shares !== undefined && balance !== undefined && shares > balance;
   const overCapacity = quote !== undefined && me?.exitCapacity !== undefined && quote.gross > me.exitCapacity;
+  const muxable = canMux(signer.address);
+  // A sub-account ID pays the same account through its muxed address (M…).
+  const payTo = subAccount !== undefined && subAccount !== null && muxable ? muxedAddress(signer.address, subAccount) : undefined;
   const canSell =
-    !sending && me?.verified === true && shares !== undefined && shares > 0n && !tooMany && quote !== undefined && minOut !== undefined && !overCapacity;
+    !sending &&
+    me?.verified === true &&
+    shares !== undefined &&
+    shares > 0n &&
+    !tooMany &&
+    quote !== undefined &&
+    minOut !== undefined &&
+    !overCapacity &&
+    subAccount !== undefined;
 
   const sell = async (): Promise<void> => {
     if (!canSell) return;
-    const sent = await send(`Sell ${formatAmount(shares)} dOVN to the vault`, (c) =>
-      c.vault.instant_exit({ holder: signer.address, shares, min_out: minOut }),
+    const forClient = subAccount === null ? "" : ` for sub-account ${subAccount.toString()}`;
+    const sent = await send(`Sell ${formatAmount(shares)} dOVN to the vault${forClient}`, (c) =>
+      c.vault.instant_exit({ holder: payTo ?? signer.address, shares, min_out: minOut }),
     );
     if (sent) {
-      setLastPayout(sent.result);
+      setLastPayout({ amount: sent.result, subAccount });
       setText("");
     }
   };
@@ -88,6 +103,30 @@ export function ExitScreen() {
               T+1 business day <span className="mut small">({formatDuration(SETTLEMENT_DELAY_SECONDS)} on this testnet desk)</span>
             </span>
           </div>
+          {muxable && (
+            <div className="field compact">
+              <label htmlFor="sub-account">Client sub-account ID (optional, for custodians)</label>
+              <div className="big">
+                <input
+                  id="sub-account"
+                  inputMode="numeric"
+                  placeholder="none"
+                  value={subText}
+                  onChange={(event) => setSubText(event.target.value)}
+                />
+              </div>
+              {subAccount === undefined ? (
+                <div className="bad small">Enter a whole number from 0 to 18,446,744,073,709,551,615, or leave it empty.</div>
+              ) : payTo !== undefined ? (
+                <div className="mut small">
+                  Paid to <span className="mono">{shortAddress(payTo)}</span>: your own account, tagged with sub-account{" "}
+                  {subAccount?.toString()} in the payment and exit events.
+                </div>
+              ) : (
+                <div className="mut small">Holding shares for clients in one account? Tag the payout with the client's ID.</div>
+              )}
+            </div>
+          )}
           <p>
             <button className="btn full" disabled={!canSell} onClick={() => void sell()}>
               Sell to Spillway
@@ -97,7 +136,11 @@ export function ExitScreen() {
           {lastPayout !== undefined && (
             <div className="check good">
               <span className="dot">✓</span>
-              <span>You received {formatAmount(lastPayout)} tUSD. The vault now redeems the shares with the issuer.</span>
+              <span>
+                You received {formatAmount(lastPayout.amount)} tUSD
+                {lastPayout.subAccount === null ? "" : ` on sub-account ${lastPayout.subAccount.toString()}`}. The vault now
+                redeems the shares with the issuer.
+              </span>
             </div>
           )}
         </div>
@@ -123,6 +166,17 @@ function GuardsCard({ vault, account }: { vault?: VaultState; account?: AccountS
       ? ratioBps(nav.price > vault.previousNav.price ? nav.price - vault.previousNav.price : vault.previousNav.price - nav.price, vault.previousNav.price)
       : undefined;
   const moveState: CheckState = move === undefined || !params ? "unknown" : move <= params.max_nav_jump_bps ? "ok" : "bad";
+  const reference = vault?.referenceNav;
+  const refAge = vault && reference ? vault.now - reference.timestamp : undefined;
+  const gap = nav && reference ? navGapBps(nav, reference) : undefined;
+  const refState: CheckState =
+    vault?.referenceFeed === null
+      ? "warn"
+      : gap === undefined || refAge === undefined || !params || maxAge === undefined
+        ? "unknown"
+        : gap <= params.max_nav_divergence_bps && refAge <= maxAge
+          ? "ok"
+          : "bad";
   const kycState: CheckState = account?.verified === undefined ? "unknown" : account.verified ? "ok" : "bad";
 
   return (
@@ -155,6 +209,16 @@ function GuardsCard({ vault, account }: { vault?: VaultState; account?: AccountS
       </Check>
       <Check state={moveState}>
         NAV move since the previous one: {move === undefined ? "–" : formatBps(move, 3)} (limit {params ? formatBps(params.max_nav_jump_bps) : "–"})
+      </Check>
+      <Check state={refState}>
+        {vault?.referenceFeed === null ? (
+          "No second NAV source: the fund's own feed alone prices exits"
+        ) : (
+          <>
+            Second NAV source agrees: {gap === undefined ? "–" : formatBps(gap, 3)} apart, published{" "}
+            {refAge === undefined ? "–" : `${formatDuration(refAge)} ago`} (limit {params ? formatBps(params.max_nav_divergence_bps) : "–"}) <Sim />
+          </>
+        )}
       </Check>
       <Check state={params ? "ok" : "unknown"}>
         Caps: {params ? formatAmount(params.max_exit_per_tx, 7, 0) : "–"} tUSD per exit,{" "}

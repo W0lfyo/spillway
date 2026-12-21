@@ -59,6 +59,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .field label { display: block; color: var(--muted); font-size: 13px; }
 .field .big { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 26px; font-weight: 600; }
 .field input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font: inherit; padding: 0; }
+.field.compact .big { font-size: 16px; font-weight: 500; margin: 4px 0; }
 .field .tok { font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
 .check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
 .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: var(--on-accent); font-size: 12px; font-weight: 700; flex: none; margin-top: 2px; }

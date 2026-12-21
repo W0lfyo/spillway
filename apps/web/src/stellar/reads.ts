@@ -43,9 +43,22 @@ export interface VaultState {
   paused?: boolean;
   nav?: Nav;
   previousNav?: Nav;
+  /** The reference feed the vault checks the NAV against (null when none is set). */
+  referenceFeed?: string | null;
+  /** The latest NAV of the reference feed. */
+  referenceNav?: Nav;
   openRedemptions: OpenRedemption[];
   gateRemaining?: bigint;
   deskReserve?: bigint;
+}
+
+/**
+ * The gap between the fund's NAV and the reference NAV, in basis points of
+ * the reference, as the vault computes it (rounded down).
+ */
+export function navGapBps(nav: Nav, reference: Nav): number {
+  const gap = nav.price > reference.price ? nav.price - reference.price : reference.price - nav.price;
+  return Number((gap * 10_000n) / reference.price);
 }
 
 export interface AccountState {
@@ -88,24 +101,42 @@ function toNav(price: { price: bigint; timestamp: bigint } | undefined): Nav | u
 }
 
 export async function readVault(): Promise<VaultState> {
-  const { vault, fund, usd, oracle, desk } = reader;
-  const [latest, totalAssets, freeLiquidity, fundExposure, queueDebt, totalSupply, cash, fundShares, params, paused, prices, open, gateRemaining, deskReserve] =
-    await Promise.all([
-      server.getLatestLedger(),
-      optional(read(vault.total_assets())),
-      optional(read(vault.free_liquidity())),
-      optional(read(vault.fund_exposure())),
-      optional(read(vault.queue_debt())),
-      optional(read(vault.total_supply())),
-      optional(read(usd.balance({ account: CONTRACTS.vault }))),
-      optional(read(fund.balance({ account: CONTRACTS.vault }))),
-      optional(read(vault.params())),
-      optional(read(vault.paused())),
-      optional(read(oracle.prices({ asset: FUND_ASSET, records: 2 }))),
-      optional(read(vault.open_redemptions())),
-      optional(read(desk.gate_remaining())),
-      optional(read(desk.reserve())),
-    ]);
+  const { vault, fund, usd, oracle, reference, desk } = reader;
+  const [
+    latest,
+    totalAssets,
+    freeLiquidity,
+    fundExposure,
+    queueDebt,
+    totalSupply,
+    cash,
+    fundShares,
+    params,
+    paused,
+    prices,
+    open,
+    gateRemaining,
+    deskReserve,
+    referenceFeed,
+    referencePrice,
+  ] = await Promise.all([
+    server.getLatestLedger(),
+    optional(read(vault.total_assets())),
+    optional(read(vault.free_liquidity())),
+    optional(read(vault.fund_exposure())),
+    optional(read(vault.queue_debt())),
+    optional(read(vault.total_supply())),
+    optional(read(usd.balance({ account: CONTRACTS.vault }))),
+    optional(read(fund.balance({ account: CONTRACTS.vault }))),
+    optional(read(vault.params())),
+    optional(read(vault.paused())),
+    optional(read(oracle.prices({ asset: FUND_ASSET, records: 2 }))),
+    optional(read(vault.open_redemptions())),
+    optional(read(desk.gate_remaining())),
+    optional(read(desk.reserve())),
+    optional(read(vault.reference_feed())),
+    optional(read(reference.lastprice({ asset: FUND_ASSET }))),
+  ]);
   const openRedemptions = await Promise.all(
     (open ?? []).map(async ({ id, shares }): Promise<OpenRedemption> => {
       const request = await optional(read(desk.request({ id })));
@@ -132,6 +163,8 @@ export async function readVault(): Promise<VaultState> {
     paused,
     nav,
     previousNav: toNav(prices?.[1]),
+    referenceFeed,
+    referenceNav: toNav(referencePrice ?? undefined),
     openRedemptions,
     gateRemaining,
     deskReserve,

@@ -21,6 +21,7 @@ export function contracts(signer?: Signer) {
     kyc: new mockKyc.Client({ ...base, contractId: CONTRACTS.kyc }),
     fund: new mockFund.Client({ ...base, contractId: CONTRACTS.fund }),
     oracle: new navOracle.Client({ ...base, contractId: CONTRACTS.oracle }),
+    reference: new navOracle.Client({ ...base, contractId: CONTRACTS.reference }),
     usd: new testUsd.Client({ ...base, contractId: CONTRACTS.usd }),
     desk: new redemptionDesk.Client({ ...base, contractId: CONTRACTS.desk }),
     vault: new spillwayVault.Client({ ...base, contractId: CONTRACTS.vault }),
@@ -32,5 +33,5 @@ export type Contracts = ReturnType<typeof contracts>;
 /** Read-only clients, shared by every read. */
 export const reader = contracts();
 
-/** The fund share as a SEP-40 asset: the key of its NAV in the oracle. */
+/** The fund share as a SEP-40 asset: the key of its NAV in both NAV feeds. */
 export const FUND_ASSET: navOracle.Asset = { tag: "Stellar", values: [CONTRACTS.fund] };

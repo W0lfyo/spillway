@@ -16,7 +16,7 @@ export function App() {
       <main>
         <div className="banner">
           Testnet demo. The Spillway vault is the product and runs for real on Stellar testnet. The fund (dOVN), its KYC
-          registry, its NAV feed, its redemption desk and the tUSD stablecoin are simulated by our own contracts, because no
+          registry, its NAV feeds, its redemption desk and the tUSD stablecoin are simulated by our own contracts, because no
           tokenized money-market fund exists on testnet.
         </div>
         {route === "home" && <HomeScreen />}
