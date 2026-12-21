@@ -8,6 +8,12 @@ Spillway is a liquidity vault for tokenized money-market funds whose shares only
 
 **Try it in the browser: https://w0lfyo.github.io/spillway/** (Stellar testnet; start with a demo account, no wallet needed, or connect a testnet wallet).
 
+| Instant exit | Vault dashboard |
+|---|---|
+| [![Instant exit screen: amount to sell, estimated payout, eligibility and guard checks](docs/screenshots/exit.jpg)](https://w0lfyo.github.io/spillway/#/exit) | [![Vault dashboard: total assets, free liquidity, guard status, redemptions at the issuer](docs/screenshots/vault.jpg)](https://w0lfyo.github.io/spillway/#/vault) |
+
+Home page: [`docs/screenshots/home.png`](docs/screenshots/home.png). Screenshots taken on 2026-12-21 from the web app, reading the long-lived testnet deployment.
+
 ## Who it is for
 
 - **Fund holders** who need stablecoins now, not after the issuer's T+1 redemption on the next business day.
@@ -37,7 +43,7 @@ On other chains, Ondo Nexus and Symbiotic Liquid Lane offer near-instant redempt
 3. **Liquidity providers** (OpenZeppelin `FungibleVault`, ERC-4626). `deposit` and `redeem` price the `spLP` shares on cash + fund shares × NAV − queued withdrawals. When the cash is at the desk, `request_withdraw` fixes the amount owed and `claim` pays it, first in, first out (an ERC-7540-style queue).
 4. **Safety.** A `guardian` can pause deposits and exits, never LP withdrawals or claims. Admin parameters have hard bounds. Every state change emits an event, and errors are typed. Rounding always favours the vault.
 
-Design decisions: [0001 OpenZeppelin version](docs/decisions/0001-openzeppelin-version.md), [0002 demo stablecoin](docs/decisions/0002-demo-stablecoin.md), [0003 simulated fund](docs/decisions/0003-simulated-fund-environment.md), [0004 vault accounting](docs/decisions/0004-vault-accounting.md), [0005 testnet deployment and demo](docs/decisions/0005-testnet-deploy-and-demo.md).
+Design decisions: [0001 OpenZeppelin version](docs/decisions/0001-openzeppelin-version.md), [0002 demo stablecoin](docs/decisions/0002-demo-stablecoin.md), [0003 simulated fund](docs/decisions/0003-simulated-fund-environment.md), [0004 vault accounting](docs/decisions/0004-vault-accounting.md), [0005 testnet deployment and demo](docs/decisions/0005-testnet-deploy-and-demo.md), [0006 web app and keeper](docs/decisions/0006-web-app-and-keeper.md).
 
 ## Run the demo (one command)
 
@@ -100,7 +106,7 @@ Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/
 | Redemption desk ([`redemption-desk`](contracts/redemption-desk)) | Simulated | Settlement after a delay at the next NAV, with a gate of 10% of the fund supply per day, as in Spiko's prospectus. No business days or cut-off times. |
 | Stablecoin, tUSD ([`test-usd`](contracts/test-usd)) | Simulated | A faucet token. The vault takes any SEP-41 token, such as USDC's Stellar Asset Contract. |
 | T+1 settlement | Compressed | 60 seconds on testnet so the demo can show it; the Rust tests use one day. |
-| Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit, LP deposit and withdrawal, vault dashboard, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Live at https://w0lfyo.github.io/spillway/ (GitHub Pages); locally `npm run dev -w @spillway/web`. |
+| Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit, LP deposit and withdrawal, vault dashboard with recent activity read from contract events, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Live at https://w0lfyo.github.io/spillway/ (GitHub Pages); locally `npm run dev -w @spillway/web`. |
 | CI, property tests, fuzzing, security model | Not yet | Planned before submission. |
 | Audit | None | OpenZeppelin Stellar Contracts are pinned to an unreleased commit (`a3725b8`, the first on `soroban-sdk` 30); OpenZeppelin's audits cover released versions. |
 
@@ -137,9 +143,10 @@ contracts/              Rust workspace (soroban-sdk 30)
   sep40/                shared SEP-40 types (library)
   integration-tests/    shared test fixture and cross-contract scenarios
 packages/contracts/     TypeScript clients generated from the Wasm (npm run bindings)
-scripts/                demo.ts, deploy.ts, bindings.ts and their shared lib/
+scripts/                demo.ts, deploy.ts, keeper.ts, bindings.ts and their shared lib/
 deployments/            testnet.json (long-lived deployment) and the deployed Wasm
-docs/                   decisions, deployments and tx hashes, UX mockups
+apps/web/               web app (Vite, React, Stellar Wallets Kit), deployed to GitHub Pages
+docs/                   decisions, deployments and tx hashes, UX mockups, screenshots
 ```
 
 ## License and credits

@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { Amount, Sim, Stat } from "../components/ui.tsx";
+import { useMemo, useState } from "react";
+import { Amount, Sim, Stat, TxLink } from "../components/ui.tsx";
 import { type ContractKey, CONTRACTS, explorer } from "../config.ts";
-import { formatAmount, formatBps, formatDuration, ratioBps } from "../lib/format.ts";
+import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
+import { usePolling } from "../state/usePolling.ts";
+import { ActivityFeed } from "../stellar/activity.ts";
 import type { OpenRedemption, VaultState } from "../stellar/reads.ts";
 
 const CONTRACT_LABELS: { key: ContractKey; name: string; simulated: boolean }[] = [
@@ -55,6 +57,7 @@ export function VaultScreen() {
         <GuardStatus v={v} />
         <Redemptions v={v} />
       </div>
+      <RecentActivity />
       <div className="card" style={{ marginTop: 16 }}>
         <h2>Contracts on testnet</h2>
         <table>
@@ -110,7 +113,9 @@ function GuardStatus({ v }: { v?: VaultState }) {
         <span>{params ? formatBps(params.fee_bps) : "–"}</span>
       </div>
       <div className="row">
-        <span>Issuer's daily gate left</span>
+        <span>
+          Issuer's daily gate left <span className="mut small">(10% of the fund a day, for all redeemers)</span>
+        </span>
         <span>{v?.gateRemaining !== undefined ? `${formatAmount(v.gateRemaining, 7, 0)} dOVN` : "–"}</span>
       </div>
       <div className="row">
@@ -177,6 +182,64 @@ function Redemptions({ v }: { v?: VaultState }) {
         </button>
         {!signer && <span className="mut small"> Connect to run it.</span>}
       </p>
+    </div>
+  );
+}
+
+/** The vault's latest events from testnet RPC (about the last 7 days), with explorer links. */
+function RecentActivity() {
+  const feed = useMemo(() => new ActivityFeed(), []);
+  const load = useMemo(() => () => feed.load(), [feed]);
+  const activity = usePolling(load, 20_000, "activity");
+  const items = activity.data ?? [];
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h2>
+        Recent activity <span className="mut small">· vault events from testnet RPC, last 7 days</span>
+      </h2>
+      {activity.loading && <p className="mut">Reading events…</p>}
+      {!activity.loading && activity.error !== undefined && items.length === 0 && (
+        <div className="error-box">Cannot read events right now. Testnet RPC may be busy.</div>
+      )}
+      {!activity.loading && activity.error === undefined && items.length === 0 && <p className="mut">No vault activity in the last 7 days.</p>}
+      {items.length > 0 && (
+        <div className="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>What</th>
+                <th>Account</th>
+                <th>Amounts</th>
+                <th>Tx</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td className="mut small" title={new Date(item.at).toISOString()}>
+                    {new Date(item.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
+                  </td>
+                  <td>{item.label}</td>
+                  <td>
+                    {item.account ? (
+                      <a className="mono" href={explorer.account(item.account)} target="_blank" rel="noreferrer">
+                        {shortAddress(item.account)}
+                      </a>
+                    ) : (
+                      <span className="mut small">keeper</span>
+                    )}
+                  </td>
+                  <td className="small">{item.detail}</td>
+                  <td>
+                    <TxLink hash={item.txHash} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
