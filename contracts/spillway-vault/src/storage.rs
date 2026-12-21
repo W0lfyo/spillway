@@ -33,6 +33,8 @@ enum DataKey {
     NextWithdrawId,
     /// One [`WithdrawRequest`] (persistent).
     Withdraw(u64),
+    /// The reference NAV feed's `Address`, when one is set (instance).
+    ReferenceFeed,
 }
 
 /// Keeps the contract instance (config, params, counters) alive.
@@ -60,6 +62,17 @@ pub(crate) fn params(e: &Env) -> VaultParams {
 
 pub(crate) fn set_params(e: &Env, params: &VaultParams) {
     e.storage().instance().set(&DataKey::Params, params);
+}
+
+pub(crate) fn reference_feed(e: &Env) -> Option<Address> {
+    e.storage().instance().get(&DataKey::ReferenceFeed)
+}
+
+pub(crate) fn set_reference_feed(e: &Env, feed: Option<&Address>) {
+    match feed {
+        Some(feed) => e.storage().instance().set(&DataKey::ReferenceFeed, feed),
+        None => e.storage().instance().remove(&DataKey::ReferenceFeed),
+    }
 }
 
 pub(crate) fn vault_usage(e: &Env) -> Option<DailyUsage> {

@@ -9,9 +9,14 @@ export interface InstantExitEvent {
   name: "InstantExit";
   data: {
     /**
-     * The holder who sold.
+     * The holder who sold (the underlying account of a muxed address).
      */
     holder: string;
+    /**
+     * The sub-account ID the payout was sent to (the ID of a muxed holder
+     * address), or `None` for a plain address.
+     */
+    muxed_id?: bigint | null;
     /**
      * Fund shares bought by the vault.
      */
@@ -133,6 +138,19 @@ export interface RedemptionSubmittedEvent {
      * Fund shares sent.
      */
     shares?: bigint;
+  };
+}
+
+/**
+ * Emitted when the admin sets or removes the reference NAV feed.
+ */
+export interface ReferenceFeedUpdatedEvent {
+  name: "ReferenceFeedUpdated";
+  data: {
+    /**
+     * The new reference feed, or `None` when it was removed.
+     */
+    feed?: string | null;
   };
 }
 
@@ -261,7 +279,17 @@ export const VaultError = {
   /**
    * The caller is neither the admin nor a guardian.
    */
-  22 : { message: "Unauthorized" }
+  22 : { message: "Unauthorized" },
+  /**
+   * The fund's NAV is more than `max_nav_divergence_bps` away from the
+   * reference feed's NAV.
+   */
+  23 : { message: "NavDivergence" },
+  /**
+   * The reference feed has no NAV for the fund, or its latest NAV is
+   * older than `max_nav_age`.
+   */
+  24 : { message: "ReferenceNavStale" }
 }
 
 /**
@@ -326,6 +354,12 @@ export interface VaultParams {
    * Oldest NAV accepted, in seconds (1 hour to 7 days).
    */
   max_nav_age: bigint;
+  /**
+   * Largest gap accepted between the fund's NAV and the reference feed's
+   * NAV, in basis points (1 to 500). Used only while a reference feed is
+   * set (see [`crate::SpillwayVault::set_reference_feed`]).
+   */
+  max_nav_divergence_bps: number;
   /**
    * Largest move accepted between the two latest NAVs, in basis points
    * (1 to 500).
@@ -735,4 +769,4 @@ export const FungibleTokenError = {
    */
   114 : { message: "UserBlocked" }
 }
-    export type ContractEvent = InstantExitEvent | ParamsUpdatedEvent | WithdrawClaimedEvent | RedemptionSettledEvent | WithdrawRequestedEvent | RedemptionSubmittedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent | DepositEvent | WithdrawEvent | ApproveEvent | TransferEvent | MuxedTransferEvent;
+    export type ContractEvent = InstantExitEvent | ParamsUpdatedEvent | WithdrawClaimedEvent | RedemptionSettledEvent | WithdrawRequestedEvent | RedemptionSubmittedEvent | ReferenceFeedUpdatedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent | DepositEvent | WithdrawEvent | ApproveEvent | TransferEvent | MuxedTransferEvent;

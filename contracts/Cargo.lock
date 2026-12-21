@@ -1011,6 +1011,7 @@ dependencies = [
  "sep40",
  "soroban-sdk",
  "spillway-vault",
+ "stellar-tokens",
  "test-usd",
 ]
 

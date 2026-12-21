@@ -17,7 +17,8 @@
 //! 2. **LPs can never take out more than the vault owns.** The LPs' shares,
 //!    priced by `convert_to_assets`, add up to at most `total_assets`.
 //! 3. **An exit is priced as quoted.** `payout + fee == gross`, the fee is
-//!    at least `fee_bps` of the gross, the holder receives the payout and
+//!    at least `fee_bps` of the gross, the holder's account receives the
+//!    payout (also when it is paid to a muxed sub-account address) and
 //!    `total_assets` does not fall.
 //! 4. **A redemption pays its preview, and a queued withdrawal pays the
 //!    amount fixed at request.**
@@ -30,7 +31,10 @@
 //!
 //! A broken invariant panics, which both proptest and libFuzzer report.
 
-use soroban_sdk::{testutils::Address as _, Address};
+use soroban_sdk::{
+    testutils::{Address as _, MuxedAddress as _},
+    Address, MuxedAddress,
+};
 use spillway_vault::DECIMALS_OFFSET;
 use test_usd::FAUCET_MAX;
 
@@ -49,8 +53,13 @@ const BPS: i128 = 10_000;
 pub enum Op {
     /// An LP takes `assets` tUSD from the faucet and deposits them.
     Deposit { lp: usize, assets: i128 },
-    /// The holder sells `shares` fund shares to the vault at its quote.
-    Exit { shares: i128 },
+    /// The holder sells `shares` fund shares to the vault at its quote,
+    /// paid to its plain address or, with `sub_account`, to its muxed
+    /// address with that ID (a custodian's client).
+    Exit {
+        shares: i128,
+        sub_account: Option<u64>,
+    },
     /// A keeper sends the vault's fund shares to the desk.
     Submit,
     /// One day passes; the issuer publishes the accrued NAV.
@@ -123,9 +132,16 @@ impl World {
                 env.usd.faucet(lp, &assets);
                 let _ = vault.try_deposit(&assets, lp, lp, lp);
             }
-            Op::Exit { shares } => {
+            Op::Exit {
+                shares,
+                sub_account,
+            } => {
                 let Ok(Ok(quote)) = vault.try_quote_exit(&shares) else {
                     return;
+                };
+                let to = match sub_account {
+                    Some(id) => MuxedAddress::new(&self.holder, id),
+                    None => MuxedAddress::from(&self.holder),
                 };
                 let fee_bps = i128::from(vault.params().fee_bps);
                 assert_eq!(quote.payout + quote.fee, quote.gross);
@@ -135,7 +151,7 @@ impl World {
                 );
                 let before = vault.total_assets();
                 let cash = env.usd.balance(&self.holder);
-                if let Ok(Ok(paid)) = vault.try_instant_exit(&self.holder, &shares, &quote.payout) {
+                if let Ok(Ok(paid)) = vault.try_instant_exit(&to, &shares, &quote.payout) {
                     assert_eq!(paid, quote.payout);
                     assert_eq!(env.usd.balance(&self.holder), cash + paid);
                     assert!(vault.total_assets() >= before, "an exit lowered LP assets");

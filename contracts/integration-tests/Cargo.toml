@@ -24,3 +24,5 @@ spillway-vault = { workspace = true }
 
 [dev-dependencies]
 proptest = { version = "1.11", default-features = false, features = ["std"] }
+# Typed OpenZeppelin token events (`MuxedTransfer`), for event assertions.
+stellar-tokens = { workspace = true }

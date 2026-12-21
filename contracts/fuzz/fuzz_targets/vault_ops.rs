@@ -19,13 +19,25 @@ const MAX_OPS: usize = 32;
 
 #[derive(Arbitrary, Debug)]
 enum RawOp {
-    Deposit { lp: u8, assets: u64 },
-    Exit { shares: u64 },
+    Deposit {
+        lp: u8,
+        assets: u64,
+    },
+    Exit {
+        shares: u64,
+        sub_account: Option<u64>,
+    },
     Submit,
     NextDay,
     Settle,
-    Redeem { lp: u8, percent: u8 },
-    Queue { lp: u8, percent: u8 },
+    Redeem {
+        lp: u8,
+        percent: u8,
+    },
+    Queue {
+        lp: u8,
+        percent: u8,
+    },
     Claim,
 }
 
@@ -48,8 +60,12 @@ impl RawOp {
                 lp: usize::from(lp),
                 assets: amount(assets, 200_000),
             },
-            RawOp::Exit { shares } => Op::Exit {
+            RawOp::Exit {
+                shares,
+                sub_account,
+            } => Op::Exit {
                 shares: amount(shares, 40_000),
+                sub_account,
             },
             RawOp::Submit => Op::Submit,
             RawOp::NextDay => Op::NextDay,

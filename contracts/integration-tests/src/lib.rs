@@ -1,8 +1,8 @@
 //! Shared fixture for cross-contract tests: deploys the whole simulated fund
-//! environment (KYC, compliance, fund token, NAV oracle, test stablecoin,
-//! redemption desk) in a test [`Env`] and wires it the way
+//! environment (KYC, compliance, fund token, NAV oracle, a second NAV feed,
+//! test stablecoin, redemption desk) in a test [`Env`] and wires it the way
 //! `scripts/deploy.ts` does on testnet. [`SpillwayEnv`] adds the Spillway
-//! vault on top.
+//! vault on top, with the second feed as its reference.
 //!
 //! This crate is test tooling only: it is never built to Wasm nor deployed.
 
@@ -40,7 +40,11 @@ pub struct FundEnv {
     pub kyc: MockKycClient<'static>,
     pub compliance: MockComplianceClient<'static>,
     pub fund: MockFundClient<'static>,
+    /// The fund's own NAV feed (the issuer's), used by the desk and the vault.
     pub oracle: NavOracleClient<'static>,
+    /// A second, independent feed of the same NAV (for example the fund
+    /// administrator's), published alongside the first one.
+    pub reference: NavOracleClient<'static>,
     pub usd: TestUsdClient<'static>,
     pub desk: RedemptionDeskClient<'static>,
 }
@@ -71,6 +75,10 @@ impl FundEnv {
             NavOracle,
             (&issuer, &issuer, Asset::Other(symbol_short!("USD"))),
         );
+        let reference_id = e.register(
+            NavOracle,
+            (&issuer, &issuer, Asset::Other(symbol_short!("USD"))),
+        );
         let usd_id = e.register(TestUsd, (&issuer,));
         let desk_id = e.register(
             RedemptionDesk,
@@ -89,6 +97,7 @@ impl FundEnv {
             compliance: MockComplianceClient::new(&e, &compliance_id),
             fund: MockFundClient::new(&e, &fund_id),
             oracle: NavOracleClient::new(&e, &oracle_id),
+            reference: NavOracleClient::new(&e, &reference_id),
             usd: TestUsdClient::new(&e, &usd_id),
             desk: RedemptionDeskClient::new(&e, &desk_id),
             e,
@@ -98,8 +107,15 @@ impl FundEnv {
         env.kyc.set_verified(&desk_id, &true);
         env.fund
             .grant_role(&desk_id, &symbol_short!("manager"), &env.issuer);
-        env.oracle.publish(&env.fund_asset(), &ONE, &env.issuer);
+        env.publish_both(ONE);
         env
+    }
+
+    /// Publishes `nav` on both NAV feeds, as two sources that agree.
+    pub fn publish_both(&self, nav: i128) {
+        self.oracle.publish(&self.fund_asset(), &nav, &self.issuer);
+        self.reference
+            .publish(&self.fund_asset(), &nav, &self.issuer);
     }
 
     /// The fund share as a SEP-40 asset.
@@ -120,13 +136,15 @@ impl FundEnv {
         self.e.ledger().with_mut(|l| l.timestamp += seconds);
     }
 
-    /// Moves forward `days` days, publishing the accrued NAV every day as the
-    /// issuer does. Returns the last NAV.
+    /// Moves forward `days` days, publishing the accrued NAV every day on
+    /// both feeds, as the issuer and the second source do. Returns the last
+    /// NAV.
     pub fn pass_days(&self, days: u64) -> i128 {
         for _ in 0..days {
             self.advance(DAY);
-            self.oracle
-                .publish_accrued(&self.fund_asset(), &FUND_APY_BPS, &self.issuer);
+            for feed in [&self.oracle, &self.reference] {
+                feed.publish_accrued(&self.fund_asset(), &FUND_APY_BPS, &self.issuer);
+            }
         }
         self.nav()
     }
@@ -156,13 +174,14 @@ impl Default for FundEnv {
 }
 
 /// Risk parameters used by the tests and the testnet deployment: 0.20% fee,
-/// NAV at most 26 hours old and within 0.5% of the previous one, caps of
-/// 50,000 / 100,000 / 250,000 tUSD.
+/// NAV at most 26 hours old, within 0.5% of the previous one and within
+/// 0.10% of the reference feed, caps of 50,000 / 100,000 / 250,000 tUSD.
 pub fn default_params() -> VaultParams {
     VaultParams {
         fee_bps: 20,
         max_nav_age: 26 * 3_600,
         max_nav_jump_bps: 50,
+        max_nav_divergence_bps: 10,
         max_exit_per_tx: 50_000 * ONE,
         max_exit_per_holder_per_day: 100_000 * ONE,
         max_exit_per_day: 250_000 * ONE,
@@ -170,8 +189,9 @@ pub fn default_params() -> VaultParams {
 }
 
 /// The simulated fund environment plus a Spillway vault, wired the way
-/// `scripts/deploy.ts` does it: the vault is on the fund's KYC allowlist and
-/// a `guardian` can pause it.
+/// `scripts/deploy.ts` does it: the vault is on the fund's KYC allowlist,
+/// checks the fund's NAV against the second feed, and a `guardian` can
+/// pause it.
 pub struct SpillwayEnv {
     pub base: FundEnv,
     pub vault: SpillwayVaultClient<'static>,
@@ -196,6 +216,7 @@ impl SpillwayEnv {
         );
         let vault = SpillwayVaultClient::new(&base.e, &vault_id);
         base.kyc.set_verified(&vault_id, &true);
+        vault.set_reference_feed(&Some(base.reference.address.clone()));
         let guardian = Address::generate(&base.e);
         vault.grant_role(&guardian, &GUARDIAN_ROLE, &base.issuer);
         Self {

@@ -106,8 +106,8 @@ fn stale_nav_blocks_exits() {
 fn nav_jump_blocks_exits() {
     let (env, holder) = setup();
     env.advance(60);
-    env.oracle
-        .publish(&env.fund_asset(), &(ONE * 101 / 100), &env.issuer);
+    // Both feeds agree on the new NAV: only the jump guard objects.
+    env.publish_both(ONE * 101 / 100);
     assert_eq!(
         env.vault.try_instant_exit(&holder, &ONE, &0),
         err(VaultError::NavJump)

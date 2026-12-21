@@ -21,7 +21,8 @@ fn amount(max_whole: i128) -> impl Strategy<Value = i128> {
 fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         4 => (0..LPS, amount(200_000)).prop_map(|(lp, assets)| Op::Deposit { lp, assets }),
-        4 => amount(40_000).prop_map(|shares| Op::Exit { shares }),
+        4 => (amount(40_000), prop::option::of(any::<u64>()))
+            .prop_map(|(shares, sub_account)| Op::Exit { shares, sub_account }),
         2 => Just(Op::Submit),
         2 => Just(Op::NextDay),
         2 => Just(Op::Settle),

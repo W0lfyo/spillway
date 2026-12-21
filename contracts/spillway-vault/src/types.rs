@@ -54,6 +54,12 @@ pub enum VaultError {
     MathOverflow = 21,
     /// The caller is neither the admin nor a guardian.
     Unauthorized = 22,
+    /// The fund's NAV is more than `max_nav_divergence_bps` away from the
+    /// reference feed's NAV.
+    NavDivergence = 23,
+    /// The reference feed has no NAV for the fund, or its latest NAV is
+    /// older than `max_nav_age`.
+    ReferenceNavStale = 24,
 }
 
 /// The contracts the vault works with. Fixed at construction.
@@ -82,6 +88,10 @@ pub struct VaultParams {
     /// Largest move accepted between the two latest NAVs, in basis points
     /// (1 to 500).
     pub max_nav_jump_bps: u32,
+    /// Largest gap accepted between the fund's NAV and the reference feed's
+    /// NAV, in basis points (1 to 500). Used only while a reference feed is
+    /// set (see [`crate::SpillwayVault::set_reference_feed`]).
+    pub max_nav_divergence_bps: u32,
     /// Largest single exit, in stablecoin at NAV.
     pub max_exit_per_tx: i128,
     /// Largest total exit per holder per UTC day, in stablecoin at NAV.

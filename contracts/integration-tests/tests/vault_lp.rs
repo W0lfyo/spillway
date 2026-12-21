@@ -215,6 +215,14 @@ fn set_params_checks_bounds_and_admin() {
             ..default_params()
         },
         VaultParams {
+            max_nav_divergence_bps: 0,
+            ..default_params()
+        },
+        VaultParams {
+            max_nav_divergence_bps: 501,
+            ..default_params()
+        },
+        VaultParams {
             max_exit_per_tx: 0,
             ..default_params()
         },

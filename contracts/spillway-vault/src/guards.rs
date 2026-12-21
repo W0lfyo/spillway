@@ -16,6 +16,8 @@ pub const MIN_NAV_AGE: u64 = 3_600;
 pub const MAX_NAV_AGE: u64 = 7 * DAY;
 /// Highest accepted `max_nav_jump_bps`: 5%.
 pub const MAX_NAV_JUMP_BPS: u32 = 500;
+/// Highest accepted `max_nav_divergence_bps`: 5%.
+pub const MAX_NAV_DIVERGENCE_BPS: u32 = 500;
 /// Length of a cap day, in seconds.
 pub const DAY: u64 = 86_400;
 
@@ -29,6 +31,7 @@ pub(crate) fn check_params(e: &Env, p: &VaultParams) {
     let ok = p.fee_bps <= MAX_FEE_BPS
         && (MIN_NAV_AGE..=MAX_NAV_AGE).contains(&p.max_nav_age)
         && (1..=MAX_NAV_JUMP_BPS).contains(&p.max_nav_jump_bps)
+        && (1..=MAX_NAV_DIVERGENCE_BPS).contains(&p.max_nav_divergence_bps)
         && p.max_exit_per_tx > 0
         && p.max_exit_per_holder_per_day > 0
         && p.max_exit_per_day > 0
@@ -55,7 +58,7 @@ pub(crate) fn nav_scale(e: &Env, config: &VaultConfig) -> i128 {
 /// [`VaultError::NoNav`] when the oracle has no positive NAV.
 pub(crate) fn last_nav(e: &Env, config: &VaultConfig) -> PriceData {
     let nav = PriceFeedClient::new(e, &config.oracle)
-        .lastprice(&Asset::Stellar(config.fund.clone()))
+        .lastprice(&fund_asset(config))
         .unwrap_or_else(|| panic_with_error!(e, VaultError::NoNav));
     if nav.price <= 0 {
         panic_with_error!(e, VaultError::NoNav);
@@ -69,40 +72,106 @@ pub(crate) fn last_nav(e: &Env, config: &VaultConfig) -> PriceData {
 /// - [`VaultError::NoNav`]: no positive NAV;
 /// - [`VaultError::NavStale`]: older than `max_nav_age`;
 /// - [`VaultError::NavJump`]: more than `max_nav_jump_bps` away from the
-///   previous NAV.
+///   previous NAV;
+/// - while a reference feed is set (see [`check_reference`]):
+///   [`VaultError::ReferenceNavStale`] and [`VaultError::NavDivergence`].
+///
+/// The NAV returned always comes from the fund's own feed (`config.oracle`):
+/// the desk redeems at that NAV, so the vault prices exits at it too. The
+/// reference feed only confirms it.
 pub(crate) fn check_nav(
     e: &Env,
     config: &VaultConfig,
     params: &VaultParams,
 ) -> Result<PriceData, VaultError> {
     let history = PriceFeedClient::new(e, &config.oracle)
-        .prices(&Asset::Stellar(config.fund.clone()), &2)
+        .prices(&fund_asset(config), &2)
         .ok_or(VaultError::NoNav)?;
     let latest = history.get(0).ok_or(VaultError::NoNav)?;
     if latest.price <= 0 {
         return Err(VaultError::NoNav);
     }
-    let age = e.ledger().timestamp().saturating_sub(latest.timestamp);
-    if age > params.max_nav_age {
+    if age(e, &latest) > params.max_nav_age {
         return Err(VaultError::NavStale);
     }
     if let Some(previous) = history.get(1) {
-        if previous.price > 0 {
-            // |latest - previous| / previous > jump / 10,000, without division.
-            let moved = (latest.price - previous.price)
-                .checked_abs()
-                .and_then(|d| d.checked_mul(BPS))
-                .ok_or(VaultError::MathOverflow)?;
-            let allowed = previous
-                .price
-                .checked_mul(i128::from(params.max_nav_jump_bps))
-                .ok_or(VaultError::MathOverflow)?;
-            if moved > allowed {
-                return Err(VaultError::NavJump);
-            }
+        if previous.price > 0 && gap_above(latest.price, previous.price, params.max_nav_jump_bps)? {
+            return Err(VaultError::NavJump);
         }
     }
+    if let Some(feed) = storage::reference_feed(e) {
+        check_reference(e, config, params, &feed, latest.price)?;
+    }
     Ok(latest)
+}
+
+/// Checks the fund's NAV `nav` against a second, independent feed: the
+/// feed's latest NAV must be positive and at most `max_nav_age` old
+/// ([`VaultError::ReferenceNavStale`] otherwise), and `nav` must be within
+/// `max_nav_divergence_bps` of it ([`VaultError::NavDivergence`] otherwise).
+///
+/// A feed that cannot be read (for example a contract that traps) counts as
+/// stale, so a broken reference closes exits instead of failing the vault's
+/// views.
+fn check_reference(
+    e: &Env,
+    config: &VaultConfig,
+    params: &VaultParams,
+    feed: &Address,
+    nav: i128,
+) -> Result<(), VaultError> {
+    let reference = match PriceFeedClient::new(e, feed).try_lastprice(&fund_asset(config)) {
+        Ok(Ok(Some(price))) if price.price > 0 => price,
+        _ => return Err(VaultError::ReferenceNavStale),
+    };
+    if age(e, &reference) > params.max_nav_age {
+        return Err(VaultError::ReferenceNavStale);
+    }
+    if gap_above(nav, reference.price, params.max_nav_divergence_bps)? {
+        return Err(VaultError::NavDivergence);
+    }
+    Ok(())
+}
+
+/// The fund share as a SEP-40 asset: the key of its NAV in every feed.
+fn fund_asset(config: &VaultConfig) -> Asset {
+    Asset::Stellar(config.fund.clone())
+}
+
+/// Seconds since `price` was published (0 if it is in the future).
+fn age(e: &Env, price: &PriceData) -> u64 {
+    e.ledger().timestamp().saturating_sub(price.timestamp)
+}
+
+/// `true` when `|value - base| / base > bps / 10,000`, computed without
+/// division. `base` must be positive.
+fn gap_above(value: i128, base: i128, bps: u32) -> Result<bool, VaultError> {
+    let gap = value
+        .checked_sub(base)
+        .and_then(i128::checked_abs)
+        .and_then(|d| d.checked_mul(BPS))
+        .ok_or(VaultError::MathOverflow)?;
+    let allowed = base
+        .checked_mul(i128::from(bps))
+        .ok_or(VaultError::MathOverflow)?;
+    Ok(gap > allowed)
+}
+
+/// Checks that `feed` can serve as the reference NAV feed: it is not the
+/// fund's own feed, and it quotes prices in the same base asset and with the
+/// same decimals, so the two NAVs compare as they are.
+///
+/// # Errors
+///
+/// [`VaultError::InvalidParameter`] otherwise.
+pub(crate) fn check_reference_feed(e: &Env, config: &VaultConfig, feed: &Address) {
+    let own = PriceFeedClient::new(e, &config.oracle);
+    let other = PriceFeedClient::new(e, feed);
+    let same_decimals = matches!(other.try_decimals(), Ok(Ok(d)) if d == own.decimals());
+    let same_base = matches!(other.try_base(), Ok(Ok(base)) if base == own.base());
+    if *feed == config.oracle || !same_decimals || !same_base {
+        panic_with_error!(e, VaultError::InvalidParameter);
+    }
 }
 
 /// Like [`check_nav`], but panics with the guard's error.

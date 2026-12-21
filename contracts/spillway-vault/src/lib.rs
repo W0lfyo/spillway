@@ -22,9 +22,21 @@
 //!
 //! 1. Eligibility: the fund's own identity verifier must accept the holder.
 //! 2. NAV: fresh (`max_nav_age`) and no jump above `max_nav_jump_bps` from
-//!    the previous NAV.
+//!    the previous NAV. While a reference feed is set
+//!    ([`SpillwayVault::set_reference_feed`]), a second, independent NAV
+//!    must also be fresh and within `max_nav_divergence_bps`, so one wrong
+//!    or compromised feed cannot price exits on its own.
 //! 3. Caps: per transaction, per holder per day, per vault per day.
 //! 4. Liquidity: only cash not owed to queued LPs pays exits.
+//!
+//! ## Custodial (omnibus) holders
+//!
+//! A custodian often holds fund shares for many clients in one account. It
+//! can pass a muxed address as the holder of an instant exit (`M…` for a
+//! Stellar account, `W…` for a contract, CAP-84): the guards and the caps
+//! apply to the underlying account, and the payout goes to the muxed
+//! address, so the stablecoin's transfer event and the vault's
+//! [`InstantExit`] event both carry the client's sub-account ID.
 //!
 //! ## Roles
 //!
@@ -41,7 +53,7 @@ mod storage;
 mod types;
 
 pub use accounting::{SpillwayShares, DECIMALS_OFFSET};
-pub use guards::{MAX_FEE_BPS, MAX_NAV_AGE, MAX_NAV_JUMP_BPS, MIN_NAV_AGE};
+pub use guards::{MAX_FEE_BPS, MAX_NAV_AGE, MAX_NAV_DIVERGENCE_BPS, MAX_NAV_JUMP_BPS, MIN_NAV_AGE};
 pub use interfaces::DeskRequest;
 pub use types::{
     DailyUsage, ExitQuote, OpenRedemption, QueueTotals, VaultConfig, VaultError, VaultParams,
@@ -80,9 +92,12 @@ pub const MAX_OPEN_REDEMPTIONS: u32 = 16;
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InstantExit {
-    /// The holder who sold.
+    /// The holder who sold (the underlying account of a muxed address).
     #[topic]
     pub holder: Address,
+    /// The sub-account ID the payout was sent to (the ID of a muxed holder
+    /// address), or `None` for a plain address.
+    pub muxed_id: Option<u64>,
     /// Fund shares bought by the vault.
     pub shares: i128,
     /// NAV used.
@@ -159,6 +174,14 @@ pub struct ParamsUpdated {
     pub params: VaultParams,
 }
 
+/// Emitted when the admin sets or removes the reference NAV feed.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReferenceFeedUpdated {
+    /// The new reference feed, or `None` when it was removed.
+    pub feed: Option<Address>,
+}
+
 /// The Spillway liquidity vault.
 #[contract]
 pub struct SpillwayVault;
@@ -223,7 +246,8 @@ impl SpillwayVault {
     ///
     /// [`VaultError::InvalidAmount`] when `shares <= 0`, and the NAV guard
     /// errors ([`VaultError::NoNav`], [`VaultError::NavStale`],
-    /// [`VaultError::NavJump`]).
+    /// [`VaultError::NavJump`], and with a reference feed
+    /// [`VaultError::ReferenceNavStale`], [`VaultError::NavDivergence`]).
     pub fn quote_exit(e: &Env, shares: i128) -> ExitQuote {
         quote(e, &storage::config(e), &storage::params(e), shares)
     }
@@ -231,15 +255,20 @@ impl SpillwayVault {
     /// Sells `shares` fund shares to the vault at once. Returns the
     /// stablecoin paid to `holder`.
     ///
-    /// Requires `holder`'s authorization. The payout is the shares' value at
-    /// the guarded NAV, minus the exit fee, which stays in the vault for the
-    /// LPs. Emits [`InstantExit`].
+    /// `holder` may be a plain address or a muxed one (`M…` or `W…`): the
+    /// authorization, the eligibility check, the caps and the fund shares
+    /// are those of its underlying account, and the payout goes to `holder`
+    /// as given, so a custodian can credit the right client sub-account.
+    ///
+    /// Requires the authorization of `holder`'s underlying account. The
+    /// payout is the shares' value at the guarded NAV, minus the exit fee,
+    /// which stays in the vault for the LPs. Emits [`InstantExit`].
     ///
     /// # Errors
     ///
     /// - [`VaultError::InvalidAmount`] when `shares <= 0` or the payout is 0.
     /// - [`VaultError::NotEligible`] when the fund's identity verifier
-    ///   rejects `holder`.
+    ///   rejects `holder`'s underlying account.
     /// - NAV guard errors (see [`SpillwayVault::quote_exit`]).
     /// - [`VaultError::SlippageExceeded`] when the payout is below `min_out`.
     /// - [`VaultError::InsufficientLiquidity`] when the free cash cannot pay.
@@ -247,13 +276,14 @@ impl SpillwayVault {
     ///   [`VaultError::DailyCapExceeded`] above a cap.
     /// - Pausable `EnforcedPause` when the vault is paused.
     #[when_not_paused]
-    pub fn instant_exit(e: &Env, holder: Address, shares: i128, min_out: i128) -> i128 {
-        holder.require_auth();
+    pub fn instant_exit(e: &Env, holder: MuxedAddress, shares: i128, min_out: i128) -> i128 {
+        let account = holder.address();
+        account.require_auth();
         let config = storage::config(e);
         let params = storage::params(e);
 
         // Checks.
-        check_eligible(e, &config, &holder);
+        check_eligible(e, &config, &account);
         let q = quote(e, &config, &params, shares);
         if q.payout <= 0 {
             panic_with_error!(e, VaultError::InvalidAmount);
@@ -266,16 +296,17 @@ impl SpillwayVault {
         }
 
         // Effects.
-        guards::charge_caps(e, &holder, q.gross, &params);
+        guards::charge_caps(e, &account, q.gross, &params);
         storage::bump_instance(e);
 
         // Interactions.
         let vault = e.current_contract_address();
-        TokenClient::new(e, &config.fund).transfer(&holder, &vault, &shares);
+        TokenClient::new(e, &config.fund).transfer(&account, &vault, &shares);
         TokenClient::new(e, &config.asset).transfer(&vault, &holder, &q.payout);
 
         InstantExit {
-            holder,
+            holder: account,
+            muxed_id: holder.id(),
             shares,
             nav: q.nav,
             gross: q.gross,
@@ -511,7 +542,36 @@ impl SpillwayVault {
         ParamsUpdated { params }.publish(e);
     }
 
+    /// Sets the reference NAV feed, a second SEP-40 feed of the fund's NAV
+    /// run by another party than the fund's own feed (for example the fund
+    /// administrator, or an oracle network). `None` removes it. Admin only.
+    /// Emits [`ReferenceFeedUpdated`].
+    ///
+    /// While a reference feed is set, every NAV check also requires its
+    /// latest NAV to be at most `max_nav_age` old and within
+    /// `max_nav_divergence_bps` of the fund's NAV. Exits are still priced at
+    /// the fund's own NAV, the one the desk redeems at.
+    ///
+    /// # Errors
+    ///
+    /// [`VaultError::InvalidParameter`] when `feed` is the fund's own feed,
+    /// or does not quote in the same base asset with the same decimals.
+    #[only_admin]
+    pub fn set_reference_feed(e: &Env, feed: Option<Address>) {
+        if let Some(feed) = &feed {
+            guards::check_reference_feed(e, &storage::config(e), feed);
+        }
+        storage::set_reference_feed(e, feed.as_ref());
+        storage::bump_instance(e);
+        ReferenceFeedUpdated { feed }.publish(e);
+    }
+
     // ---------------------------------------------------------------- views
+
+    /// The reference NAV feed, if one is set.
+    pub fn reference_feed(e: &Env) -> Option<Address> {
+        storage::reference_feed(e)
+    }
 
     /// The contracts the vault works with.
     pub fn config(e: &Env) -> VaultConfig {
