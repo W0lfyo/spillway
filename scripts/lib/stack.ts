@@ -310,3 +310,31 @@ export async function grantPublisher(
     );
   }
 }
+
+/**
+ * Sets the vault's risk parameters to `params` (`set_params`, admin only),
+ * unless the vault already has them. The constructor parameters are part of
+ * the vault's address salt, so a deployment that needs other values keeps
+ * the constructor ones and changes them here.
+ */
+export async function ensureVaultParams(
+  journal: Journal,
+  issuer: Actor,
+  ids: ContractIds,
+  params: spillwayVault.VaultParams,
+  log = console.log,
+): Promise<void> {
+  const c = connect(ids, issuer);
+  const current = (await c.vault.params()).result;
+  const keys = Object.keys(params) as (keyof spillwayVault.VaultParams)[];
+  if (keys.every((key) => String(current[key]) === String(params[key]))) {
+    log("    = vault risk parameters: already set");
+    return;
+  }
+  const changed = keys.filter((key) => String(current[key]) !== String(params[key]));
+  await send(
+    journal,
+    `vault.set_params(${changed.map((key) => `${key} ${String(params[key])}`).join(", ")})`,
+    await c.vault.set_params({ params }),
+  );
+}

@@ -18,7 +18,7 @@ The one-command demo (decision 0005) proves the flow from a terminal. Judges and
 
 ## Consequences
 
-- If the keeper stops, exits stop 26 hours after the last NAV, and LP deposits and withdrawals pause while the vault holds fund shares at a stale NAV (claims still work). The demo is not affected.
+- If the keeper stops, exits stop 26 hours after the last NAV (7 days since [decision 0008](0008-live-nav-age.md)), and LP deposits and withdrawals pause while the vault holds fund shares at a stale NAV (claims still work). The demo is not affected.
 - The desk's gate (10% of the fund supply per day, as in Spiko's prospectus) throttles the long-lived vault's redemptions while the simulated fund is small. This is realistic and shown on the dashboard.
 - Queued LP withdrawal ids are remembered in the browser that made them; another browser does not list them (the contract still pays them on `claim`).
 - Activity older than the RPC's retention window is not shown; an indexer would be needed for full history.

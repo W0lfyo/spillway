@@ -8,7 +8,9 @@
  *      accrued since the last NAV) on each of the two NAV feeds whose last
  *      NAV is older than `NAV_REFRESH_SECONDS`: the fund's own feed and the
  *      reference feed the vault checks it against. Without it the vault's
- *      NAV guard stops instant exits 26 hours after the last NAV. On a real
+ *      NAV guard stops instant exits `max_nav_age` after the last NAV (7
+ *      days on this deployment, see `LIVE_VAULT_PARAMS` in
+ *      `deploy.ts`). On a real
  *      fund two different parties publish them (the issuer, and for example
  *      the fund administrator); here both are simulated and the keeper key
  *      holds the two feeds' `publisher` role and nothing else;

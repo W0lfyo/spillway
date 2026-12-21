@@ -11,7 +11,7 @@ All Wasm files are the release builds committed in [`deployments/wasm`](../deplo
 Made by `npm run deploy` and recorded in [`deployments/testnet.json`](../deployments/testnet.json). The web app and the keeper use it.
 
 - Admin of every contract and simulated issuer (NAV publisher, tUSD minter): `GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ` (testnet only).
-- Settings: settlement delay 60 s (T+1 compressed for testnet), daily gate 10% of the fund supply, `self_verify` on (anyone can join the simulated KYC allowlist), vault fee 0.20%, NAV at most 26 h old, within 0.5% of the previous one and (since step 8) within 0.10% of the reference NAV feed, caps 50,000 / 100,000 / 250,000 tUSD (per exit, per holder per day, per vault per day).
+- Settings: settlement delay 60 s (T+1 compressed for testnet), daily gate 10% of the fund supply, `self_verify` on (anyone can join the simulated KYC allowlist), vault fee 0.20%, NAV at most 7 days old (26 h until 2026-12-21, [decision 0008](decisions/0008-live-nav-age.md)), within 0.5% of the previous one and (since step 8) within 0.10% of the reference NAV feed, caps 50,000 / 100,000 / 250,000 tUSD (per exit, per holder per day, per vault per day).
 
 | Contract | ID | Wasm hash |
 |---|---|---|
@@ -72,6 +72,16 @@ Then from the web app on a local dev server, with the same demo account as in st
 | LP deposit: 20,000 tUSD | [`b6db1252…`](https://stellar.expert/explorer/testnet/tx/b6db1252a3f4c4e4335e641687191fcf753c29d71676c4ccb4b57eebfe45c1ea) |
 | Instant exit: 1,000 dOVN → 998.72 tUSD (NAV 1.0007230, fee 2.00) | [`f3eea6d4…`](https://stellar.expert/explorer/testnet/tx/f3eea6d4a862ef48fbe9ad5e6be737cc55534763b0d64e9a05ce346bfaafaa82) |
 | Instant exit to sub-account 1042: 500 dOVN → 499.36 tUSD, paid to the muxed address `M…` of the same account | [`a77f28c5…`](https://stellar.expert/explorer/testnet/tx/a77f28c57437a927e1c240ee2e72abc147a75892abca236304180117a13186d9) |
+
+### Live NAV age limit (2026-12-21)
+
+GitHub ran the keeper's 30-minute schedule only once in the first 15 hours, so `npm run deploy` now sets the long-lived vault's `max_nav_age` to 7 days, the contract's upper bound ([decision 0008](decisions/0008-live-nav-age.md)). Same vault: only the parameter changed.
+
+| Step | Transaction |
+|---|---|
+| vault.set_params(max_nav_age 604800) | [`f7b8506e…`](https://stellar.expert/explorer/testnet/tx/f7b8506ef40fbe3506457a0cf9e8436b05217c4ba44f05300082aece95249c60) |
+| keeper: oracle.publish_accrued (NAV 1.0007267) | [`a65de698…`](https://stellar.expert/explorer/testnet/tx/a65de698cdf9c04624e3eac3ae72bcdd602b0b9d29637e2be385107a299572d7) |
+| keeper: reference.publish_accrued (NAV 1.0006862) | [`4b362ca0…`](https://stellar.expert/explorer/testnet/tx/4b362ca0bc3141eff64a92eef8e3c38157eaf8962694a276e421afa05f8b0cec) |
 
 ### Keeper (step 6, 2026-12-21)
 

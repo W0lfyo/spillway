@@ -17,8 +17,12 @@
  * gets the `publisher` role of both NAV feeds and nothing else, so `npm run keeper`
  * can keep the NAVs fresh from CI without the admin key.
  *
+ * Last, the vault's risk parameters are set to `LIVE_VAULT_PARAMS` when
+ * they differ.
+ *
  * Usage: npm run deploy
  */
+import type { spillwayVault } from "@spillway/contracts";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
 import { CONTRACTS, type ContractKey } from "./lib/artifacts.ts";
 import { type DeploymentRecord, readDeployment, writeDeployment } from "./lib/deployment.ts";
@@ -30,6 +34,7 @@ import {
   DEFAULT_GATE_BPS,
   DEFAULT_VAULT_PARAMS,
   deployStack,
+  ensureVaultParams,
   ensureWasm,
   grantPublisher,
   type StackConfig,
@@ -41,9 +46,28 @@ const CONFIG: StackConfig = {
   // Testnet compresses T+1 to one minute so a redemption can be followed live.
   settlementDelay: 60n,
   gateBps: DEFAULT_GATE_BPS,
+  // Constructor parameters: part of the vault's address salt, keep them as
+  // they are. The live values are `LIVE_VAULT_PARAMS`.
   vaultParams: DEFAULT_VAULT_PARAMS,
   // Web app visitors onboard themselves on the simulated KYC allowlist.
   selfVerify: true,
+};
+
+/**
+ * Risk parameters of the long-lived deployment, set after deployment: the
+ * defaults (also used by the tests and `npm run demo`), except that a NAV may
+ * be up to 7 days old (the contract's upper bound) instead of 26 hours.
+ *
+ * The deployment's two simulated NAVs are published by a scheduled GitHub
+ * Actions job, which GitHub may delay or skip for hours, and the web app must
+ * keep working while it does. At the simulated fund's 4% a year, a NAV 7 days
+ * old is about 0.08% below the accrued value: the holder sees it in the
+ * quote, and the vault still redeems at the desk's later NAV, so LPs do not
+ * lose by it.
+ */
+const LIVE_VAULT_PARAMS: spillwayVault.VaultParams = {
+  ...DEFAULT_VAULT_PARAMS,
+  max_nav_age: 7n * 24n * 3_600n,
 };
 
 async function main(): Promise<void> {
@@ -61,6 +85,7 @@ async function main(): Promise<void> {
   console.log(heading("Contracts and wiring"));
   const contracts = await deployStack(journal, deployer, wasm, CONFIG);
   if (keeper) await grantPublisher(journal, deployer, contracts, keeper);
+  await ensureVaultParams(journal, deployer, contracts, LIVE_VAULT_PARAMS);
 
   const previous = readDeployment();
   const record: DeploymentRecord = {
@@ -76,7 +101,7 @@ async function main(): Promise<void> {
       selfVerify: CONFIG.selfVerify,
       fundApyBps: DEFAULT_FUND_APY_BPS,
       vaultParams: Object.fromEntries(
-        Object.entries(CONFIG.vaultParams).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]),
+        Object.entries(LIVE_VAULT_PARAMS).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]),
       ),
     },
     wasm,
