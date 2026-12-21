@@ -14,8 +14,8 @@
  *
  * When a keeper key is available (`SPILLWAY_KEEPER_SECRET`, or the CLI
  * identity named by `SPILLWAY_KEEPER`, default `spillway-keeper`), the keeper
- * gets the oracle's `publisher` role and nothing else, so `npm run keeper`
- * can keep the NAV fresh from CI without the admin key.
+ * gets the `publisher` role of both NAV feeds and nothing else, so `npm run keeper`
+ * can keep the NAVs fresh from CI without the admin key.
  *
  * Usage: npm run deploy
  */
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
   for (const artifact of CONTRACTS) {
     const key: ContractKey = artifact.key;
     const tag = artifact.simulated ? " (simulated)" : "";
-    console.log(`  ${artifact.crate.padEnd(16)} ${explorer.contract(contracts[key])}${tag}`);
+    console.log(`  ${artifact.label.padEnd(16)} ${explorer.contract(contracts[key])}${tag}`);
   }
 }
 

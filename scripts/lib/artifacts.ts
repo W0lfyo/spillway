@@ -15,10 +15,12 @@ export const WASM_DIR = join(REPO_ROOT, "deployments", "wasm");
 export const TESTNET_DEPLOYMENT = join(REPO_ROOT, "deployments", "testnet.json");
 
 /** The keys used for contracts in scripts and in `deployments/testnet.json`. */
-export type ContractKey = "kyc" | "compliance" | "fund" | "oracle" | "usd" | "desk" | "vault";
+export type ContractKey = "kyc" | "compliance" | "fund" | "oracle" | "reference" | "usd" | "desk" | "vault";
 
 export interface ContractArtifact {
   key: ContractKey;
+  /** Name shown in logs: the crate name, or the role of a second instance. */
+  label: string;
   /** Crate name, as in `contracts/<crate>`. */
   crate: string;
   /** Wasm file name in `deployments/wasm`. */
@@ -31,29 +33,45 @@ export interface ContractArtifact {
   simulated: boolean;
 }
 
-/** Every deployable contract, in deployment order. */
+/**
+ * Every deployable contract, in deployment order. `reference` is a second
+ * instance of `nav-oracle`: an independent feed of the same NAV, which the
+ * vault checks the fund's own feed against.
+ */
 export const CONTRACTS: readonly ContractArtifact[] = [
-  { key: "kyc", crate: "mock-kyc", wasm: "mock_kyc.wasm", module: "mock-kyc", namespace: "mockKyc", simulated: true },
+  { key: "kyc", label: "mock-kyc", crate: "mock-kyc", wasm: "mock_kyc.wasm", module: "mock-kyc", namespace: "mockKyc", simulated: true },
   {
     key: "compliance",
+    label: "mock-compliance",
     crate: "mock-compliance",
     wasm: "mock_compliance.wasm",
     module: "mock-compliance",
     namespace: "mockCompliance",
     simulated: true,
   },
-  { key: "fund", crate: "mock-fund", wasm: "mock_fund.wasm", module: "mock-fund", namespace: "mockFund", simulated: true },
+  { key: "fund", label: "mock-fund", crate: "mock-fund", wasm: "mock_fund.wasm", module: "mock-fund", namespace: "mockFund", simulated: true },
   {
     key: "oracle",
+    label: "nav-oracle",
     crate: "nav-oracle",
     wasm: "nav_oracle.wasm",
     module: "nav-oracle",
     namespace: "navOracle",
     simulated: true,
   },
-  { key: "usd", crate: "test-usd", wasm: "test_usd.wasm", module: "test-usd", namespace: "testUsd", simulated: true },
+  {
+    key: "reference",
+    label: "nav-reference",
+    crate: "nav-oracle",
+    wasm: "nav_oracle.wasm",
+    module: "nav-oracle",
+    namespace: "navOracle",
+    simulated: true,
+  },
+  { key: "usd", label: "test-usd", crate: "test-usd", wasm: "test_usd.wasm", module: "test-usd", namespace: "testUsd", simulated: true },
   {
     key: "desk",
+    label: "redemption-desk",
     crate: "redemption-desk",
     wasm: "redemption_desk.wasm",
     module: "redemption-desk",
@@ -62,6 +80,7 @@ export const CONTRACTS: readonly ContractArtifact[] = [
   },
   {
     key: "vault",
+    label: "spillway-vault",
     crate: "spillway-vault",
     wasm: "spillway_vault.wasm",
     module: "spillway-vault",
@@ -69,6 +88,11 @@ export const CONTRACTS: readonly ContractArtifact[] = [
     simulated: false,
   },
 ];
+
+/** `CONTRACTS` with one entry per Wasm file (the first contract using it). */
+export const WASM_ARTIFACTS: readonly ContractArtifact[] = CONTRACTS.filter(
+  (artifact, index) => CONTRACTS.findIndex((other) => other.wasm === artifact.wasm) === index,
+);
 
 /** Reads a committed Wasm file and returns its bytes and SHA-256 hash (hex). */
 export function readWasm(artifact: ContractArtifact): { bytes: Buffer; hash: string } {

@@ -2,7 +2,7 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "updatedAt": "2026-12-20T23:59:09.226Z",
+  "updatedAt": "2026-12-21T15:06:38.270Z",
   "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
   "keeper": "GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN",
   "settings": {
@@ -14,6 +14,7 @@
       "fee_bps": 20,
       "max_nav_age": "93600",
       "max_nav_jump_bps": 50,
+      "max_nav_divergence_bps": 10,
       "max_exit_per_tx": "500000000000",
       "max_exit_per_holder_per_day": "1000000000000",
       "max_exit_per_day": "2500000000000"
@@ -24,18 +25,20 @@
     "compliance": "5f571831cc486dcf3430292b009005ae50be20c643cdadf5900b3f8568ace816",
     "fund": "01f11f9d77a0cb873203e5f9ae75c7b8f193e49f94780b87b156d91ea9b83aaf",
     "oracle": "0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815",
+    "reference": "0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815",
     "usd": "99dad24499afcb143a102b678c80f465f6d02edcc4c26409a45e7482c547963c",
     "desk": "7c62e3d59e5760e665ce03eb93f05c7a0df59ba4bb98cb0b39e9b6e551476034",
-    "vault": "70a5ed978c0d1f211acdb639842266aae3d18c55323ce5d0ae402b27dadb4661"
+    "vault": "23542494c55e0b1fbde8791a182842fe1680ae78ed269e19a3b74a873b32a399"
   },
   "contracts": {
     "kyc": "CD64DS7PHJKQS4PS5FV5CW2LZGNM3PVQYBUX6UBFVL5472V35DNRYKZB",
     "compliance": "CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2",
     "fund": "CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ",
     "oracle": "CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G",
+    "reference": "CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63",
     "usd": "CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX",
     "desk": "CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE",
-    "vault": "CDFQK3FIAUMYTAPJXYTW2QS5XF45TFQCD4HZLQGHUDIXJISSTSI2MJFN"
+    "vault": "CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN"
   },
   "transactions": [
     {
@@ -113,6 +116,30 @@
     {
       "label": "oracle.grant_role(keeper, publisher)",
       "hash": "2bef707dc6ed29c38ce2b58e9d9dcb821942e212ab8f185ca9fd71ad30eac69d"
+    },
+    {
+      "label": "deploy nav-reference → CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63",
+      "hash": "3a88900a6195c329191c3461edf48cd07c940ceee624f2a5138ac85767bd0058"
+    },
+    {
+      "label": "deploy spillway-vault → CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN",
+      "hash": "7372b9bd80a926d061418fa876929f76dd954f0eecfc8759aeb1078ce09a3ad5"
+    },
+    {
+      "label": "kyc.set_verified(vault)",
+      "hash": "f40d0e679d1a03cea8e2245dc7bc6e79ef9c625500d8e16806817c310bd7ff01"
+    },
+    {
+      "label": "reference.publish(NAV 1.0006824)",
+      "hash": "3c330e86377d208cf7b38867c8baac29d476a51645e2642de81619931a38e115"
+    },
+    {
+      "label": "vault.set_reference_feed(reference)",
+      "hash": "6c42c66da9843b0080e70cbc98f8a6737f9901a2831a6071ce078b2bd297c7ba"
+    },
+    {
+      "label": "reference.grant_role(keeper, publisher)",
+      "hash": "ff7843101c7e590bba72979e3d7d7ac937e80c897717c1d5c41d37e5d583ebf8"
     }
   ]
 }

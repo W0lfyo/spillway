@@ -61,7 +61,12 @@ export function describeContractError(message: string, tx: AssembledTransaction<
   const code = /Error\(Contract, #(\d+)\)/.exec(message)?.[1];
   if (code === undefined) return undefined;
   const name = tx.options.errorTypes?.[Number(code)]?.message;
-  return name ? `Error(Contract, #${code}): ${name}` : `Error(Contract, #${code})`;
+  return name ? `Error(Contract, #${code}): ${oneLine(name)}` : `Error(Contract, #${code})`;
+}
+
+/** An error description from a Rust doc comment, on one line. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -77,7 +82,7 @@ export async function expectRefusal(build: () => Promise<AssembledTransaction<un
     if (result instanceof Err) {
       const name = (result as Err<{ message: string }>).unwrapErr().message;
       const code = Object.entries(tx.options.errorTypes ?? {}).find(([, e]) => e.message === name)?.[0];
-      return code ? `Error(Contract, #${code}): ${name}` : name;
+      return code ? `Error(Contract, #${code}): ${oneLine(name)}` : oneLine(name);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

@@ -1,10 +1,12 @@
 # Keeps the long-lived testnet deployment running (scripts/keeper.ts):
-# publishes the simulated fund's next NAV, settles matured redemptions and
-# sends the vault's fund shares to the simulated issuer's desk.
+# publishes the next NAV on the simulated fund feed and on the reference
+# feed, settles matured redemptions and sends the vault's fund shares to
+# the simulated issuer's desk.
 #
 # The SPILLWAY_KEEPER_SECRET repository secret holds a testnet key with the
-# NAV oracle's `publisher` role only (granted by `npm run deploy`). Without
-# the secret, the job skips the keeper run instead of failing.
+# `publisher` role of the two simulated NAV feeds only (granted by
+# `npm run deploy`). Without the secret, the job skips the keeper run
+# instead of failing.
 name: Keeper
 
 on:

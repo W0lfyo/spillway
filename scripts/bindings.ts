@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CONTRACTS, REPO_ROOT, WASM_DIR } from "./lib/artifacts.ts";
+import { REPO_ROOT, WASM_ARTIFACTS, WASM_DIR } from "./lib/artifacts.ts";
 
 const OUT_DIR = join(REPO_ROOT, "packages", "contracts", "src");
 const GENERATOR = join(REPO_ROOT, "node_modules", "@stellar", "stellar-sdk", "bin", "stellar-js");
@@ -31,7 +31,7 @@ function main(): void {
   const work = mkdtempSync(join(tmpdir(), "spillway-bindings-"));
   try {
     const exports: string[] = [];
-    for (const contract of CONTRACTS) {
+    for (const contract of WASM_ARTIFACTS) {
       const generated = join(work, contract.module);
       execFileSync(
         process.execPath,

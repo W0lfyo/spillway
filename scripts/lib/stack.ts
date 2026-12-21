@@ -1,6 +1,6 @@
 /**
  * Deploys and wires a full Spillway stack on testnet: the simulated fund
- * environment (KYC, compliance, fund token, NAV oracle, test stablecoin,
+ * environment (KYC, compliance, fund token, two NAV feeds, test stablecoin,
  * redemption desk) and the Spillway vault, the way
  * `contracts/integration-tests` (`SpillwayEnv::new`) does it in Rust tests.
  *
@@ -21,7 +21,7 @@ import {
   testUsd,
 } from "@spillway/contracts";
 import type { Actor } from "./accounts.ts";
-import { CONTRACTS, type ContractArtifact, type ContractKey, readWasm } from "./artifacts.ts";
+import { CONTRACTS, type ContractArtifact, type ContractKey, readWasm, WASM_ARTIFACTS } from "./artifacts.ts";
 import { NETWORK, server } from "./network.ts";
 import { type Journal, send, sendOperation, uploadWasmOperation } from "./tx.ts";
 
@@ -46,13 +46,15 @@ export interface StackConfig {
 
 /**
  * The vault's default risk parameters, the same as `default_params()` in
- * `contracts/integration-tests`: 0.20% fee, NAV at most 26 hours old and
- * within 0.5% of the previous one, caps of 50,000 / 100,000 / 250,000 tUSD.
+ * `contracts/integration-tests`: 0.20% fee, NAV at most 26 hours old, within
+ * 0.5% of the previous one and within 0.10% of the reference feed, caps of
+ * 50,000 / 100,000 / 250,000 tUSD.
  */
 export const DEFAULT_VAULT_PARAMS: spillwayVault.VaultParams = {
   fee_bps: 20,
   max_nav_age: 26n * 3_600n,
   max_nav_jump_bps: 50,
+  max_nav_divergence_bps: 10,
   max_exit_per_tx: 50_000n * ONE,
   max_exit_per_holder_per_day: 100_000n * ONE,
   max_exit_per_day: 250_000n * ONE,
@@ -74,6 +76,7 @@ export function connect(ids: ContractIds, actor: Actor) {
     compliance: new mockCompliance.Client(actor.clientOptions(ids.compliance)),
     fund: new mockFund.Client(actor.clientOptions(ids.fund)),
     oracle: new navOracle.Client(actor.clientOptions(ids.oracle)),
+    reference: new navOracle.Client(actor.clientOptions(ids.reference)),
     usd: new testUsd.Client(actor.clientOptions(ids.usd)),
     desk: new redemptionDesk.Client(actor.clientOptions(ids.desk)),
     vault: new spillwayVault.Client(actor.clientOptions(ids.vault)),
@@ -82,10 +85,16 @@ export function connect(ids: ContractIds, actor: Actor) {
 
 export type Contracts = ReturnType<typeof connect>;
 
-/** The fund share as a SEP-40 asset, the key of its NAV in the oracle. */
+/** The fund share as a SEP-40 asset, the key of its NAV in both feeds. */
 export function fundAsset(ids: ContractIds): navOracle.Asset {
   return { tag: "Stellar", values: [ids.fund] };
 }
+
+/** The two NAV feeds of a stack: the fund's own, and the reference the vault checks it against. */
+export const NAV_FEEDS = [
+  { key: "oracle", name: "fund NAV feed" },
+  { key: "reference", name: "reference NAV feed" },
+] as const;
 
 /** Whether a Wasm blob with this hash is on the network and not archived. */
 async function wasmIsLive(wasmHash: string): Promise<boolean> {
@@ -113,16 +122,18 @@ export async function contractExists(contractId: string): Promise<boolean> {
  * committed `deployments/wasm` file when it is missing. Returns the hashes.
  */
 export async function ensureWasm(journal: Journal, uploader: Actor, log = console.log): Promise<WasmHashes> {
-  const hashes: Partial<WasmHashes> = {};
-  for (const artifact of CONTRACTS) {
+  const byFile = new Map<string, string>();
+  for (const artifact of WASM_ARTIFACTS) {
     const { bytes, hash: wasmHash } = readWasm(artifact);
     if (await wasmIsLive(wasmHash)) {
       log(`    = ${artifact.wasm} already on testnet (${wasmHash.slice(0, 12)}…)`);
     } else {
       await sendOperation(journal, `upload ${artifact.wasm}`, uploader, uploadWasmOperation(bytes));
     }
-    hashes[artifact.key] = wasmHash;
+    byFile.set(artifact.wasm, wasmHash);
   }
+  const hashes: Partial<WasmHashes> = {};
+  for (const artifact of CONTRACTS) hashes[artifact.key] = byFile.get(artifact.wasm);
   return hashes as WasmHashes;
 }
 
@@ -156,13 +167,13 @@ async function deployContract(
   const salt = hash(Buffer.from(`spillway:v1:${artifact.key}:${wasmHash}:${stableJson(args)}`));
   const id = contractIdFor(deployer.address, salt);
   if (await contractExists(id)) {
-    log(`    = ${artifact.crate} already deployed: ${id}`);
+    log(`    = ${artifact.label} already deployed: ${id}`);
     return id;
   }
   const tx = await ContractClient.deploy(args, { ...deployer.options, wasmHash, salt });
-  const { result } = await send(journal, `deploy ${artifact.crate} → ${id}`, tx);
+  const { result } = await send(journal, `deploy ${artifact.label} → ${id}`, tx);
   if (result.options.contractId !== id) {
-    throw new Error(`${artifact.crate}: deployed at ${result.options.contractId}, expected ${id}`);
+    throw new Error(`${artifact.label}: deployed at ${result.options.contractId}, expected ${id}`);
   }
   return id;
 }
@@ -199,6 +210,8 @@ export async function deployStack(
     identity_verifier: kyc,
   });
   const oracle = await deploy("oracle", { admin, publisher: admin, base: { tag: "Other", values: ["USD"] } });
+  // Same contract and arguments, another instance (the salt includes the key).
+  const reference = await deploy("reference", { admin, publisher: admin, base: { tag: "Other", values: ["USD"] } });
   const usd = await deploy("usd", { admin });
   const desk = await deploy("desk", {
     admin,
@@ -210,7 +223,7 @@ export async function deployStack(
   });
   const vault = await deploy("vault", { admin, fund, asset: usd, oracle, desk, params: config.vaultParams });
 
-  const ids: ContractIds = { kyc, compliance, fund, oracle, usd, desk, vault };
+  const ids: ContractIds = { kyc, compliance, fund, oracle, reference, usd, desk, vault };
   await wireStack(journal, issuer, ids, config, log);
   return ids;
 }
@@ -245,13 +258,26 @@ async function wireStack(
       await c.fund.grant_role({ account: ids.desk, role: MANAGER_ROLE, caller: issuer.address }),
     );
 
-  if ((await c.oracle.lastprice({ asset: fundAsset(ids) })).result) skip("first NAV published");
+  const asset = fundAsset(ids);
+  let nav = (await c.oracle.lastprice({ asset })).result;
+  if (nav) skip("first NAV published");
+  else {
+    await send(journal, "oracle.publish(NAV 1.0000000)", await c.oracle.publish({ asset, price: ONE, publisher: issuer.address }));
+    nav = { price: ONE, timestamp: 0n };
+  }
+
+  // The reference feed starts from the fund feed's current NAV; from then on
+  // each feed accrues on its own.
+  if ((await c.reference.lastprice({ asset })).result) skip("first reference NAV published");
   else
     await send(
       journal,
-      "oracle.publish(NAV 1.0000000)",
-      await c.oracle.publish({ asset: fundAsset(ids), price: ONE, publisher: issuer.address }),
+      `reference.publish(NAV ${(Number(nav.price) / Number(ONE)).toFixed(7)})`,
+      await c.reference.publish({ asset, price: nav.price, publisher: issuer.address }),
     );
+
+  if ((await c.vault.reference_feed()).result === ids.reference) skip("vault checks the reference feed");
+  else await send(journal, "vault.set_reference_feed(reference)", await c.vault.set_reference_feed({ feed: ids.reference }));
 
   if (config.selfVerify) {
     if ((await c.kyc.self_verify_enabled()).result) skip("self_verify enabled");
@@ -260,8 +286,8 @@ async function wireStack(
 }
 
 /**
- * Gives `keeper` the oracle's `publisher` role, so it can keep the
- * simulated NAV fresh without holding the admin key. Skipped when done.
+ * Gives `keeper` the `publisher` role of both NAV feeds, so it can keep the
+ * simulated NAVs fresh without holding the admin key. Skipped when done.
  */
 export async function grantPublisher(
   journal: Journal,
@@ -270,14 +296,17 @@ export async function grantPublisher(
   keeper: string,
   log = console.log,
 ): Promise<void> {
-  const oracle = connect(ids, issuer).oracle;
-  if ((await oracle.has_role({ account: keeper, role: PUBLISHER_ROLE })).result !== null) {
-    log("    = keeper is NAV publisher: already done");
-    return;
+  const c = connect(ids, issuer);
+  for (const { key, name } of NAV_FEEDS) {
+    const feed = c[key];
+    if ((await feed.has_role({ account: keeper, role: PUBLISHER_ROLE })).result !== null) {
+      log(`    = keeper publishes the ${name}: already done`);
+      continue;
+    }
+    await send(
+      journal,
+      `${key}.grant_role(keeper, publisher)`,
+      await feed.grant_role({ account: keeper, role: PUBLISHER_ROLE, caller: issuer.address }),
+    );
   }
-  await send(
-    journal,
-    "oracle.grant_role(keeper, publisher)",
-    await oracle.grant_role({ account: keeper, role: PUBLISHER_ROLE, caller: issuer.address }),
-  );
 }

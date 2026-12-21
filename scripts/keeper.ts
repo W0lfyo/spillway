@@ -4,11 +4,14 @@
  * (`.github/workflows/keeper.yml`); anyone can run it by hand.
  *
  * Each run:
- *   1. publishes the next simulated NAV (the fund's 4% yearly yield, accrued
- *      since the last NAV) when the last one is older than
- *      `NAV_REFRESH_SECONDS`. Without it the vault's NAV guard stops instant
- *      exits 26 hours after the last NAV. This is the simulated issuer's job:
- *      the keeper key holds the oracle's `publisher` role and nothing else;
+ *   1. publishes the next simulated NAV (the fund's 4% yearly yield,
+ *      accrued since the last NAV) on each of the two NAV feeds whose last
+ *      NAV is older than `NAV_REFRESH_SECONDS`: the fund's own feed and the
+ *      reference feed the vault checks it against. Without it the vault's
+ *      NAV guard stops instant exits 26 hours after the last NAV. On a real
+ *      fund two different parties publish them (the issuer, and for example
+ *      the fund administrator); here both are simulated and the keeper key
+ *      holds the two feeds' `publisher` role and nothing else;
  *   2. settles every vault redemption the desk can pay (mature, and priced
  *      by a NAV published after the request);
  *   3. sends the fund shares the vault bought to the desk
@@ -26,7 +29,7 @@ import { requireDeployment } from "./lib/deployment.ts";
 import { amount, heading } from "./lib/format.ts";
 import { KEEPER_KEY, loadKeypair } from "./lib/keys.ts";
 import { explorer, ledgerTime, server } from "./lib/network.ts";
-import { connect, DEFAULT_FUND_APY_BPS, fundAsset } from "./lib/stack.ts";
+import { connect, DEFAULT_FUND_APY_BPS, fundAsset, NAV_FEEDS } from "./lib/stack.ts";
 import { Journal, send } from "./lib/tx.ts";
 
 /** Publish a new NAV when the last one is at least this old (20 minutes). */
@@ -58,26 +61,28 @@ async function main(): Promise<void> {
   await server.getAccount(keeper.address).catch(() => friendbot(keeper.address));
 
   // 1. NAV -----------------------------------------------------------------
-  say(heading("1/3  NAV (simulated issuer feed)"));
-  let now = await ledgerTime();
-  const last = (await c.oracle.lastprice({ asset })).result;
-  if (!last) throw new Error("the oracle has no NAV for the fund: run `npm run deploy` first");
-  const age = now - Number(last.timestamp);
-  say(`  last NAV ${amount(last.price, 7)}, published ${ago(age)}`);
-  if (age >= NAV_REFRESH_SECONDS || process.argv.includes("--force-nav")) {
-    const { result: nav } = await send(
-      journal,
-      `oracle.publish_accrued (${apyBps / 100}% a year)`,
-      await c.oracle.publish_accrued({ asset, apy_bps: apyBps, publisher: keeper.address }),
-    );
-    say(`  new NAV ${amount(nav, 7)}`);
-  } else {
-    say(`  fresh enough (refreshed after ${NAV_REFRESH_SECONDS / 60} min)`);
+  say(heading("1/3  NAV feeds (simulated: the fund's own feed and the reference feed)"));
+  for (const { key, name } of NAV_FEEDS) {
+    const feed = c[key];
+    const last = (await feed.lastprice({ asset })).result;
+    if (!last) throw new Error(`the ${name} has no NAV for the fund: run \`npm run deploy\` first`);
+    const age = (await ledgerTime()) - Number(last.timestamp);
+    say(`  ${name}: last NAV ${amount(last.price, 7)}, published ${ago(age)}`);
+    if (age >= NAV_REFRESH_SECONDS || process.argv.includes("--force-nav")) {
+      const { result: nav } = await send(
+        journal,
+        `${key}.publish_accrued (${apyBps / 100}% a year)`,
+        await feed.publish_accrued({ asset, apy_bps: apyBps, publisher: keeper.address }),
+      );
+      say(`    new NAV ${amount(nav, 7)}`);
+    } else {
+      say(`    fresh enough (refreshed after ${NAV_REFRESH_SECONDS / 60} min)`);
+    }
   }
 
   // 2. Settle matured redemptions ------------------------------------------
   say(heading("2/3  Settle matured redemptions"));
-  now = await ledgerTime();
+  const now = await ledgerTime();
   const nav = (await c.oracle.lastprice({ asset })).result;
   const open = (await c.vault.open_redemptions()).result;
   if (open.length === 0) say("  none open");
