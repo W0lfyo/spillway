@@ -14,9 +14,12 @@ Run steps and conventions for this repository.
 npm install
 npm run demo              # about 4 minutes, 28 testnet transactions
 npm run demo -- --markdown  # same, plus a Markdown table of the transactions
+npm run demo:classic      # classic-asset fund, about 4 minutes, 31 testnet transactions
 ```
 
 The demo creates Friendbot-funded throwaway accounts, deploys its own contracts from the Wasm hashes in `deployments/wasm` (uploading a file if testnet does not have it), and runs: holder KYC and subscription, LP deposit, an exit refused while the two NAV feeds disagree (`NavDivergence`), a holder instant exit, an instant exit paid to a muxed address with a sub-account ID, `submit_redemptions`, a 60-second settlement delay, `publish_accrued`, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
+
+`npm run demo:classic` does the same for a fund share that is a classic Stellar asset (`dGOV`) and a classic stablecoin (`ctUSD`): issuer flags, asset contracts, issuer accounts locked, holder approval, subscription, a transfer to a second holder, LP deposit, an instant exit that opens that holder's stablecoin trustline (CAP-73), the holder frozen and refused (`NotEligible`), `submit_redemptions`, `settle`, LP `redeem`.
 
 ## Contracts
 
@@ -46,7 +49,7 @@ npm test            # web app unit tests (Vitest)
 npm run deploy
 ```
 
-Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`.
+Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN, used by the web app), whose vault and desk keep the pinned builds of `deployments/wasm/v1`, and the classic-asset stack (`classic` section, current builds).
 
 ## Web app
 
@@ -62,7 +65,7 @@ Vite + React + TypeScript in `apps/web`. It reads contract IDs from `deployments
 ## Keeper
 
 ```sh
-npm run keeper                   # publish each NAV older than 20 min, settle, submit
+npm run keeper                   # for both vaults: publish each NAV older than 20 min, settle, submit
 npm run keeper -- --force-nav    # publish both NAVs whatever their age
 ```
 
@@ -70,10 +73,10 @@ Keeps the long-lived deployment usable: the vault refuses exits once either NAV 
 
 ## Layout
 
-- `contracts/`: Cargo workspace. `spillway-vault` is the product; `mock-*`, `nav-oracle`, `redemption-desk` and `test-usd` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`) and cross-contract tests.
+- `contracts/`: Cargo workspace. `spillway-vault` is the product; `mock-*`, `nav-oracle`, `redemption-desk`, `test-usd` and `sac-faucet` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`, `ClassicEnv`) and cross-contract tests.
 - `apps/web/`: the web app.
 - `packages/contracts/`: generated TypeScript clients (`@spillway/contracts`).
-- `scripts/`: `demo.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
+- `scripts/`: `demo.ts`, `demo-classic.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
 - `deployments/`: `testnet.json` and the deployed Wasm.
 - `docs/`: decision records, `DEPLOYMENTS.md` (contract IDs and transaction hashes), UX mockups.
 
