@@ -225,6 +225,32 @@ The Wasm of the desk, vault and faucet was uploaded by demo runs just before: `r
 | keeper collects the redemption (settle) | [`3af3a36e…`](https://stellar.expert/explorer/testnet/tx/3af3a36efd1e0aa542ce06123b18b0703b4ff2cab262a9edb3e0c37800c5dc4f) |
 | LP redeems all its spLP | [`4486d814…`](https://stellar.expert/explorer/testnet/tx/4486d81426563387c26d732864903df01bad000a182a5ae0761f452bb97f699f) |
 
+## Testnet: both demos from a fresh clone (step 8c, 2026-12-22)
+
+`git clone` of commit `895f2c1` into an empty folder, `npm install`, then `npm run demo` and `npm run demo:classic` at the same time, both with exit code 0. Key transactions:
+
+`npm run demo` (28 transactions in 219 s), vault [`CBTJH7WQ5F7JZ7RWHVASQZ25B6NUBKBOBSBRPVI6SJTPCNMVULQBTPF4`](https://stellar.expert/explorer/testnet/contract/CBTJH7WQ5F7JZ7RWHVASQZ25B6NUBKBOBSBRPVI6SJTPCNMVULQBTPF4), current builds. The LP deposited 20,000 tUSD and withdrew 20,012.0005999 tUSD.
+
+| Step | Transaction |
+|---|---|
+| LP deposits 20,000 tUSD into the vault | [`d4d3e66c…`](https://stellar.expert/explorer/testnet/tx/d4d3e66c1b6e994cff2e48c78611ba10caa0e83ab4241899fe31227eb4c3f549) |
+| holder sells 5,000 dOVN to the vault (instant_exit) | [`689a80e5…`](https://stellar.expert/explorer/testnet/tx/689a80e5172e2601b61841f328b83795e76b39dc5088bac66d7605965c5a4ef0) |
+| holder sells 1,000 dOVN for its client #1042 (instant_exit to a muxed address) | [`56cbb520…`](https://stellar.expert/explorer/testnet/tx/56cbb5200688c55bd1dfd05c5f1e6aaee950c6824d08be8f7f1a1f48ef689871) |
+| keeper sends the vault's dOVN to the desk (submit_redemptions) | [`ec3edeb4…`](https://stellar.expert/explorer/testnet/tx/ec3edeb4987b9a9a8280649172c633d1d4dbf52731a60c9c5e0fcccd9c464e12) |
+| keeper collects the redemption (settle) | [`9fed2b74…`](https://stellar.expert/explorer/testnet/tx/9fed2b74251a32881eb2ab96df082c320679ef0be2d01158dd92a9bea0ae190d) |
+| LP redeems all its spLP | [`cd1aa3e0…`](https://stellar.expert/explorer/testnet/tx/cd1aa3e019b6d0f3f84256c8a415b1bebffdf4f7a677f5acdb67033ef65ce9f4) |
+
+`npm run demo:classic` (31 transactions in 238 s), vault [`CBXMTOP76RTXDOPKWLUWBCC62YO7ANNFX5Y6WXJ7HGTBEAROSSKFJ5GC`](https://stellar.expert/explorer/testnet/contract/CBXMTOP76RTXDOPKWLUWBCC62YO7ANNFX5Y6WXJ7HGTBEAROSSKFJ5GC). The LP deposited 20,000 ctUSD and withdrew 20,010.0004999 ctUSD.
+
+| Step | Transaction |
+|---|---|
+| LP deposits 20,000 ctUSD into the vault | [`3ea5c8d1…`](https://stellar.expert/explorer/testnet/tx/3ea5c8d1349d7fbc5ead07f515be6f9f18804d1314ac0409f3de3ff07c37e62b) |
+| Bob sells 5,000 dGOV to the vault (instant_exit, opens his ctUSD trustline) | [`484504bd…`](https://stellar.expert/explorer/testnet/tx/484504bd0a3ba1dda1648373e3c11fbdb6e941e99e6a77e62658e337241503ef) |
+| the issuer freezes Bob (desk.set_holder_authorized false) | [`fddec5a5…`](https://stellar.expert/explorer/testnet/tx/fddec5a51fa6833908824617109e6ea3d7103d1262031811020cd05a6a37dd42) |
+| keeper sends the vault's dGOV to the desk (submit_redemptions) | [`7d35f1d2…`](https://stellar.expert/explorer/testnet/tx/7d35f1d2db035dc52240afd8ed3998901cb895e0e0689275314ee75baf4fecde) |
+| keeper collects the redemption (settle) | [`d90e453f…`](https://stellar.expert/explorer/testnet/tx/d90e453f9fbdc1be8ee032865d92a40775229210968dd96190ccf6e1622718b6) |
+| LP redeems all its spLP | [`8114341f…`](https://stellar.expert/explorer/testnet/tx/8114341f21b4b2d8d40de9a1b05a04087221de9228b69e5e8e94cec97298825a) |
+
 ## Testnet: `npm run demo` from a fresh clone (step 9, 2026-12-21)
 
 `git clone https://github.com/W0lfyo/spillway.git` into an empty folder (commit `a507295`), then `npm install` (99 s) and `npm run demo` with Node 26.13.1 and no `.env`: **28 transactions in 215 s, exit code 0**. Selected transactions (the run printed all 28):
