@@ -106,7 +106,7 @@ Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/
 | Keeper collects 6,000.0006 tUSD (`settle`) | [`e4817a95…`](https://stellar.expert/explorer/testnet/tx/e4817a95312714af6a30d5a199f06ab63582e8283c15204e4353ccb5ffeef2e7) |
 | LP withdraws 20,012.0005999 tUSD (`redeem`) | [`ff12954c…`](https://stellar.expert/explorer/testnet/tx/ff12954cd853533fa96142efe61a88ec83e4693bd413c2b23f5ee6746365ae82) |
 
-An earlier run from a fresh `git clone` (2026-12-15, before step 8) is listed in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
+A run from a fresh `git clone` in an empty folder (2026-12-21, 28 transactions in 215 s) and earlier runs are listed in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
 
 ## What's real vs simulated
 

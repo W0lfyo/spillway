@@ -121,6 +121,22 @@ From https://w0lfyo.github.io/spillway/ with a fresh demo account, on the long-l
 | Subscribe 10,000 tUSD at the desk | [`0484774b…`](https://stellar.expert/explorer/testnet/tx/0484774bf58e47088b814fd82d965aa513e28bd384b1ba07e3f9cc3787bb7212) |
 | Instant exit: 3,000 dOVN | [`7d53faac…`](https://stellar.expert/explorer/testnet/tx/7d53faac041081df525f6f8b23df0b0c34200331a2940ac892f1c58a215cc09b) |
 
+## Testnet: `npm run demo` from a fresh clone (step 9, 2026-12-21)
+
+`git clone https://github.com/W0lfyo/spillway.git` into an empty folder (commit `a507295`), then `npm install` (99 s) and `npm run demo` with Node 26.13.1 and no `.env`: **28 transactions in 215 s, exit code 0**. Selected transactions (the run printed all 28):
+
+| Step | Transaction |
+|---|---|
+| LP deposits 20,000 tUSD into the vault | [`adfc2ef2…`](https://stellar.expert/explorer/testnet/tx/adfc2ef210c15ab96aa517cedefd8283d2f5ad7e5de1e52e5df3e8c4f9e23bae) |
+| Second source publishes a NAV 0.5% lower; the vault then refuses to price an exit (`NavDivergence`, #23) | [`bf8d722f…`](https://stellar.expert/explorer/testnet/tx/bf8d722fdd10e0cd47914b4fe3d6055093e568972de9b0abdd8a4ddc62230da2) |
+| Holder sells 5,000 dOVN to the vault (`instant_exit`) | [`2bf4ce49…`](https://stellar.expert/explorer/testnet/tx/2bf4ce49ee5faa8d18e6f7870ac92678405bf8c1b9df0a8e817a802675e3cb73) |
+| Holder sells 1,000 dOVN for its client #1042: 998.00 tUSD to a muxed address | [`35f6d14f…`](https://stellar.expert/explorer/testnet/tx/35f6d14f887d9cc4c8becc82b9300c8f6598c666f8b4ae5b6a3931d97842cc83) |
+| Keeper sends the vault's dOVN to the desk (`submit_redemptions`) | [`b129c00f…`](https://stellar.expert/explorer/testnet/tx/b129c00fc786e71914d27ce2b4a71c4eb051cf26f7d3a333cac658e36ee727b7) |
+| Keeper collects 6,000.0006 tUSD (`settle`) | [`b0907b72…`](https://stellar.expert/explorer/testnet/tx/b0907b72d2fd801fb4650da6e87e40054fd32f75281f00dacf7807cdeef4c17d) |
+| LP redeems all its spLP: 20,012.0005999 tUSD for 20,000 deposited | [`0629f8d5…`](https://stellar.expert/explorer/testnet/tx/0629f8d59a7b75304188c84378218aa0a9f14fce21d628aaf8a8ac773261dbce) |
+
+Vault of this run: [`CBGLVRGYIUTSWB2K32ANWAHTDUZ7OYXFMVEJDF43U3IT4QRP5OFG7WBG`](https://stellar.expert/explorer/testnet/contract/CBGLVRGYIUTSWB2K32ANWAHTDUZ7OYXFMVEJDF43U3IT4QRP5OFG7WBG).
+
 ## Testnet: `npm run demo` with custodial payouts and two NAV sources (step 8, 2026-12-21)
 
 `npm run demo -- --markdown` on the step 8 code: exit code 0, 28 transactions in 214 s. Each demo run deploys its own contracts with throwaway Friendbot accounts, so these IDs belong to this run only.
