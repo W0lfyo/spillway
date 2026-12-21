@@ -7,3 +7,4 @@ export * as navOracle from "./nav-oracle/index.ts";
 export * as testUsd from "./test-usd/index.ts";
 export * as redemptionDesk from "./redemption-desk/index.ts";
 export * as spillwayVault from "./spillway-vault/index.ts";
+export * as sacFaucet from "./sac-faucet/index.ts";

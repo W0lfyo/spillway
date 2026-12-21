@@ -20,11 +20,10 @@
 import { Account, MuxedAccount } from "@stellar/stellar-sdk";
 import { freshActor } from "./lib/accounts.ts";
 import { CONTRACTS } from "./lib/artifacts.ts";
+import { nextLedger, say, summary, waitUntil } from "./lib/demo.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
-import { explorer, ledgerTime, sleep } from "./lib/network.ts";
 import {
   connect,
-  type ContractIds,
   DEFAULT_FUND_APY_BPS,
   DEFAULT_GATE_BPS,
   DEFAULT_VAULT_PARAMS,
@@ -46,8 +45,6 @@ const CUSTODIAL_SHARES = 1_000n * ONE;
 const CLIENT_ID = 1042n;
 /** The wrong NAV the second source publishes to show the divergence guard: 0.5% low. */
 const WRONG_NAV = (ONE * 995n) / 1_000n;
-
-const say = (line = ""): void => console.log(line);
 
 async function main(): Promise<void> {
   const started = Date.now();
@@ -76,7 +73,7 @@ async function main(): Promise<void> {
 
   // 2. Contracts -----------------------------------------------------------
   say(heading("2/8  A fresh simulated fund and Spillway vault"));
-  const wasm = await ensureWasm(journal, issuer);
+  const wasm = await ensureWasm(journal, issuer, CONTRACTS);
   const ids = await deployStack(journal, issuer, wasm, {
     settlementDelay: SETTLEMENT_DELAY,
     gateBps: DEFAULT_GATE_BPS,
@@ -175,6 +172,7 @@ async function main(): Promise<void> {
   );
   const request = (await asKeeper.desk.request({ id: requestId })).result;
   if (!request) throw new Error(`desk request ${requestId} not found`);
+  say(`  The desk settles at T+${SETTLEMENT_DELAY}s (T+1 day on a real fund). Waiting for the ledger clock…`);
   await waitUntil(Number(request.ready_at));
   const { result: nav } = await send(
     journal,
@@ -206,39 +204,11 @@ async function main(): Promise<void> {
   say(`    + fund yield earned while the shares waited at the desk ${amount(fundYield, 7)} tUSD`);
   if (rounding !== 0n) say(`    − ${amount(rounding, 7)} tUSD of rounding, always in the vault's favour`);
 
-  summary(ids, journal, started);
-}
-
-/** Waits until a ledger closes after the latest one. */
-async function nextLedger(): Promise<void> {
-  const now = await ledgerTime();
-  while ((await ledgerTime()) <= now) await sleep(1_000);
-}
-
-/** Waits until the ledger clock reaches `timestamp` (Unix seconds). */
-async function waitUntil(timestamp: number): Promise<void> {
-  let now = await ledgerTime();
-  say(`  The desk settles at T+${SETTLEMENT_DELAY}s (T+1 day on a real fund). Waiting for the ledger clock…`);
-  while (now < timestamp) {
-    say(`    ${timestamp - now}s left`);
-    await sleep(Math.min(15, timestamp - now + 1) * 1_000);
-    now = await ledgerTime();
-  }
-}
-
-function summary(ids: ContractIds, journal: Journal, started: number): void {
-  say(heading("Done"));
-  say(`${journal.records.length} transactions in ${Math.round((Date.now() - started) / 1_000)}s. Contracts of this run:`);
-  for (const artifact of CONTRACTS) {
-    const tag = artifact.simulated ? "  (simulated)" : "";
-    say(`  ${artifact.label.padEnd(16)} ${explorer.contract(ids[artifact.key])}${tag}`);
-  }
-  if (process.argv.includes("--markdown")) {
-    say("\n| Step | Transaction |\n|---|---|");
-    for (const { label, hash } of journal.records) {
-      say(`| ${label} | [\`${hash.slice(0, 8)}…\`](${explorer.tx(hash)}) |`);
-    }
-  }
+  summary(
+    CONTRACTS.map(({ key, label, simulated }) => ({ label, id: ids[key], simulated })),
+    journal,
+    started,
+  );
 }
 
 main().catch((error: unknown) => {

@@ -4,6 +4,11 @@
  * `deployments/wasm/*.wasm` are the release builds of `contracts/` (made by
  * `npm run build:contracts`). They are committed so the demo can upload them
  * again if testnet no longer has them, without a Rust toolchain.
+ *
+ * `deployments/wasm/v1/` pins the older builds that contracts of the
+ * long-lived dOVN stack still run (built from commit `7f2505e`). A contract's
+ * address depends on its Wasm hash, so `npm run deploy` keeps using them for
+ * that stack instead of replacing its vault and desk.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -17,14 +22,16 @@ export const TESTNET_DEPLOYMENT = join(REPO_ROOT, "deployments", "testnet.json")
 /** The keys used for contracts in scripts and in `deployments/testnet.json`. */
 export type ContractKey = "kyc" | "compliance" | "fund" | "oracle" | "reference" | "usd" | "desk" | "vault";
 
-export interface ContractArtifact {
-  key: ContractKey;
+export interface ContractArtifact<Key extends string = string> {
+  key: Key;
   /** Name shown in logs: the crate name, or the role of a second instance. */
   label: string;
   /** Crate name, as in `contracts/<crate>`. */
   crate: string;
   /** Wasm file name in `deployments/wasm`. */
   wasm: string;
+  /** The older build the long-lived dOVN stack runs, when it differs from `wasm`. */
+  pinnedWasm?: string;
   /** Generated client module in `packages/contracts/src`. */
   module: string;
   /** Namespace the client is exported under by `@spillway/contracts`. */
@@ -38,7 +45,7 @@ export interface ContractArtifact {
  * instance of `nav-oracle`: an independent feed of the same NAV, which the
  * vault checks the fund's own feed against.
  */
-export const CONTRACTS: readonly ContractArtifact[] = [
+export const CONTRACTS: readonly ContractArtifact<ContractKey>[] = [
   { key: "kyc", label: "mock-kyc", crate: "mock-kyc", wasm: "mock_kyc.wasm", module: "mock-kyc", namespace: "mockKyc", simulated: true },
   {
     key: "compliance",
@@ -74,6 +81,7 @@ export const CONTRACTS: readonly ContractArtifact[] = [
     label: "redemption-desk",
     crate: "redemption-desk",
     wasm: "redemption_desk.wasm",
+    pinnedWasm: "v1/redemption_desk.wasm",
     module: "redemption-desk",
     namespace: "redemptionDesk",
     simulated: true,
@@ -83,19 +91,51 @@ export const CONTRACTS: readonly ContractArtifact[] = [
     label: "spillway-vault",
     crate: "spillway-vault",
     wasm: "spillway_vault.wasm",
+    pinnedWasm: "v1/spillway_vault.wasm",
     module: "spillway-vault",
     namespace: "spillwayVault",
     simulated: false,
   },
 ];
 
-/** `CONTRACTS` with one entry per Wasm file (the first contract using it). */
-export const WASM_ARTIFACTS: readonly ContractArtifact[] = CONTRACTS.filter(
-  (artifact, index) => CONTRACTS.findIndex((other) => other.wasm === artifact.wasm) === index,
+/** The entry of `CONTRACTS` for `key`. */
+export function contractArtifact<Key extends ContractKey>(key: Key): ContractArtifact<Key> {
+  const found = CONTRACTS.find((artifact): artifact is ContractArtifact<Key> => artifact.key === key);
+  if (!found) throw new Error(`unknown contract ${key}`);
+  return found;
+}
+
+/** The Wasm contracts of a classic-asset stack (`lib/classic.ts`). */
+export type ClassicWasmKey = "oracle" | "reference" | "faucet" | "desk" | "vault";
+
+/**
+ * The Wasm contracts of a classic-asset stack, in deployment order. Its fund
+ * share and stablecoin are classic assets: their contracts are built into
+ * Stellar and have no Wasm.
+ */
+export const CLASSIC_CONTRACTS: readonly ContractArtifact<ClassicWasmKey>[] = [
+  contractArtifact("oracle"),
+  contractArtifact("reference"),
+  {
+    key: "faucet",
+    label: "sac-faucet",
+    crate: "sac-faucet",
+    wasm: "sac_faucet.wasm",
+    module: "sac-faucet",
+    namespace: "sacFaucet",
+    simulated: true,
+  },
+  contractArtifact("desk"),
+  contractArtifact("vault"),
+];
+
+/** One entry per current Wasm file (the first contract using it). */
+export const WASM_ARTIFACTS: readonly ContractArtifact[] = [...CONTRACTS, ...CLASSIC_CONTRACTS].filter(
+  (artifact, index, all) => all.findIndex((other) => other.wasm === artifact.wasm) === index,
 );
 
 /** Reads a committed Wasm file and returns its bytes and SHA-256 hash (hex). */
-export function readWasm(artifact: ContractArtifact): { bytes: Buffer; hash: string } {
-  const bytes = readFileSync(join(WASM_DIR, artifact.wasm));
+export function readWasm(file: string): { bytes: Buffer; hash: string } {
+  const bytes = readFileSync(join(WASM_DIR, file));
   return { bytes, hash: createHash("sha256").update(bytes).digest("hex") };
 }

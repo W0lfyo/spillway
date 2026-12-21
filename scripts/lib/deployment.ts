@@ -4,7 +4,18 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { TESTNET_DEPLOYMENT } from "./artifacts.ts";
+import type { ClassicWasmKey } from "./artifacts.ts";
+import type { ClassicStack } from "./classic.ts";
 import type { ContractIds, WasmHashes } from "./stack.ts";
+
+/** Transactions sent by `npm run deploy`, oldest first. */
+type DeploymentTransactions = { label: string; hash: string }[];
+
+/** The classic-asset stack (`lib/classic.ts`), deployed next to the main one with the same admin and settings. */
+export interface ClassicRecord extends ClassicStack {
+  wasm: Record<ClassicWasmKey, string>;
+  transactions: DeploymentTransactions;
+}
 
 /** The shape of `deployments/testnet.json`. */
 export interface DeploymentRecord {
@@ -26,8 +37,8 @@ export interface DeploymentRecord {
   };
   wasm: WasmHashes;
   contracts: ContractIds;
-  /** Transactions sent by `npm run deploy`, oldest first. */
-  transactions: { label: string; hash: string }[];
+  transactions: DeploymentTransactions;
+  classic?: ClassicRecord;
 }
 
 export function readDeployment(): DeploymentRecord | undefined {

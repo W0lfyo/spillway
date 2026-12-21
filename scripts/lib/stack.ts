@@ -21,7 +21,7 @@ import {
   testUsd,
 } from "@spillway/contracts";
 import type { Actor } from "./accounts.ts";
-import { CONTRACTS, type ContractArtifact, type ContractKey, readWasm, WASM_ARTIFACTS } from "./artifacts.ts";
+import { type ContractArtifact, contractArtifact, type ContractKey, readWasm } from "./artifacts.ts";
 import { NETWORK, server } from "./network.ts";
 import { type Journal, send, sendOperation, uploadWasmOperation } from "./tx.ts";
 
@@ -86,7 +86,7 @@ export function connect(ids: ContractIds, actor: Actor) {
 export type Contracts = ReturnType<typeof connect>;
 
 /** The fund share as a SEP-40 asset, the key of its NAV in both feeds. */
-export function fundAsset(ids: ContractIds): navOracle.Asset {
+export function fundAsset(ids: { fund: string }): navOracle.Asset {
   return { tag: "Stellar", values: [ids.fund] };
 }
 
@@ -95,6 +95,9 @@ export const NAV_FEEDS = [
   { key: "oracle", name: "fund NAV feed" },
   { key: "reference", name: "reference NAV feed" },
 ] as const;
+
+/** Contract IDs of the two NAV feeds. */
+export type NavFeedIds = Record<(typeof NAV_FEEDS)[number]["key"], string>;
 
 /** Whether a Wasm blob with this hash is on the network and not archived. */
 async function wasmIsLive(wasmHash: string): Promise<boolean> {
@@ -117,24 +120,44 @@ export async function contractExists(contractId: string): Promise<boolean> {
   return entries.length > 0;
 }
 
+/** Which committed builds to deploy: the current ones, or those pinned for the long-lived dOVN stack. */
+export type Builds = "current" | "pinned";
+
 /**
- * Makes sure every contract's Wasm is on the network, uploading the
- * committed `deployments/wasm` file when it is missing. Returns the hashes.
+ * Makes sure the Wasm of every contract in `artifacts` is on the network,
+ * uploading the committed `deployments/wasm` file when it is missing.
+ * Returns the hashes by contract key.
  */
-export async function ensureWasm(journal: Journal, uploader: Actor, log = console.log): Promise<WasmHashes> {
+export async function ensureWasm<Key extends string>(
+  journal: Journal,
+  uploader: Actor,
+  artifacts: readonly ContractArtifact<Key>[],
+  builds: Builds = "current",
+  log = console.log,
+): Promise<Record<Key, string>> {
   const byFile = new Map<string, string>();
-  for (const artifact of WASM_ARTIFACTS) {
-    const { bytes, hash: wasmHash } = readWasm(artifact);
-    if (await wasmIsLive(wasmHash)) {
-      log(`    = ${artifact.wasm} already on testnet (${wasmHash.slice(0, 12)}…)`);
-    } else {
-      await sendOperation(journal, `upload ${artifact.wasm}`, uploader, uploadWasmOperation(bytes));
+  const hashes: Partial<Record<Key, string>> = {};
+  for (const artifact of artifacts) {
+    const file = (builds === "pinned" ? artifact.pinnedWasm : undefined) ?? artifact.wasm;
+    let wasmHash = byFile.get(file);
+    if (wasmHash === undefined) {
+      const wasm = readWasm(file);
+      wasmHash = wasm.hash;
+      if (await wasmIsLive(wasmHash)) log(`    = ${file} already on testnet (${wasmHash.slice(0, 12)}…)`);
+      else {
+        try {
+          await sendOperation(journal, `upload ${file}`, uploader, uploadWasmOperation(wasm.bytes));
+        } catch (error) {
+          // Another run may have uploaded the same Wasm in the same ledger, which fails this transaction.
+          if (!(await wasmIsLive(wasmHash))) throw error;
+          log(`    = ${file} uploaded by another run meanwhile (${wasmHash.slice(0, 12)}…)`);
+        }
+      }
+      byFile.set(file, wasmHash);
     }
-    byFile.set(artifact.wasm, wasmHash);
+    hashes[artifact.key] = wasmHash;
   }
-  const hashes: Partial<WasmHashes> = {};
-  for (const artifact of CONTRACTS) hashes[artifact.key] = byFile.get(artifact.wasm);
-  return hashes as WasmHashes;
+  return hashes as Record<Key, string>;
 }
 
 /** JSON with bigints as strings, for hashing constructor arguments. */
@@ -156,7 +179,7 @@ export function contractIdFor(deployer: string, salt: Uint8Array): string {
 }
 
 /** Deploys one contract unless the same one (same Wasm and arguments) exists. */
-async function deployContract(
+export async function deployContract(
   journal: Journal,
   deployer: Actor,
   artifact: ContractArtifact,
@@ -190,13 +213,8 @@ export async function deployStack(
   config: StackConfig,
   log = console.log,
 ): Promise<ContractIds> {
-  const artifact = (key: ContractKey): ContractArtifact => {
-    const found = CONTRACTS.find((c) => c.key === key);
-    if (!found) throw new Error(`unknown contract ${key}`);
-    return found;
-  };
   const deploy = (key: ContractKey, args: Record<string, unknown>) =>
-    deployContract(journal, issuer, artifact(key), wasm[key], args, log);
+    deployContract(journal, issuer, contractArtifact(key), wasm[key], args, log);
   const admin = issuer.address;
 
   const kyc = await deploy("kyc", { admin });
@@ -209,9 +227,7 @@ export async function deployStack(
     compliance,
     identity_verifier: kyc,
   });
-  const oracle = await deploy("oracle", { admin, publisher: admin, base: { tag: "Other", values: ["USD"] } });
-  // Same contract and arguments, another instance (the salt includes the key).
-  const reference = await deploy("reference", { admin, publisher: admin, base: { tag: "Other", values: ["USD"] } });
+  const { oracle, reference } = await deployNavFeeds(journal, issuer, wasm, log);
   const usd = await deploy("usd", { admin });
   const desk = await deploy("desk", {
     admin,
@@ -226,6 +242,20 @@ export async function deployStack(
   const ids: ContractIds = { kyc, compliance, fund, oracle, reference, usd, desk, vault };
   await wireStack(journal, issuer, ids, config, log);
   return ids;
+}
+
+/** Deploys the two NAV feeds with `issuer` as admin and publisher. A feed holds the NAV of any number of funds. */
+export async function deployNavFeeds(
+  journal: Journal,
+  issuer: Actor,
+  wasm: Record<"oracle" | "reference", string>,
+  log = console.log,
+): Promise<NavFeedIds> {
+  const args = { admin: issuer.address, publisher: issuer.address, base: { tag: "Other", values: ["USD"] } };
+  const oracle = await deployContract(journal, issuer, contractArtifact("oracle"), wasm.oracle, args, log);
+  // Same contract and arguments, another instance (the salt includes the key).
+  const reference = await deployContract(journal, issuer, contractArtifact("reference"), wasm.reference, args, log);
+  return { oracle, reference };
 }
 
 /** The wiring steps of `SpillwayEnv::new`, each skipped when already done. */
@@ -258,31 +288,49 @@ async function wireStack(
       await c.fund.grant_role({ account: ids.desk, role: MANAGER_ROLE, caller: issuer.address }),
     );
 
-  const asset = fundAsset(ids);
-  let nav = (await c.oracle.lastprice({ asset })).result;
-  if (nav) skip("first NAV published");
-  else {
-    await send(journal, "oracle.publish(NAV 1.0000000)", await c.oracle.publish({ asset, price: ONE, publisher: issuer.address }));
-    nav = { price: ONE, timestamp: 0n };
-  }
-
-  // The reference feed starts from the fund feed's current NAV; from then on
-  // each feed accrues on its own.
-  if ((await c.reference.lastprice({ asset })).result) skip("first reference NAV published");
-  else
-    await send(
-      journal,
-      `reference.publish(NAV ${(Number(nav.price) / Number(ONE)).toFixed(7)})`,
-      await c.reference.publish({ asset, price: nav.price, publisher: issuer.address }),
-    );
-
-  if ((await c.vault.reference_feed()).result === ids.reference) skip("vault checks the reference feed");
-  else await send(journal, "vault.set_reference_feed(reference)", await c.vault.set_reference_feed({ feed: ids.reference }));
+  await wireNavFeeds(journal, issuer, ids, log);
 
   if (config.selfVerify) {
     if ((await c.kyc.self_verify_enabled()).result) skip("self_verify enabled");
     else await send(journal, "kyc.set_self_verify_enabled(true)", await c.kyc.set_self_verify_enabled({ enabled: true }));
   }
+}
+
+/**
+ * Publishes the fund's first NAV (1.00) on both feeds and makes the vault
+ * check the fund's feed against the reference feed. Skipped when done.
+ */
+export async function wireNavFeeds(
+  journal: Journal,
+  issuer: Actor,
+  ids: NavFeedIds & { fund: string; vault: string },
+  log = console.log,
+): Promise<void> {
+  const oracle = new navOracle.Client(issuer.clientOptions(ids.oracle));
+  const reference = new navOracle.Client(issuer.clientOptions(ids.reference));
+  const vault = new spillwayVault.Client(issuer.clientOptions(ids.vault));
+  const skip = (what: string) => log(`    = ${what}: already done`);
+
+  const asset = fundAsset(ids);
+  let nav = (await oracle.lastprice({ asset })).result;
+  if (nav) skip("first NAV published");
+  else {
+    await send(journal, "oracle.publish(NAV 1.0000000)", await oracle.publish({ asset, price: ONE, publisher: issuer.address }));
+    nav = { price: ONE, timestamp: 0n };
+  }
+
+  // The reference feed starts from the fund feed's current NAV; from then on
+  // each feed accrues on its own.
+  if ((await reference.lastprice({ asset })).result) skip("first reference NAV published");
+  else
+    await send(
+      journal,
+      `reference.publish(NAV ${(Number(nav.price) / Number(ONE)).toFixed(7)})`,
+      await reference.publish({ asset, price: nav.price, publisher: issuer.address }),
+    );
+
+  if ((await vault.reference_feed()).result === ids.reference) skip("vault checks the reference feed");
+  else await send(journal, "vault.set_reference_feed(reference)", await vault.set_reference_feed({ feed: ids.reference }));
 }
 
 /**
@@ -320,12 +368,12 @@ export async function grantPublisher(
 export async function ensureVaultParams(
   journal: Journal,
   issuer: Actor,
-  ids: ContractIds,
+  vaultId: string,
   params: spillwayVault.VaultParams,
   log = console.log,
 ): Promise<void> {
-  const c = connect(ids, issuer);
-  const current = (await c.vault.params()).result;
+  const vault = new spillwayVault.Client(issuer.clientOptions(vaultId));
+  const current = (await vault.params()).result;
   const keys = Object.keys(params) as (keyof spillwayVault.VaultParams)[];
   if (keys.every((key) => String(current[key]) === String(params[key]))) {
     log("    = vault risk parameters: already set");
@@ -335,6 +383,6 @@ export async function ensureVaultParams(
   await send(
     journal,
     `vault.set_params(${changed.map((key) => `${key} ${String(params[key])}`).join(", ")})`,
-    await c.vault.set_params({ params }),
+    await vault.set_params({ params }),
   );
 }

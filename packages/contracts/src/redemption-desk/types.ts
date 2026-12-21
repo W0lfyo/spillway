@@ -50,7 +50,16 @@ export const DeskError = {
   /**
    * The amount is too small to produce one unit of shares or stablecoin.
    */
-  11 : { message: "AmountTooSmall" }
+  11 : { message: "AmountTooSmall" },
+  /**
+   * The fund share is not a classic asset: its holders are approved by
+   * its identity verifier, not by the desk.
+   */
+  12 : { message: "NotStellarAsset" },
+  /**
+   * Self-authorization is turned off (it exists on testnet only).
+   */
+  13 : { message: "SelfAuthorizeDisabled" }
 }
 
 /**
@@ -210,6 +219,37 @@ export interface RedemptionRequestedEvent {
 }
 
 /**
+ * Emitted when the admin opens or closes self-authorization.
+ */
+export interface SelfAuthorizeUpdatedEvent {
+  name: "SelfAuthorizeUpdated";
+  data: {
+    /**
+     * Whether [`RedemptionDesk::self_authorize`] is open.
+     */
+    enabled?: boolean;
+  };
+}
+
+/**
+ * Emitted when the desk approves or freezes a holder of a classic-asset
+ * fund (sets its trustline or balance authorization).
+ */
+export interface HolderAuthorizationSetEvent {
+  name: "HolderAuthorizationSet";
+  data: {
+    /**
+     * The holder.
+     */
+    account: string;
+    /**
+     * `true` when approved, `false` when frozen.
+     */
+    authorized?: boolean;
+  };
+}
+
+/**
  * Error Enum: RoleTransferError
  */
 export const RoleTransferError = {
@@ -338,4 +378,4 @@ export const PausableError = {
    */
   1001 : { message: "ExpectedPause" }
 }
-    export type ContractEvent = SubscribedEvent | DeskConfigUpdatedEvent | RedemptionSettledEvent | RedemptionRequestedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent;
+    export type ContractEvent = SubscribedEvent | DeskConfigUpdatedEvent | RedemptionSettledEvent | RedemptionRequestedEvent | SelfAuthorizeUpdatedEvent | HolderAuthorizationSetEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent | PausedEvent | UnpausedEvent;

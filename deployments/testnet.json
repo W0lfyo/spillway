@@ -2,7 +2,7 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "updatedAt": "2026-12-21T15:56:25.304Z",
+  "updatedAt": "2026-12-21T23:03:29.355Z",
   "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
   "keeper": "GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN",
   "settings": {
@@ -145,5 +145,97 @@
       "label": "vault.set_params(max_nav_age 604800)",
       "hash": "f7b8506ef40fbe3506457a0cf9e8436b05217c4ba44f05300082aece95249c60"
     }
-  ]
+  ],
+  "classic": {
+    "contracts": {
+      "fund": "CD34KOCIOEJFSJJJNNWJNBW73IYPWHIVMFFBOEP7LDO7FIUX6OORDVAF",
+      "usd": "CALS6LKDRYL43M3AD47ZMZBCHVPOKILIB3HHVMQROMS6RH3QEX2X77EA",
+      "faucet": "CCYVIPBRNHJCMZBMCMBH4MWVNIM7DZTQ6YW5UEIVGXN5P5NCSF6N4YZR",
+      "oracle": "CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G",
+      "reference": "CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63",
+      "desk": "CB7B4Z6T2HQ7HEZJ3N24ZQYLIYXNU4QVJUDW55CZVGXD6EKTKNDDGZKI",
+      "vault": "CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU"
+    },
+    "issuers": {
+      "fund": "GBU5WSW2HDDUGDR7AY3E6KWPGGEBTWENKNOTZ5W7EZQ2LIVHKE5KVUIH",
+      "usd": "GDGVJ4LM66JSQTDTH6O3RIRT3I5C6OT6SVFXTOZMQ2JGEP73FUUCEG6G"
+    },
+    "wasm": {
+      "oracle": "0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815",
+      "reference": "0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815",
+      "faucet": "772321555d78a8cd749df7d0fbaeb6699f1d4f780304e88eec7a97ae23acd322",
+      "desk": "4c541e2e709685cec76797338143d8a54d5ac6dc4fc4d2ff3640cb301c5d3b3e",
+      "vault": "7b9c669b1ab892b1d6aa913069a26e38ea9518458d2fbacb94eb6bd673dcc5f9"
+    },
+    "transactions": [
+      {
+        "label": "dGOV issuer sets AUTH_REQUIRED, AUTH_REVOCABLE and AUTH_CLAWBACK_ENABLED",
+        "hash": "69a76a38aec3a9c401dc5804f2d05642ad3dc3299a3d7bd84d665b71780e4ad3"
+      },
+      {
+        "label": "deploy the dGOV Stellar Asset Contract → CD34KOCIOEJFSJJJNNWJNBW73IYPWHIVMFFBOEP7LDO7FIUX6OORDVAF",
+        "hash": "ce45e4edd8ee38e7d28ef9bb4a401bec4b4c89052aafd645d3af851e448edd9f"
+      },
+      {
+        "label": "deploy the ctUSD Stellar Asset Contract → CALS6LKDRYL43M3AD47ZMZBCHVPOKILIB3HHVMQROMS6RH3QEX2X77EA",
+        "hash": "1da93a9a4d95e1289a13ce252868991187cc46244e88076d1624cf9167ee4f37"
+      },
+      {
+        "label": "deploy sac-faucet → CCYVIPBRNHJCMZBMCMBH4MWVNIM7DZTQ6YW5UEIVGXN5P5NCSF6N4YZR",
+        "hash": "8f2710efa0d006fc7be25a9f96b7388f728633b98b893e3e11fbf4ad55c2dab2"
+      },
+      {
+        "label": "deploy redemption-desk → CB7B4Z6T2HQ7HEZJ3N24ZQYLIYXNU4QVJUDW55CZVGXD6EKTKNDDGZKI",
+        "hash": "5e71a845d1da6b8469f9af0f99fda82e5814d974d461db7b136fbd720e7a0bf3"
+      },
+      {
+        "label": "deploy spillway-vault → CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU",
+        "hash": "00031f4a6110f244007661092267f3a880fd5a59ae82f97fa1f94b8ac96c781f"
+      },
+      {
+        "label": "dGOV issuer makes the redemption desk the asset's admin",
+        "hash": "27421650fe17a8c2b462c10c3baa9e0490a014e97af8fa6b90770f8ae0a96e19"
+      },
+      {
+        "label": "dGOV issuer locks its account (master key weight 0)",
+        "hash": "8a44991f38a29216baf48c72f72ea92e8a551eff15e9d9ab56dbb42ac7fd9bc4"
+      },
+      {
+        "label": "ctUSD issuer makes the faucet the asset's admin",
+        "hash": "9c0aca7c0c0bdd8838e699dfa900b56ac78b4058abe814beac96a486ba28b7b0"
+      },
+      {
+        "label": "ctUSD issuer locks its account (master key weight 0)",
+        "hash": "d9ec42a0302972267f8a1d7409aab782256df8697d01795b40f844b950f21bc3"
+      },
+      {
+        "label": "desk.set_holder_authorized(desk)",
+        "hash": "e002bd206d8f787d7fe93b6f40967f496e2b4c8bcc28b2ccbfb771ecba4021c8"
+      },
+      {
+        "label": "desk.set_holder_authorized(vault)",
+        "hash": "06a0c4cc395205c0dd15eac46363ca7d3b4417b831f01e3ea3a63eac9bb04d3c"
+      },
+      {
+        "label": "oracle.publish(NAV 1.0000000)",
+        "hash": "b8ae0a2fb9ab3b87c09193118d8cdc138c8a1cf4895e6df06b8aaaba19d4b4c2"
+      },
+      {
+        "label": "reference.publish(NAV 1.0000000)",
+        "hash": "14f7be63e45ed8e539d684524d97838bb0a4f9e52fb630552f979a0d81b2a590"
+      },
+      {
+        "label": "vault.set_reference_feed(reference)",
+        "hash": "494bd1872e411dfad802356373a87433ae7e557dbb57b2da18c72631428ef3d6"
+      },
+      {
+        "label": "desk.set_self_authorize_enabled(true)",
+        "hash": "aeae8d65c82ffdbd6488ea2ad8ca9db27cebe5089d4090b84ea151d8c00bf199"
+      },
+      {
+        "label": "vault.set_params(max_nav_age 604800)",
+        "hash": "c6c6be6436a697906954deca6ef7d71e289fb5b5545c447a5c3a3b7437f01703"
+      }
+    ]
+  }
 }

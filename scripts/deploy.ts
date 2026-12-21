@@ -1,6 +1,12 @@
 /**
- * Deploys the long-lived Spillway stack on testnet (the one the web app
- * uses) and records it in `deployments/testnet.json`.
+ * Deploys the long-lived Spillway stacks on testnet and records them in
+ * `deployments/testnet.json`:
+ *
+ * - the main one, which the web app uses, for the simulated SEP-57 fund
+ *   `dOVN`. Its vault and desk keep the builds they were deployed with
+ *   (`deployments/wasm/v1`);
+ * - next to it, one for the simulated classic-asset fund `dGOV`, from the
+ *   current builds. It shares the main stack's two NAV feeds.
  *
  * Idempotent: Wasm already on the network is not uploaded again, a contract
  * with the same Wasm and constructor arguments is reused, and wiring steps
@@ -17,15 +23,16 @@
  * gets the `publisher` role of both NAV feeds and nothing else, so `npm run keeper`
  * can keep the NAVs fresh from CI without the admin key.
  *
- * Last, the vault's risk parameters are set to `LIVE_VAULT_PARAMS` when
+ * Last, each vault's risk parameters are set to `LIVE_VAULT_PARAMS` when
  * they differ.
  *
  * Usage: npm run deploy
  */
 import type { spillwayVault } from "@spillway/contracts";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
-import { CONTRACTS, type ContractKey } from "./lib/artifacts.ts";
-import { type DeploymentRecord, readDeployment, writeDeployment } from "./lib/deployment.ts";
+import { CLASSIC_CONTRACTS, CONTRACTS } from "./lib/artifacts.ts";
+import { deployClassicStack, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
+import { type ClassicRecord, type DeploymentRecord, readDeployment, writeDeployment } from "./lib/deployment.ts";
 import { heading } from "./lib/format.ts";
 import { DEPLOYER_KEY, KEEPER_KEY, loadAddress, loadKeypair } from "./lib/keys.ts";
 import { explorer, NETWORK, server } from "./lib/network.ts";
@@ -79,15 +86,42 @@ async function main(): Promise<void> {
   console.log(`  keeper (NAV publisher):             ${keeper ?? "none (no keeper key found)"}`);
   await server.getAccount(deployer.address).catch(() => friendbot(deployer.address));
 
-  console.log(heading("Wasm"));
-  const wasm = await ensureWasm(journal, deployer);
+  console.log(heading("Wasm of the main stack (pinned builds)"));
+  const wasm = await ensureWasm(journal, deployer, CONTRACTS, "pinned");
 
-  console.log(heading("Contracts and wiring"));
+  console.log(heading("Main stack (dOVN): contracts and wiring"));
   const contracts = await deployStack(journal, deployer, wasm, CONFIG);
   if (keeper) await grantPublisher(journal, deployer, contracts, keeper);
-  await ensureVaultParams(journal, deployer, contracts, LIVE_VAULT_PARAMS);
+  await ensureVaultParams(journal, deployer, contracts.vault, LIVE_VAULT_PARAMS);
 
   const previous = readDeployment();
+  const previousSameAdmin = previous?.admin === deployer.address ? previous : undefined;
+  const mainTransactions = journal.records.length;
+
+  console.log(heading("Wasm of the classic-asset stack"));
+  const classicWasm = await ensureWasm(journal, deployer, CLASSIC_CONTRACTS);
+
+  console.log(heading(`Classic-asset stack (${FUND_CODE}, ${STABLECOIN_CODE}): contracts and wiring`));
+  const classicStack = await deployClassicStack(
+    journal,
+    deployer,
+    classicWasm,
+    {
+      settlementDelay: CONFIG.settlementDelay,
+      gateBps: CONFIG.gateBps,
+      vaultParams: CONFIG.vaultParams,
+      selfAuthorize: true,
+    },
+    { oracle: contracts.oracle, reference: contracts.reference },
+  );
+  await ensureVaultParams(journal, deployer, classicStack.contracts.vault, LIVE_VAULT_PARAMS);
+
+  const sent = journal.records.map(({ label, hash }) => ({ label, hash }));
+  const classic: ClassicRecord = {
+    ...classicStack,
+    wasm: classicWasm,
+    transactions: [...(previousSameAdmin?.classic?.transactions ?? []), ...sent.slice(mainTransactions)],
+  };
   const record: DeploymentRecord = {
     network: NETWORK.name,
     networkPassphrase: NETWORK.passphrase,
@@ -106,15 +140,14 @@ async function main(): Promise<void> {
     },
     wasm,
     contracts,
-    transactions: [
-      ...(previous?.admin === deployer.address ? previous.transactions : []),
-      ...journal.records.map(({ label, hash }) => ({ label, hash })),
-    ],
+    transactions: [...(previousSameAdmin?.transactions ?? []), ...sent.slice(0, mainTransactions)],
+    classic,
   };
   const unchanged =
     journal.records.length === 0 &&
     previous !== undefined &&
     JSON.stringify(previous.contracts) === JSON.stringify(contracts) &&
+    JSON.stringify(previous.classic) === JSON.stringify(classic) &&
     previous.keeper === record.keeper &&
     previous.settings.fundApyBps === record.settings.fundApyBps;
   if (unchanged) {
@@ -124,12 +157,16 @@ async function main(): Promise<void> {
     console.log("\nWrote deployments/testnet.json");
   }
 
-  console.log(heading("Contracts"));
-  for (const artifact of CONTRACTS) {
-    const key: ContractKey = artifact.key;
-    const tag = artifact.simulated ? " (simulated)" : "";
-    console.log(`  ${artifact.label.padEnd(16)} ${explorer.contract(contracts[key])}${tag}`);
-  }
+  console.log(heading("Main stack (dOVN)"));
+  for (const { key, label, simulated } of CONTRACTS) printContract(label, contracts[key], simulated);
+  console.log(heading(`Classic-asset stack (${FUND_CODE}, ${STABLECOIN_CODE})`));
+  printContract(`${FUND_CODE} (SAC)`, classic.contracts.fund, true);
+  printContract(`${STABLECOIN_CODE} (SAC)`, classic.contracts.usd, true);
+  for (const { key, label, simulated } of CLASSIC_CONTRACTS) printContract(label, classic.contracts[key], simulated);
+}
+
+function printContract(label: string, id: string, simulated: boolean): void {
+  console.log(`  ${label.padEnd(16)} ${explorer.contract(id)}${simulated ? " (simulated)" : ""}`);
 }
 
 main().catch((error: unknown) => {

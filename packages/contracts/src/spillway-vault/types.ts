@@ -197,7 +197,9 @@ export const VaultError = {
    */
   1 : { message: "InvalidAmount" },
   /**
-   * The fund's identity verifier does not accept the holder.
+   * The fund does not accept the holder: its SEP-57 identity verifier
+   * rejects it, or, for a classic asset, its trustline is missing or not
+   * authorized by the issuer.
    */
   2 : { message: "NotEligible" },
   /**
@@ -289,7 +291,13 @@ export const VaultError = {
    * The reference feed has no NAV for the fund, or its latest NAV is
    * older than `max_nav_age`.
    */
-  24 : { message: "ReferenceNavStale" }
+  24 : { message: "ReferenceNavStale" },
+  /**
+   * The issuer of a classic-asset fund has not authorized the vault's own
+   * balance, or has frozen it: the vault can neither buy nor redeem
+   * shares.
+   */
+  25 : { message: "VaultNotAuthorized" }
 }
 
 /**
@@ -319,7 +327,8 @@ export interface VaultConfig {
    */
   desk: string;
   /**
-   * The gated fund share token (SEP-57 / OZ RWA token).
+   * The gated fund share: a SEP-57 token (OZ RWA token), or the Stellar
+   * Asset Contract of a classic asset with `AUTH_REQUIRED`.
    */
   fund: string;
   /**
@@ -411,6 +420,20 @@ export interface WithdrawRequest {
    */
   shares: bigint;
 }
+
+/**
+ * How the fund decides who may hold its shares.
+ */
+ export type FundStandard =
+  /**
+   * A SEP-57 token (Wasm contract): its identity verifier decides.
+   */
+  { tag: "Sep57"; values: void } |
+  /**
+   * A classic Stellar asset with `AUTH_REQUIRED`, through its Stellar
+   * Asset Contract: the issuer's trustline authorization decides.
+   */
+  { tag: "StellarAsset"; values: void };
 
 /**
  * Error Enum: RoleTransferError

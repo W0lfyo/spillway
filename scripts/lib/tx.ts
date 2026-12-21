@@ -2,10 +2,13 @@
  * Sends transactions and keeps a journal of every hash, so each script can
  * print an explorer link per transaction and a summary at the end.
  */
-import { TransactionBuilder, type xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
+import { type Transaction, TransactionBuilder, type xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
 import type { Actor } from "./accounts.ts";
 import { explorer, NETWORK, server } from "./network.ts";
+
+/** Highest fee per classic operation, in stroops: above the minimum in case testnet is busy. */
+const CLASSIC_FEE = "10000";
 
 export interface TxRecord {
   label: string;
@@ -13,6 +16,9 @@ export interface TxRecord {
   /** Ledger close time, in Unix seconds. */
   closedAt: number;
 }
+
+/** Contract error names by code. */
+export type ErrorNames = Readonly<Record<number, { message: string }>>;
 
 /** Every transaction a script sent, in order. */
 export class Journal {
@@ -55,12 +61,17 @@ export async function send<T>(journal: Journal, label: string, tx: AssembledTran
 /**
  * Names the contract error in an error message, for example
  * `Error(Contract, #304) IdentityVerificationFailed`, using the error table
- * of the client that built `tx`. Returns undefined when there is none.
+ * of the client that built `tx` unless `names` is given. Returns undefined
+ * when there is none.
  */
-export function describeContractError(message: string, tx: AssembledTransaction<unknown>): string | undefined {
+export function describeContractError(
+  message: string,
+  tx: AssembledTransaction<unknown>,
+  names: ErrorNames = tx.options.errorTypes ?? {},
+): string | undefined {
   const code = /Error\(Contract, #(\d+)\)/.exec(message)?.[1];
   if (code === undefined) return undefined;
-  const name = tx.options.errorTypes?.[Number(code)]?.message;
+  const name = names[Number(code)]?.message;
   return name ? `Error(Contract, #${code}): ${oneLine(name)}` : `Error(Contract, #${code})`;
 }
 
@@ -71,9 +82,13 @@ function oneLine(text: string): string {
 
 /**
  * Simulates a call that must be refused and returns the contract error it
- * was refused with. Throws if the simulation succeeds.
+ * was refused with, named with `names` when the client has no error table.
+ * Throws if the simulation succeeds.
  */
-export async function expectRefusal(build: () => Promise<AssembledTransaction<unknown>>): Promise<string> {
+export async function expectRefusal(
+  build: () => Promise<AssembledTransaction<unknown>>,
+  names?: ErrorNames,
+): Promise<string> {
   let tx: AssembledTransaction<unknown> | undefined;
   try {
     tx = await build();
@@ -86,7 +101,7 @@ export async function expectRefusal(build: () => Promise<AssembledTransaction<un
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return (tx && describeContractError(message, tx)) ?? message.split("\n")[0] ?? message;
+    return (tx && describeContractError(message, tx, names)) ?? message.split("\n")[0] ?? message;
   }
   throw new Error("expected the call to be refused, but its simulation succeeded");
 }
@@ -106,9 +121,29 @@ export async function sendOperation(
     .addOperation(operation)
     .setTimeout(60)
     .build();
-  const prepared = await server.prepareTransaction(built);
-  prepared.sign(source.keypair);
-  const submitted = await server.sendTransaction(prepared);
+  return submit(journal, label, source, await server.prepareTransaction(built));
+}
+
+/**
+ * Sends a transaction made of classic operations (account settings, for
+ * example), which need no simulation.
+ */
+export async function sendClassic(
+  journal: Journal,
+  label: string,
+  source: Actor,
+  ...operations: xdr.Operation[]
+): Promise<TxRecord> {
+  const account = await server.getAccount(source.address);
+  const builder = new TransactionBuilder(account, { fee: CLASSIC_FEE, networkPassphrase: NETWORK.passphrase });
+  for (const operation of operations) builder.addOperation(operation);
+  return submit(journal, label, source, builder.setTimeout(60).build());
+}
+
+/** Signs a transaction, sends it, waits for it to land and records it. */
+async function submit(journal: Journal, label: string, source: Actor, tx: Transaction): Promise<TxRecord> {
+  tx.sign(source.keypair);
+  const submitted = await server.sendTransaction(tx);
   if (submitted.status === "ERROR") {
     throw new Error(`${label}: rejected by the network (${submitted.errorResult?.toXdr("base64") ?? "no detail"})`);
   }
