@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { ContractError, explainError } from "./errors.ts";
+
+describe("explainError", () => {
+  it("explains named contract errors", () => {
+    expect(explainError(new ContractError("NotEligible"))).toMatch(/KYC allowlist/);
+    expect(explainError(new ContractError("SomethingNew"))).toBe("The contract refused the call (SomethingNew).");
+  });
+  it("recognises raw contract error codes", () => {
+    expect(explainError(new Error("HostError: Error(Contract, #304)\nmore"))).toBe("The contract refused the call (error #304).");
+  });
+  it("recognises wallet rejections, including non-Error objects", () => {
+    expect(explainError({ code: -4, message: "The user rejected this request." })).toBe("You rejected the request in your wallet.");
+  });
+  it("explains network failures and falls back to the first line", () => {
+    expect(explainError(new TypeError("Failed to fetch"))).toMatch(/Cannot reach Stellar testnet/);
+    expect(explainError(new Error("first line\nsecond"))).toBe("first line");
+  });
+});

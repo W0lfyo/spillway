@@ -37,7 +37,7 @@ desktop.ini
 .idea/
 
 # Claude Code local settings
-.claude/settings.local.json
+.claude/
 
 # Local cargo config (machine-specific target dir)
 contracts/.cargo/config.toml
