@@ -88,8 +88,9 @@ jobs:
         with:
           tool: cargo-fuzz
       - name: Fuzz the vault for two minutes
-        # The prebuilt cargo-fuzz defaults to its own (musl) target.
-        run: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu vault_ops -- -max_total_time=120
+        # The prebuilt cargo-fuzz defaults to its own (musl) target. Long inputs
+        # from the start, so runs contain long operation sequences.
+        run: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu vault_ops -- -max_total_time=120 -max_len=512 -len_control=0
       - name: Keep the crashing input
         if: failure()
         uses: actions/upload-artifact@v6
