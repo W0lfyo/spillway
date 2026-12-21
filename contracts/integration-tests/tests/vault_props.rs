@@ -67,3 +67,51 @@ fn dust_shares_are_worth_nothing_and_stay() {
     assert_eq!(vault.convert_to_assets(&dust), 0);
     world.wind_down();
 }
+
+/// Found by proptest in CI: the vault values all its fund shares (held and
+/// at the desk) at once, rounded down once, but the issuer's desk pays each
+/// redemption separately, rounded down each time. Settling a redemption at
+/// the NAV the vault already uses can therefore lower `total_assets` by one
+/// raw unit (10^-7 tUSD). The model accepts exactly that much per settled
+/// redemption, and this sequence shows that the case is real.
+#[test]
+fn settling_loses_at_most_the_desk_rounding() {
+    let mut world = World::new();
+    let ops = [
+        Op::NextDay,
+        Op::Deposit { lp: 0, assets: 748 },
+        Op::NextDay,
+        Op::Exit {
+            shares: 416,
+            sub_account: None,
+        },
+        Op::Exit {
+            shares: 202,
+            sub_account: None,
+        },
+        Op::Submit,
+        Op::Deposit {
+            lp: 0,
+            assets: 351_576_615_024,
+        },
+        Op::NextDay,
+        Op::Exit {
+            shares: 308_145_992_677,
+            sub_account: Some(16_750_796_844_668_246_749),
+        },
+        Op::Exit {
+            shares: 537,
+            sub_account: None,
+        },
+    ];
+    for op in &ops {
+        world.step(op);
+    }
+    let open = world.env.vault.open_redemptions().len();
+    assert_eq!(open, 1);
+    let before = world.env.vault.total_assets();
+    world.step(&Op::Settle);
+    assert_eq!(world.env.vault.open_redemptions().len(), 0);
+    assert_eq!(before - world.env.vault.total_assets(), 1);
+    world.wind_down();
+}

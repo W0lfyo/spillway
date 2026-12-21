@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc ce65d65df594730772e2918665e657c743ac0205c8d9b562232003cf2877e6e6 # shrinks to ops = [Deposit { lp: 0, assets: 1 }], tourist = 1
 cc 51a99d9f72a0560f06a84876c152dac7f349712631a6c7d2aab236798802597b # shrinks to ops = [Deposit { lp: 2, assets: 561586797768 }, Deposit { lp: 0, assets: 1 }, Exit { shares: 129224406716 }, Queue { lp: 2, percent: 77 }], tourist = 98757974246
+cc 1e681209df6285b470ac6babce65cbfdfd9c2a941f5cdce3c681d1d14f97d265 # found in CI: shrinks to a Settle at the NAV already used, which lowers total_assets by the desk's one-unit rounding

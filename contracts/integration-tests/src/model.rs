@@ -11,9 +11,14 @@
 //! the invariants:
 //!
 //! 1. **The LP share price never falls.** The NAV only rises in these
-//!    scenarios, exit fees go to the LPs and every rounding favours the
-//!    vault, so `(total_assets + 1) / (supply + 10^offset)` is
-//!    non-decreasing.
+//!    scenarios, exit fees go to the LPs and every rounding of the vault
+//!    favours the vault, so `(total_assets + 1) / (supply + 10^offset)` is
+//!    non-decreasing. One exception, outside the vault's control: the vault
+//!    values all its fund shares at once (rounded down once), while the
+//!    issuer's desk pays each redemption separately (rounded down each
+//!    time), so settling a redemption at the NAV the vault already uses can
+//!    lower `total_assets` by one raw unit (10^-7 tUSD). The check allows
+//!    exactly one raw unit per settled redemption.
 //! 2. **LPs can never take out more than the vault owns.** The LPs' shares,
 //!    priced by `convert_to_assets`, add up to at most `total_assets`.
 //! 3. **An exit is priced as quoted.** `payout + fee == gross`, the fee is
@@ -107,14 +112,18 @@ impl World {
     }
 
     /// Applies `op`, then checks every invariant, including that the share
-    /// price did not fall.
+    /// price did not fall (beyond the desk's rounding, one raw unit of
+    /// `total_assets` per settled redemption: see invariant 1).
     pub fn step(&mut self, op: &Op) {
         let (assets, supply) = self.price();
+        let open_before = self.env.vault.open_redemptions().len();
         self.apply(op);
         self.check();
         let (assets_after, supply_after) = self.price();
+        let settled = open_before.saturating_sub(self.env.vault.open_redemptions().len());
+        let desk_rounding = i128::from(settled);
         assert!(
-            assets_after * supply >= assets * supply_after,
+            (assets_after + desk_rounding) * supply >= assets * supply_after,
             "share price fell after {op:?}: {assets}/{supply} -> {assets_after}/{supply_after}"
         );
     }
