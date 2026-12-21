@@ -71,6 +71,19 @@ From the web app on a local dev server (`npm run dev -w @spillway/web`), with a 
 | Instant exit: 5,000 dOVN → 4,993.26 tUSD (fee 10.00) | [`3034af7e…`](https://stellar.expert/explorer/testnet/tx/3034af7e10606e9538c99d36ce4dff4ed8291aecc89c62c231bc2da6769f0e62) |
 | Run keeper: submit_redemptions (999.35 dOVN, the desk's daily gate) | [`ed7cae3e…`](https://stellar.expert/explorer/testnet/tx/ed7cae3e88b56c5d97198fd1cbabde8423ad9f0f95458afc60f0fcef8944d9dd) |
 
+### Live web app on GitHub Pages (step 6, 2026-12-21)
+
+From https://w0lfyo.github.io/spillway/ with a fresh demo account, on the long-lived deployment:
+
+| Step | Transaction |
+|---|---|
+| Get 10,000 test tUSD (faucet) | [`f1d27fa3…`](https://stellar.expert/explorer/testnet/tx/f1d27fa3578ac4076cddb7affc903202d4b281ccb984a3c2d1d4e083bf6dcacd) |
+| LP deposit: 5,000 tUSD | [`2d8da997…`](https://stellar.expert/explorer/testnet/tx/2d8da997d46299e1a9701a1468411204f0362009cd5589e0af35417dd2b47c7f) |
+| Verify me (simulated KYC) | [`87e09993…`](https://stellar.expert/explorer/testnet/tx/87e09993f32cced4fbafa4772d04e857e4a7a02b80ab5d865bfb68276187f7d8) |
+| Get 10,000 test tUSD (faucet) | [`4069825f…`](https://stellar.expert/explorer/testnet/tx/4069825f25c96114b9cebe760e169b5958fd2b17081788d3fc358fc91f8fd2b1) |
+| Subscribe 10,000 tUSD at the desk | [`0484774b…`](https://stellar.expert/explorer/testnet/tx/0484774bf58e47088b814fd82d965aa513e28bd384b1ba07e3f9cc3787bb7212) |
+| Instant exit: 3,000 dOVN | [`7d53faac…`](https://stellar.expert/explorer/testnet/tx/7d53faac041081df525f6f8b23df0b0c34200331a2940ac892f1c58a215cc09b) |
+
 ## Testnet: `npm run demo` from a fresh clone (2026-12-15)
 
 `git clone` into an empty folder, then `npm install && npm run demo`: exit code 0, 22 transactions in 192 s. Each demo run deploys its own contracts with throwaway Friendbot accounts, so these IDs belong to this run only.

@@ -6,6 +6,8 @@ Spillway is a liquidity vault for tokenized money-market funds whose shares only
 
 > **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). No tokenized money-market fund exists on testnet, so the fund, its KYC registry, its NAV feed and its redemption desk are **simulated by our own contracts**. The vault is the product. See [What's real vs simulated](#whats-real-vs-simulated).
 
+**Try it in the browser: https://w0lfyo.github.io/spillway/** (Stellar testnet; start with a demo account, no wallet needed, or connect a testnet wallet).
+
 ## Who it is for
 
 - **Fund holders** who need stablecoins now, not after the issuer's T+1 redemption on the next business day.
@@ -98,7 +100,7 @@ Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/
 | Redemption desk ([`redemption-desk`](contracts/redemption-desk)) | Simulated | Settlement after a delay at the next NAV, with a gate of 10% of the fund supply per day, as in Spiko's prospectus. No business days or cut-off times. |
 | Stablecoin, tUSD ([`test-usd`](contracts/test-usd)) | Simulated | A faucet token. The vault takes any SEP-41 token, such as USDC's Stellar Asset Contract. |
 | T+1 settlement | Compressed | 60 seconds on testnet so the demo can show it; the Rust tests use one day. |
-| Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit, LP deposit and withdrawal, vault dashboard, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Run it with `npm run dev -w @spillway/web`; the public link comes with the GitHub Pages deploy. |
+| Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit, LP deposit and withdrawal, vault dashboard, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Live at https://w0lfyo.github.io/spillway/ (GitHub Pages); locally `npm run dev -w @spillway/web`. |
 | CI, property tests, fuzzing, security model | Not yet | Planned before submission. |
 | Audit | None | OpenZeppelin Stellar Contracts are pinned to an unreleased commit (`a3725b8`, the first on `soroban-sdk` 30); OpenZeppelin's audits cover released versions. |
 
