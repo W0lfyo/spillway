@@ -1,5 +1,7 @@
 # Spillway
 
+[![CI](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml)
+
 **Instant exits for gated tokenized funds on Stellar.**
 
 Spillway is a liquidity vault for tokenized money-market funds whose shares only allowlisted wallets may hold. An eligible holder sells fund shares to the vault and gets stablecoins in one transaction, at the fund's NAV minus a small fee. The vault is itself an approved holder: it redeems the shares with the issuer on the fund's normal T+1 schedule, and its liquidity providers earn the fee plus the fund's yield in the meantime.
@@ -43,7 +45,7 @@ On other chains, Ondo Nexus and Symbiotic Liquid Lane offer near-instant redempt
 3. **Liquidity providers** (OpenZeppelin `FungibleVault`, ERC-4626). `deposit` and `redeem` price the `spLP` shares on cash + fund shares × NAV − queued withdrawals. When the cash is at the desk, `request_withdraw` fixes the amount owed and `claim` pays it, first in, first out (an ERC-7540-style queue).
 4. **Safety.** A `guardian` can pause deposits and exits, never LP withdrawals or claims. Admin parameters have hard bounds. Every state change emits an event, and errors are typed. Rounding always favours the vault.
 
-Design decisions: [0001 OpenZeppelin version](docs/decisions/0001-openzeppelin-version.md), [0002 demo stablecoin](docs/decisions/0002-demo-stablecoin.md), [0003 simulated fund](docs/decisions/0003-simulated-fund-environment.md), [0004 vault accounting](docs/decisions/0004-vault-accounting.md), [0005 testnet deployment and demo](docs/decisions/0005-testnet-deploy-and-demo.md), [0006 web app and keeper](docs/decisions/0006-web-app-and-keeper.md).
+Architecture and diagrams: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Security model: [`docs/SECURITY.md`](docs/SECURITY.md). Design decisions: [0001 OpenZeppelin version](docs/decisions/0001-openzeppelin-version.md), [0002 demo stablecoin](docs/decisions/0002-demo-stablecoin.md), [0003 simulated fund](docs/decisions/0003-simulated-fund-environment.md), [0004 vault accounting](docs/decisions/0004-vault-accounting.md), [0005 testnet deployment and demo](docs/decisions/0005-testnet-deploy-and-demo.md), [0006 web app and keeper](docs/decisions/0006-web-app-and-keeper.md).
 
 ## Run the demo (one command)
 
@@ -107,25 +109,42 @@ Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/
 | Stablecoin, tUSD ([`test-usd`](contracts/test-usd)) | Simulated | A faucet token. The vault takes any SEP-41 token, such as USDC's Stellar Asset Contract. |
 | T+1 settlement | Compressed | 60 seconds on testnet so the demo can show it; the Rust tests use one day. |
 | Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit, LP deposit and withdrawal, vault dashboard with recent activity read from contract events, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Live at https://w0lfyo.github.io/spillway/ (GitHub Pages); locally `npm run dev -w @spillway/web`. |
-| CI, property tests, fuzzing, security model | Not yet | Planned before submission. |
+| Tests and CI | **Real** | Unit, integration and property tests, fuzzing, lint and builds on every push: see [Build and test](#build-and-test). Threat model and known limits: [`docs/SECURITY.md`](docs/SECURITY.md). |
 | Audit | None | OpenZeppelin Stellar Contracts are pinned to an unreleased commit (`a3725b8`, the first on `soroban-sdk` 30); OpenZeppelin's audits cover released versions. |
 
 The long-lived deployment's NAV is published by a keeper key that holds the oracle's `publisher` role and nothing else (`npm run keeper`, scheduled every 30 minutes by [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)). Its exits need a NAV less than 26 hours old, so they stop if the keeper stops; `npm run demo` is not affected (it publishes its own NAV).
 
 ## Build and test
 
-Requirements for the contracts: Rust (stable) with the `wasm32v1-none` target, and Stellar CLI 30.0.1.
+Requirements for the contracts: Rust (stable) with the `wasm32v1-none` target, and Stellar CLI 30.0.1. The TypeScript side needs Node.js 22.12 or later.
 
 ```sh
 cd contracts
-cargo test                                   # 106 unit and cross-contract tests
+cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
+cargo test                                   # 107 tests, see below (about 2 minutes)
 cd ..
+npm install
+npm run typecheck                            # strict TypeScript: scripts and generated clients
+npm run lint                                 # ESLint (typescript-eslint strict, type-aware)
+npm test                                     # web app unit tests (Vitest)
+npm run build -w @spillway/web               # web app production build
 npm run build:contracts                      # release Wasm into deployments/wasm
 npm run bindings                             # regenerate the TypeScript clients
-npm run typecheck                            # strict TypeScript check of scripts and clients
 npm run deploy                               # long-lived testnet deployment (needs a deployer key, see .env.example)
 ```
+
+What the tests cover:
+
+| Suite | Where | What |
+|---|---|---|
+| Unit tests | `src/test.rs` of `mock-fund`, `mock-kyc`, `nav-oracle`, `redemption-desk`, `test-usd` | The simulated contracts on their own: roles, errors, events, edge cases (the vault is tested against the real environment, next row) |
+| Integration tests | [`contracts/integration-tests/tests`](contracts/integration-tests/tests) | The vault against the whole simulated environment: LP side (`vault_lp`), instant exits and every guard (`vault_exit`), keeper and LP queue (`vault_keeper`), the full scenario (`vault_scenario`), the fund's own lifecycle (`fund_lifecycle`) |
+| Property tests | [`vault_props.rs`](contracts/integration-tests/tests/vault_props.rs) on [`model.rs`](contracts/integration-tests/src/model.rs) | Random sequences of deposits, exits, keeper calls, days, redemptions, queued withdrawals and claims (48 cases by default, `PROPTEST_CASES` to change). After every step: the LP share price never falls, LP claims never exceed the vault's assets, every payment matches its quote; a deposit-redeem round trip never returns more than it put in; everything winds down to zero supply |
+| Fuzzing | [`contracts/fuzz`](contracts/fuzz) | libFuzzer drives the same model with arbitrary inputs: `cargo +nightly fuzz run vault_ops` in `contracts/fuzz` (Linux or macOS, needs `cargo install cargo-fuzz`) |
+| Web unit tests | [`apps/web/src/lib`](apps/web/src/lib) | Amount parsing and formatting, error messages, event descriptions |
+
+[CI](.github/workflows/ci.yml) runs all of it on every push, plus a release Wasm build with the Stellar CLI and two minutes of fuzzing.
 
 `npm run deploy` is idempotent: it reuses Wasm already on testnet and contracts already deployed with the same Wasm and arguments, and skips wiring steps already done.
 
@@ -141,12 +160,13 @@ contracts/              Rust workspace (soroban-sdk 30)
   redemption-desk/      simulated issuer desk: subscribe, T+1 redemption, daily gate
   test-usd/             faucet stablecoin (tUSD)
   sep40/                shared SEP-40 types (library)
-  integration-tests/    shared test fixture and cross-contract scenarios
+  integration-tests/    shared test fixture, cross-contract scenarios, property tests
+  fuzz/                 cargo-fuzz harness (own workspace, nightly)
 packages/contracts/     TypeScript clients generated from the Wasm (npm run bindings)
 scripts/                demo.ts, deploy.ts, keeper.ts, bindings.ts and their shared lib/
 deployments/            testnet.json (long-lived deployment) and the deployed Wasm
 apps/web/               web app (Vite, React, Stellar Wallets Kit), deployed to GitHub Pages
-docs/                   decisions, deployments and tx hashes, UX mockups, screenshots
+docs/                   architecture, security model, decisions, deployments and tx hashes, mockups, screenshots
 ```
 
 ## License and credits
