@@ -1,7 +1,8 @@
 //! # Spillway vault
 //!
 //! Instant exits for gated tokenized funds. Holders of a tokenized
-//! money-market fund (an allowlisted SEP-57 / RWA token) can only leave
+//! money-market fund (an allowlisted SEP-57 / RWA token, or a classic asset
+//! whose issuer approves every trustline) can only leave
 //! through the issuer's redemption desk, which pays T+1 on business days and
 //! may gate large redemptions. Spillway is a liquidity vault that is itself
 //! an approved holder:
@@ -20,7 +21,9 @@
 //!
 //! ## Guards on every instant exit
 //!
-//! 1. Eligibility: the fund's own identity verifier must accept the holder.
+//! 1. Eligibility: the fund must accept the holder, by its own rule (the
+//!    identity verifier of a SEP-57 token, the issuer's trustline
+//!    authorization of a classic asset).
 //! 2. NAV: fresh (`max_nav_age`) and no jump above `max_nav_jump_bps` from
 //!    the previous NAV. While a reference feed is set
 //!    ([`SpillwayVault::set_reference_feed`]), a second, independent NAV
@@ -38,6 +41,17 @@
 //! address, so the stablecoin's transfer event and the vault's
 //! [`InstantExit`] event both carry the client's sub-account ID.
 //!
+//! ## Classic Stellar assets
+//!
+//! The fund share may be a SEP-57 token (a Wasm contract with an identity
+//! verifier) or a classic Stellar asset whose issuer approves every
+//! trustline (`AUTH_REQUIRED`, as Franklin Templeton's BENJI does), used
+//! through its Stellar Asset Contract. The vault reads which from the fund's
+//! address and checks eligibility the fund's own way; see
+//! [`SpillwayVault::fund_standard`]. When the stablecoin is a classic asset,
+//! the exit opens the holder's trustline for it first (CAP-73), so a holder
+//! who has never held the stablecoin is paid in the same transaction.
+//!
 //! ## Roles
 //!
 //! - `admin` (OpenZeppelin access control): parameters, roles, unpause.
@@ -49,12 +63,14 @@
 mod accounting;
 mod guards;
 pub mod interfaces;
+mod standard;
 mod storage;
 mod types;
 
 pub use accounting::{SpillwayShares, DECIMALS_OFFSET};
 pub use guards::{MAX_FEE_BPS, MAX_NAV_AGE, MAX_NAV_DIVERGENCE_BPS, MAX_NAV_JUMP_BPS, MIN_NAV_AGE};
 pub use interfaces::DeskRequest;
+pub use standard::FundStandard;
 pub use types::{
     DailyUsage, ExitQuote, OpenRedemption, QueueTotals, VaultConfig, VaultError, VaultParams,
     WithdrawRequest,
@@ -81,7 +97,7 @@ use stellar_tokens::{
 };
 
 use crate::guards::{add, BPS};
-use crate::interfaces::{DeskClient, FundClient, IdentityVerifierClient};
+use crate::interfaces::DeskClient;
 
 /// Role allowed to pause the vault (next to the admin).
 pub const GUARDIAN_ROLE: Symbol = symbol_short!("guardian");
@@ -191,17 +207,20 @@ impl SpillwayVault {
     /// Creates the vault.
     ///
     /// - `admin` sets parameters, grants roles and unpauses.
-    /// - `fund`, `asset`, `oracle` and `desk` are the gated fund share, the
+    /// - `fund`, `asset`, `oracle` and `desk` are the gated fund share (a
+    ///   SEP-57 token or a classic asset's Stellar Asset Contract), the
     ///   stablecoin, the fund's SEP-40 NAV feed and its redemption desk.
     /// - `params` are the initial risk parameters.
     ///
-    /// The vault must then be added to the fund's KYC allowlist, or it cannot
-    /// receive shares.
+    /// The vault must then be approved as a holder of the fund (added to its
+    /// KYC allowlist, or its balance authorized by the issuer of a classic
+    /// asset), or it cannot receive shares.
     ///
     /// # Errors
     ///
-    /// [`VaultError::InvalidParameter`] when a parameter is out of bounds or
-    /// when the fund and the stablecoin do not have the same decimals.
+    /// [`VaultError::InvalidParameter`] when a parameter is out of bounds,
+    /// when the fund and the stablecoin do not have the same decimals, or
+    /// when the stablecoin is XLM.
     pub fn __constructor(
         e: &Env,
         admin: Address,
@@ -212,6 +231,7 @@ impl SpillwayVault {
         params: VaultParams,
     ) {
         guards::check_params(e, &params);
+        standard::check_stablecoin(e, &asset);
         if TokenClient::new(e, &fund).decimals() != TokenClient::new(e, &asset).decimals() {
             panic_with_error!(e, VaultError::InvalidParameter);
         }
@@ -262,13 +282,17 @@ impl SpillwayVault {
     ///
     /// Requires the authorization of `holder`'s underlying account. The
     /// payout is the shares' value at the guarded NAV, minus the exit fee,
-    /// which stays in the vault for the LPs. Emits [`InstantExit`].
+    /// which stays in the vault for the LPs. When the stablecoin is a classic
+    /// asset and the account has no trustline for it, the exit opens one
+    /// (CAP-73) under the same authorization. Emits [`InstantExit`].
     ///
     /// # Errors
     ///
     /// - [`VaultError::InvalidAmount`] when `shares <= 0` or the payout is 0.
-    /// - [`VaultError::NotEligible`] when the fund's identity verifier
-    ///   rejects `holder`'s underlying account.
+    /// - [`VaultError::NotEligible`] when the fund does not accept `holder`'s
+    ///   underlying account (see [`SpillwayVault::fund_standard`]).
+    /// - [`VaultError::VaultNotAuthorized`] when the issuer of a
+    ///   classic-asset fund has not authorized, or has frozen, the vault.
     /// - NAV guard errors (see [`SpillwayVault::quote_exit`]).
     /// - [`VaultError::SlippageExceeded`] when the payout is below `min_out`.
     /// - [`VaultError::InsufficientLiquidity`] when the free cash cannot pay.
@@ -283,7 +307,8 @@ impl SpillwayVault {
         let params = storage::params(e);
 
         // Checks.
-        check_eligible(e, &config, &account);
+        standard::check_eligible(e, &config, &account);
+        standard::check_vault_authorized(e, &config);
         let q = quote(e, &config, &params, shares);
         if q.payout <= 0 {
             panic_with_error!(e, VaultError::InvalidAmount);
@@ -302,6 +327,7 @@ impl SpillwayVault {
         // Interactions.
         let vault = e.current_contract_address();
         TokenClient::new(e, &config.fund).transfer(&account, &vault, &shares);
+        standard::open_payout_trustline(e, &config, &account);
         TokenClient::new(e, &config.asset).transfer(&vault, &holder, &q.payout);
 
         InstantExit {
@@ -338,8 +364,11 @@ impl SpillwayVault {
     ///   or the desk's gate is used up for today.
     /// - [`VaultError::TooManyOpenRedemptions`] when
     ///   [`MAX_OPEN_REDEMPTIONS`] desk requests are already open.
+    /// - [`VaultError::VaultNotAuthorized`] when the issuer of a
+    ///   classic-asset fund has frozen the vault.
     pub fn submit_redemptions(e: &Env) -> u64 {
         let config = storage::config(e);
+        standard::check_vault_authorized(e, &config);
         let vault = e.current_contract_address();
         let desk = DeskClient::new(e, &config.desk);
         let shares = TokenClient::new(e, &config.fund)
@@ -568,6 +597,15 @@ impl SpillwayVault {
 
     // ---------------------------------------------------------------- views
 
+    /// How the fund decides who may hold its shares, read from the fund's
+    /// address: [`FundStandard::Sep57`] for a Wasm token (its identity
+    /// verifier decides), [`FundStandard::StellarAsset`] for a classic
+    /// asset's Stellar Asset Contract (the issuer's trustline authorization
+    /// decides).
+    pub fn fund_standard(e: &Env) -> FundStandard {
+        standard::fund_standard(&storage::config(e).fund)
+    }
+
     /// The reference NAV feed, if one is set.
     pub fn reference_feed(e: &Env) -> Option<Address> {
         storage::reference_feed(e)
@@ -665,19 +703,6 @@ impl Pausable for SpillwayVault {
 
 #[contractimpl(contracttrait)]
 impl AccessControl for SpillwayVault {}
-
-/// Panics with [`VaultError::NotEligible`] unless the fund's own identity
-/// verifier accepts `holder`.
-fn check_eligible(e: &Env, config: &VaultConfig, holder: &Address) {
-    let verifier = FundClient::new(e, &config.fund).identity_verifier();
-    let accepted = matches!(
-        IdentityVerifierClient::new(e, &verifier).try_verify_identity(holder),
-        Ok(Ok(()))
-    );
-    if !accepted {
-        panic_with_error!(e, VaultError::NotEligible);
-    }
-}
 
 /// Prices an exit of `shares` at the guarded NAV.
 fn quote(e: &Env, config: &VaultConfig, params: &VaultParams, shares: i128) -> ExitQuote {

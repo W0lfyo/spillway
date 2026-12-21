@@ -12,7 +12,9 @@ use soroban_sdk::{contracterror, contracttype, Address};
 pub enum VaultError {
     /// The amount is zero or negative.
     InvalidAmount = 1,
-    /// The fund's identity verifier does not accept the holder.
+    /// The fund does not accept the holder: its SEP-57 identity verifier
+    /// rejects it, or, for a classic asset, its trustline is missing or not
+    /// authorized by the issuer.
     NotEligible = 2,
     /// The oracle has no NAV for the fund.
     NoNav = 3,
@@ -60,13 +62,18 @@ pub enum VaultError {
     /// The reference feed has no NAV for the fund, or its latest NAV is
     /// older than `max_nav_age`.
     ReferenceNavStale = 24,
+    /// The issuer of a classic-asset fund has not authorized the vault's own
+    /// balance, or has frozen it: the vault can neither buy nor redeem
+    /// shares.
+    VaultNotAuthorized = 25,
 }
 
 /// The contracts the vault works with. Fixed at construction.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VaultConfig {
-    /// The gated fund share token (SEP-57 / OZ RWA token).
+    /// The gated fund share: a SEP-57 token (OZ RWA token), or the Stellar
+    /// Asset Contract of a classic asset with `AUTH_REQUIRED`.
     pub fund: Address,
     /// The stablecoin LPs deposit and holders are paid in.
     pub asset: Address,

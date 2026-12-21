@@ -2,10 +2,12 @@
 //! environment (KYC, compliance, fund token, NAV oracle, a second NAV feed,
 //! test stablecoin, redemption desk) in a test [`Env`] and wires it the way
 //! `scripts/deploy.ts` does on testnet. [`SpillwayEnv`] adds the Spillway
-//! vault on top, with the second feed as its reference.
+//! vault on top, with the second feed as its reference. [`classic::ClassicEnv`]
+//! is the same stack with a classic-asset fund share and stablecoin.
 //!
 //! This crate is test tooling only: it is never built to Wasm nor deployed.
 
+pub mod classic;
 pub mod model;
 
 use mock_compliance::{MockCompliance, MockComplianceClient};
@@ -113,9 +115,12 @@ impl FundEnv {
 
     /// Publishes `nav` on both NAV feeds, as two sources that agree.
     pub fn publish_both(&self, nav: i128) {
-        self.oracle.publish(&self.fund_asset(), &nav, &self.issuer);
-        self.reference
-            .publish(&self.fund_asset(), &nav, &self.issuer);
+        publish_navs(
+            [&self.oracle, &self.reference],
+            &self.fund_asset(),
+            nav,
+            &self.issuer,
+        );
     }
 
     /// The fund share as a SEP-40 asset.
@@ -140,13 +145,13 @@ impl FundEnv {
     /// both feeds, as the issuer and the second source do. Returns the last
     /// NAV.
     pub fn pass_days(&self, days: u64) -> i128 {
-        for _ in 0..days {
-            self.advance(DAY);
-            for feed in [&self.oracle, &self.reference] {
-                feed.publish_accrued(&self.fund_asset(), &FUND_APY_BPS, &self.issuer);
-            }
-        }
-        self.nav()
+        accrue_days(
+            &self.e,
+            [&self.oracle, &self.reference],
+            &self.fund_asset(),
+            &self.issuer,
+            days,
+        )
     }
 
     /// A fresh account that has passed (simulated) KYC and holds `usd` tUSD
@@ -171,6 +176,32 @@ impl Default for FundEnv {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Publishes `nav` for `asset` on every feed in `feeds`.
+pub fn publish_navs(feeds: [&NavOracleClient; 2], asset: &Asset, nav: i128, publisher: &Address) {
+    for feed in feeds {
+        feed.publish(asset, &nav, publisher);
+    }
+}
+
+/// Moves forward `days` days, publishing on every feed in `feeds` the NAV of
+/// `asset` accrued at [`FUND_APY_BPS`] each day, as the issuer and a second
+/// source do. Returns the last NAV of the first feed.
+pub fn accrue_days(
+    e: &Env,
+    feeds: [&NavOracleClient; 2],
+    asset: &Asset,
+    publisher: &Address,
+    days: u64,
+) -> i128 {
+    for _ in 0..days {
+        e.ledger().with_mut(|l| l.timestamp += DAY);
+        for feed in feeds {
+            feed.publish_accrued(asset, &FUND_APY_BPS, publisher);
+        }
+    }
+    feeds[0].lastprice(asset).map(|p| p.price).unwrap_or(0)
 }
 
 /// Risk parameters used by the tests and the testnet deployment: 0.20% fee,

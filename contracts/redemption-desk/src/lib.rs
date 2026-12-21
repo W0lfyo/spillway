@@ -23,15 +23,31 @@
 //! the `manager` role on the fund token (to mint and burn) and must be on
 //! the fund's KYC allowlist (to receive shares).
 //!
+//! ## Classic-asset funds
+//!
+//! The fund share may instead be a classic Stellar asset whose issuer sets
+//! `AUTH_REQUIRED`, `AUTH_REVOCABLE` and `AUTH_CLAWBACK_ENABLED` (as Franklin
+//! Templeton's BENJI does), used through its Stellar Asset Contract (SAC).
+//! The issuer then makes the desk the SAC's admin, and the desk, as the
+//! fund's transfer agent, keeps the holder register: a holder may hold the
+//! fund once the desk has authorized its trustline
+//! ([`RedemptionDesk::set_holder_authorized`], or on testnet
+//! [`RedemptionDesk::self_authorize`]). The desk's own balance must be
+//! authorized the same way before it takes redemptions.
+//!
 //! Business days, cut-off times and partial gating are not simulated: a
 //! request above the remaining gate is rejected, and the caller retries a
 //! smaller amount or the next day.
 #![no_std]
 
+mod fund_share;
+
 use sep40::{Asset, PriceData, PriceFeedClient};
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token::TokenClient, Address, Env, Symbol, Vec,
+    panic_with_error,
+    token::{StellarAssetClient, TokenClient},
+    Address, Env, Symbol, Vec,
 };
 use stellar_access::access_control::{self as access_control, AccessControl};
 use stellar_contract_utils::pausable::{self as pausable, Pausable};
@@ -80,6 +96,11 @@ pub enum DeskError {
     InvalidParameter = 10,
     /// The amount is too small to produce one unit of shares or stablecoin.
     AmountTooSmall = 11,
+    /// The fund share is not a classic asset: its holders are approved by
+    /// its identity verifier, not by the desk.
+    NotStellarAsset = 12,
+    /// Self-authorization is turned off (it exists on testnet only).
+    SelfAuthorizeDisabled = 13,
 }
 
 /// The desk's configuration.
@@ -142,6 +163,30 @@ enum DataKey {
     NextId,
     /// One [`RedemptionRequest`] (persistent).
     Request(u64),
+    /// Shares of a classic-asset fund issued and not cancelled (instance).
+    ClassicSupply,
+    /// Whether [`RedemptionDesk::self_authorize`] is open (instance).
+    SelfAuthorize,
+}
+
+/// Emitted when the desk approves or freezes a holder of a classic-asset
+/// fund (sets its trustline or balance authorization).
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HolderAuthorizationSet {
+    /// The holder.
+    #[topic]
+    pub account: Address,
+    /// `true` when approved, `false` when frozen.
+    pub authorized: bool,
+}
+
+/// Emitted when the admin opens or closes self-authorization.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SelfAuthorizeUpdated {
+    /// Whether [`RedemptionDesk::self_authorize`] is open.
+    pub enabled: bool,
 }
 
 /// Emitted when an investor subscribes.
@@ -224,8 +269,10 @@ impl RedemptionDesk {
     /// Creates the desk.
     ///
     /// - `admin` can pause the desk and change the schedule and the gate.
-    /// - `fund`, `stablecoin` and `oracle` are the fund share token, the
-    ///   settlement stablecoin and the fund's NAV oracle.
+    /// - `fund`, `stablecoin` and `oracle` are the fund share token (an RWA
+    ///   token, or a classic asset's Stellar Asset Contract whose admin role
+    ///   the issuer then hands to the desk), the settlement stablecoin and
+    ///   the fund's NAV oracle.
     /// - `settlement_delay` is in seconds (at most [`MAX_SETTLEMENT_DELAY`]);
     ///   `gate_bps` is the daily gate (1 to 10,000).
     ///
@@ -263,8 +310,9 @@ impl RedemptionDesk {
     /// Buys new fund shares with `amount` stablecoin at the latest NAV.
     /// Returns the shares issued, rounded down.
     ///
-    /// Requires `investor`'s authorization; `investor` must be on the fund's
-    /// KYC allowlist. Emits [`Subscribed`].
+    /// Requires `investor`'s authorization; `investor` must be an approved
+    /// holder (on the fund's KYC allowlist, or with an authorized trustline
+    /// for a classic-asset fund). Emits [`Subscribed`].
     ///
     /// # Errors
     ///
@@ -288,7 +336,7 @@ impl RedemptionDesk {
 
         let desk = e.current_contract_address();
         TokenClient::new(e, &config.stablecoin).transfer(&investor, &desk, &amount);
-        FundClient::new(e, &config.fund).mint(&investor, &shares, &desk);
+        fund_share::mint(e, &config, &investor, shares);
 
         Subscribed {
             investor,
@@ -403,7 +451,7 @@ impl RedemptionDesk {
         store_request(e, id, &request);
 
         // Interactions.
-        FundClient::new(e, &config.fund).burn(&desk, &request.shares, &desk);
+        fund_share::burn_held(e, &config, request.shares);
         if payout > 0 {
             stablecoin.transfer(&desk, &request.holder, &payout);
         }
@@ -439,6 +487,97 @@ impl RedemptionDesk {
             gate_bps,
         }
         .publish(e);
+    }
+
+    // ------------------------------------------- classic-asset funds only
+
+    /// Approves (`true`) or freezes (`false`) `account` as a holder of a
+    /// classic-asset fund, the way the issuer approves a trustline after
+    /// KYC. Admin only. Emits [`HolderAuthorizationSet`].
+    ///
+    /// An account (`G…`) must already have a trustline for the fund share;
+    /// a contract address (`C…`), such as the desk itself or a Spillway
+    /// vault, needs none.
+    ///
+    /// # Errors
+    ///
+    /// - [`DeskError::NotStellarAsset`] when the fund share is not a classic
+    ///   asset.
+    /// - The Stellar Asset Contract's errors, for example `#13` when an
+    ///   account has no trustline.
+    #[only_admin]
+    pub fn set_holder_authorized(e: &Env, account: Address, authorized: bool) {
+        let config = Self::config(e);
+        fund_share::require_stellar_asset(e, &config);
+        StellarAssetClient::new(e, &config.fund).set_authorized(&account, &authorized);
+        HolderAuthorizationSet {
+            account,
+            authorized,
+        }
+        .publish(e);
+    }
+
+    /// Opens or closes [`RedemptionDesk::self_authorize`]. Admin only.
+    /// Emits [`SelfAuthorizeUpdated`].
+    ///
+    /// # Errors
+    ///
+    /// [`DeskError::NotStellarAsset`] when the fund share is not a classic
+    /// asset.
+    #[only_admin]
+    pub fn set_self_authorize_enabled(e: &Env, enabled: bool) {
+        fund_share::require_stellar_asset(e, &Self::config(e));
+        e.storage()
+            .instance()
+            .set(&DataKey::SelfAuthorize, &enabled);
+        SelfAuthorizeUpdated { enabled }.publish(e);
+    }
+
+    /// Whether [`RedemptionDesk::self_authorize`] is open.
+    pub fn self_authorize_enabled(e: &Env) -> bool {
+        e.storage()
+            .instance()
+            .get(&DataKey::SelfAuthorize)
+            .unwrap_or(false)
+    }
+
+    /// **Testnet only.** Makes `account` an approved holder of a
+    /// classic-asset fund in one call, standing in for the issuer's KYC: it
+    /// opens `account`'s trustline for the fund share with the Stellar
+    /// Asset Contract's `trust` (CAP-73), then authorizes it. Requires
+    /// `account`'s authorization. Emits [`HolderAuthorizationSet`].
+    ///
+    /// # Errors
+    ///
+    /// - [`DeskError::SelfAuthorizeDisabled`] unless the admin opened it.
+    /// - [`DeskError::NotStellarAsset`] when the fund share is not a classic
+    ///   asset.
+    /// - The Stellar Asset Contract's errors when the trustline cannot be
+    ///   created (for example `#14` when the account lacks the XLM reserve).
+    pub fn self_authorize(e: &Env, account: Address) {
+        if !Self::self_authorize_enabled(e) {
+            panic_with_error!(e, DeskError::SelfAuthorizeDisabled);
+        }
+        let config = Self::config(e);
+        fund_share::require_stellar_asset(e, &config);
+        account.require_auth();
+
+        let fund = StellarAssetClient::new(e, &config.fund);
+        fund.trust(&account);
+        fund.set_authorized(&account, &true);
+        HolderAuthorizationSet {
+            account,
+            authorized: true,
+        }
+        .publish(e);
+    }
+
+    // ---------------------------------------------------------------- views
+
+    /// Fund shares in circulation: the fund token's total supply, or for a
+    /// classic-asset fund the shares the desk has issued and not cancelled.
+    pub fn fund_supply(e: &Env) -> i128 {
+        fund_share::supply(e, &Self::config(e))
     }
 
     /// The desk's configuration.
@@ -503,7 +642,7 @@ impl RedemptionDesk {
             Some(gate) if gate.day == today => gate,
             _ => GateState {
                 day: today,
-                supply_snapshot: FundClient::new(e, &config.fund).total_supply(),
+                supply_snapshot: fund_share::supply(e, config),
                 used: 0,
             },
         }
