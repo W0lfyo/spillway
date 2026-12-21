@@ -26,7 +26,12 @@ Home page: [`docs/screenshots/home.png`](docs/screenshots/home.png). Screenshots
 
 [RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of RWA value on Stellar (about $2.94B of $3.56B) has no on-chain market**: a $100K sell into USDC finds no buyer. Most of it sits in tokenized money-market funds such as the Spiko SAFO family and Franklin BENJI. Only allowlisted wallets may hold their shares, and the only way out is the issuer's redemption: daily at NAV, settled T+1, and for SAFO with a gate of 10% of net assets per day. RedStone lists exits and liquidity for gated collateral among the missing pieces.
 
-On other chains, Ondo Nexus and Symbiotic Liquid Lane offer near-instant redemption for tokenized funds. We found no equivalent on Stellar.
+## What's new
+
+- **An exit market for gated funds on Stellar.** On other chains, [Ondo Nexus](https://ondo.finance/nexus) redeems tokenized funds into stablecoins from a liquidity buffer, and [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane) quotes them by request-for-quote while curators redeem with the issuer. We found no equivalent on Stellar.
+- **Open and on-chain end to end.** Spillway prices exits at the fund's own NAV feed behind on-chain guards, not a dealer's quote. Anyone can provide the liquidity (an ERC-4626 vault) and earns the exit fee plus the fund's yield; anyone can act as keeper and move the shares through the issuer's redemption.
+- **Compliance stays with the issuer.** The vault asks the fund's own identity verifier whether the seller is eligible (SEP-57, the OpenZeppelin RWA token interface), and it is itself an allowlisted holder: the shares never leave the allowlist, and the issuer changes nothing in its token.
+- **Built on what Stellar shipped in 2026.** Protocol 30 (November 2026) extends muxed addresses to contracts ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)). The vault takes the holder as a `MuxedAddress`, so a custodian, whether an account (`M…`) or a contract (`W…`), receives an exit on a client sub-account; both cases are tested. The contracts use `soroban-sdk` 30 and OpenZeppelin Stellar Contracts (RWA token, fungible vault, access control, pausable).
 
 ## How it works
 
@@ -121,6 +126,16 @@ An earlier run from a fresh `git clone` (2026-12-15, before step 8) is listed in
 | Audit | None | OpenZeppelin Stellar Contracts are pinned to an unreleased commit (`a3725b8`, the first on `soroban-sdk` 30); OpenZeppelin's audits cover released versions. |
 
 The long-lived deployment's two NAVs are published by a keeper key that holds the `publisher` role of both feeds and nothing else (`npm run keeper`, scheduled every 30 minutes by [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)). GitHub may delay or skip scheduled runs, so this deployment accepts NAVs up to 7 days old (`max_nav_age`, the contract's upper bound) instead of the 26-hour default that the tests and the demo use ([decision 0008](docs/decisions/0008-live-nav-age.md)): its exits stop only if the keeper has not run for 7 days. `npm run demo` is not affected (it deploys its own stack and publishes its own NAVs).
+
+## From testnet to mainnet
+
+What a real deployment would still need, beyond this hackathon:
+
+- **An issuer partner** that puts the vault on its fund's allowlist and gives it access to the redemption desk (or an equivalent interface in front of its transfer agent).
+- **Real NAV sources**: the issuer's NAV feed and a second, independent one (the fund administrator or a price oracle), instead of one keeper publishing both.
+- **USDC** (its Stellar Asset Contract) as the vault's asset instead of tUSD; the vault already takes any SEP-41 token.
+- **Classic regulated assets** such as Franklin BENJI, an `AUTH_REQUIRED` classic asset reached through its Stellar Asset Contract; Spillway's vault supports SEP-57 Soroban tokens today.
+- **Governance and review**: a multisig or timelocked admin, parameters set from the fund's real NAV calendar and redemption gate, and an audit (see [`docs/SECURITY.md`](docs/SECURITY.md)).
 
 ## Build and test
 
