@@ -47,3 +47,22 @@ proptest! {
         world.wind_down();
     }
 }
+
+/// Found by the fuzzer: an LP left with LP share dust worth less than one
+/// stablecoin unit cannot redeem it (`ZeroAssets`), and the wind-down must
+/// accept that instead of expecting a zero supply.
+#[test]
+fn dust_shares_are_worth_nothing_and_stay() {
+    let mut world = World::new();
+    world.step(&Op::Deposit {
+        lp: 0,
+        assets: 1_000 * ONE,
+    });
+    let lp = world.lps[0].clone();
+    let vault = &world.env.vault;
+    let dust = 998;
+    vault.redeem(&(vault.balance(&lp) - dust), &lp, &lp, &lp);
+    assert_eq!(vault.balance(&lp), dust);
+    assert_eq!(vault.convert_to_assets(&dust), 0);
+    world.wind_down();
+}

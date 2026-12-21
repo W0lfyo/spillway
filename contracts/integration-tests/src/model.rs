@@ -25,7 +25,8 @@
 //! [`World::round_trip`] checks that a new LP who deposits and redeems at
 //! once never gets back more than the deposit, and [`World::wind_down`]
 //! that everything settles: every redemption, every queued withdrawal and
-//! every LP is paid, and the LP share supply drops to zero.
+//! every LP is paid, and only LP share dust worth less than one stablecoin
+//! unit remains (the vault refuses to redeem it for zero, `ZeroAssets`).
 //!
 //! A broken invariant panics, which both proptest and libFuzzer report.
 
@@ -227,7 +228,9 @@ impl World {
         }
         let instant = vault.max_redeem(&tourist);
         let mut back = 0;
-        if instant > 0 {
+        // Shares worth less than one stablecoin unit cannot be redeemed
+        // (`ZeroAssets`): there is nothing to pay for them.
+        if instant > 0 && vault.preview_redeem(&instant) > 0 {
             back += vault.redeem(&instant, &tourist, &tourist, &tourist);
         }
         let rest = vault.balance(&tourist);
@@ -255,13 +258,35 @@ impl World {
         assert_eq!(self.env.vault.fund_exposure(), 0, "the desk never settled");
         self.claim_all();
         assert!(self.queued.is_empty(), "a queued withdrawal stayed unpaid");
-        for lp in &self.lps {
-            let shares = self.env.vault.balance(lp);
-            if shares > 0 {
-                self.env.vault.redeem(&shares, lp, lp, lp);
+        let vault = &self.env.vault;
+        // Redeeming raises the share price a little (rounding), so dust can
+        // become redeemable: repeat until nothing is left to pay.
+        for _ in 0..4 {
+            let mut paid = false;
+            for lp in &self.lps {
+                let shares = vault.balance(lp);
+                if shares > 0 && vault.preview_redeem(&shares) > 0 {
+                    assert!(vault.redeem(&shares, lp, lp, lp) > 0);
+                    paid = true;
+                }
+            }
+            if !paid {
+                break;
             }
         }
-        assert_eq!(self.env.vault.total_supply(), 0);
+        // Only dust worth less than one stablecoin unit may stay: an LP
+        // holding it cannot redeem it (`ZeroAssets`), and it is worth nothing.
+        for lp in &self.lps {
+            let dust = vault.balance(lp);
+            assert_eq!(
+                vault.convert_to_assets(&dust),
+                0,
+                "an LP kept redeemable shares"
+            );
+            if dust > 0 {
+                assert!(vault.try_redeem(&dust, lp, lp, lp).is_err());
+            }
+        }
     }
 }
 
