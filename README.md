@@ -53,7 +53,7 @@ Home page: [`docs/screenshots/home.png`](docs/screenshots/home.png). Screenshots
 
 Architecture and diagrams: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Security model: [`docs/SECURITY.md`](docs/SECURITY.md). Design decisions: [0001 OpenZeppelin version](docs/decisions/0001-openzeppelin-version.md), [0002 demo stablecoin](docs/decisions/0002-demo-stablecoin.md), [0003 simulated fund](docs/decisions/0003-simulated-fund-environment.md), [0004 vault accounting](docs/decisions/0004-vault-accounting.md), [0005 testnet deployment and demo](docs/decisions/0005-testnet-deploy-and-demo.md), [0006 web app and keeper](docs/decisions/0006-web-app-and-keeper.md), [0007 custodial payouts and a second NAV source](docs/decisions/0007-custodial-payouts-and-second-nav-source.md), [0008 NAV age limit of the live deployment](docs/decisions/0008-live-nav-age.md).
 
-## Run the demo (one command)
+## How to run (one command)
 
 Requirements: **Node.js 22.12 or later** and an internet connection. No Rust toolchain, no wallet, no secret.
 
