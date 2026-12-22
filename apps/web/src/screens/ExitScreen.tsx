@@ -4,7 +4,7 @@ import { AmountField, ConnectCard, RecentTxs } from "../components/ui.tsx";
 import { cashText, sharesText } from "../funds.ts";
 import { explainError } from "../lib/errors.ts";
 import { exitProblem, minimumPayout } from "../lib/exit.ts";
-import { formatAmount, formatBps, formatDuration, parseAmount, shortAddress } from "../lib/format.ts";
+import { formatAmount, formatBps, formatDuration, parseAmount, shortAddress, toInputValue } from "../lib/format.ts";
 import { canMux, muxedAddress, parseSubAccount } from "../lib/muxed.ts";
 import { useApp } from "../state/app.tsx";
 import { href } from "../state/route.ts";
@@ -35,12 +35,22 @@ export function ExitScreen() {
   const me = account.data;
   const balance = me?.fundShares;
   const minOut = quote ? minimumPayout(quote.payout, SLIPPAGE_BPS) : undefined;
-  const problem = exitProblem(fund, { shares, balance, approved: me?.approved, gross: quote?.gross, capacity: me?.exitCapacity });
+  // Without shares there is nothing to sell yet: getting some comes first. After a sale, its result does.
+  const newcomer = balance === 0n && lastPayout === undefined;
+  const problem = exitProblem(fund, {
+    shares,
+    // The onboarding card already says that there are no shares.
+    balance: newcomer ? undefined : balance,
+    approved: me?.approved,
+    gross: quote?.gross,
+    capacity: me?.exitCapacity,
+  });
   const muxable = canMux(signer.address);
   // A sub-account ID pays the same account through its muxed address (M…).
   const payTo = subAccount !== undefined && subAccount !== null && muxable ? muxedAddress(signer.address, subAccount) : undefined;
   const canSell =
     !sending &&
+    !newcomer &&
     me?.approved === true &&
     shares !== undefined &&
     shares > 0n &&
@@ -61,12 +71,13 @@ export function ExitScreen() {
     }
   };
 
-  // Without shares there is nothing to sell yet: getting some comes first. After a sale, its result does.
-  const newcomer = balance === 0n && lastPayout === undefined;
+  // Shares just received are what the visitor came to sell: offer them, unless an amount is typed already.
+  const offer = (received: bigint): void => setText((typed) => typed || toInputValue(received, fund.shareDecimals));
+
   return (
     <div className="two">
       <div>
-        {newcomer && <HolderSetup />}
+        {newcomer && <HolderSetup onShares={offer} />}
         <div className="card">
           <h2>Instant exit</h2>
           <div className="mut" style={{ marginBottom: 10 }}>
@@ -154,7 +165,7 @@ export function ExitScreen() {
       </div>
       <div>
         <GuardsCard vault={vault.data} account={me} />
-        {!newcomer && <HolderSetup />}
+        {!newcomer && <HolderSetup onShares={offer} />}
       </div>
     </div>
   );

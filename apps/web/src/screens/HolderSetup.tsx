@@ -9,8 +9,14 @@ const ONE = 10_000_000n;
 /** tUSD a demo holder invests in the simulated dOVN fund. */
 const SUBSCRIPTION = 10_000n * ONE;
 
-/** Turns the connected account into a holder of the fund with test shares to sell. */
-export function HolderSetup() {
+interface SetupProps<F> {
+  fund: F;
+  me: AccountState;
+  onShares: (received: bigint) => void;
+}
+
+/** Turns the connected account into a holder of the fund with test shares to sell, and tells how many it got. */
+export function HolderSetup({ onShares }: Pick<SetupProps<never>, "onShares">) {
   const { fund, signer, account } = useApp();
   const me = account.data;
   if (!signer || !me) return null;
@@ -19,16 +25,22 @@ export function HolderSetup() {
       <h2>
         {(me.fundShares ?? 0n) > 0n ? "Need more fund shares?" : "No fund shares yet?"} <Sim />
       </h2>
-      {fund.kind === "spiko" ? <JoinSpikoFund fund={fund} me={me} /> : <SubscribeToDesk fund={fund} me={me} />}
+      {fund.kind === "spiko" ? <JoinSpikoFund fund={fund} me={me} onShares={onShares} /> : <SubscribeToDesk fund={fund} me={me} onShares={onShares} />}
     </div>
   );
 }
 
 /** One transaction: the contract that plays the issuer approves the account and issues shares to it. */
-function JoinSpikoFund({ fund, me }: { fund: SpikoFund; me: AccountState }) {
+function JoinSpikoFund({ fund, me, onShares }: SetupProps<SpikoFund>) {
   const { signer, send, sending } = useApp();
   const holds = (me.fundShares ?? 0n) > 0n;
   if (!signer) return null;
+
+  const join = async (): Promise<void> => {
+    const sent = await send(`Get 10,000 ${fund.share} (simulated issuer)`, (c) => issuerOf(c, "spiko").join(signer.address));
+    if (sent) onShares(sent.result);
+  };
+
   return (
     <>
       <div className="mut small" style={{ marginBottom: 8 }}>
@@ -40,13 +52,7 @@ function JoinSpikoFund({ fund, me }: { fund: SpikoFund; me: AccountState }) {
         10,000 {fund.share} of test shares{holds ? `: you hold ${sharesText(fund, me.fundShares)}` : ""}
       </Check>
       <p>
-        <button
-          className="btn ghost full"
-          disabled={sending}
-          onClick={() =>
-            void send(`Get 10,000 ${fund.share} (simulated issuer)`, (c) => issuerOf(c, "spiko").join(signer.address))
-          }
-        >
+        <button className="btn ghost full" disabled={sending} onClick={() => void join()}>
           Get 10,000 {fund.share} (1 transaction)
         </button>
       </p>
@@ -55,7 +61,7 @@ function JoinSpikoFund({ fund, me }: { fund: SpikoFund; me: AccountState }) {
 }
 
 /** KYC, test stablecoin, then a subscription at the fund's desk, the way an investor would do it. */
-function SubscribeToDesk({ fund, me }: { fund: Sep57Fund; me: AccountState }) {
+function SubscribeToDesk({ fund, me, onShares }: SetupProps<Sep57Fund>) {
   const { signer, send, sending } = useApp();
   const [running, setRunning] = useState(false);
   if (!signer) return null;
@@ -69,7 +75,10 @@ function SubscribeToDesk({ fund, me }: { fund: Sep57Fund; me: AccountState }) {
     try {
       if (!verified && !(await send("Verify me (simulated KYC)", (c) => issuerOf(c, "sep57").selfVerify(signer.address)))) return;
       if (!hasCash && !(await send("Get 10,000 test tUSD (faucet)", (c) => c.faucet(signer.address, SUBSCRIPTION)))) return;
-      await send("Invest 10,000 tUSD in the demo fund", (c) => issuerOf(c, "sep57").subscribe(signer.address, SUBSCRIPTION));
+      const sent = await send("Invest 10,000 tUSD in the demo fund", (c) =>
+        issuerOf(c, "sep57").subscribe(signer.address, SUBSCRIPTION),
+      );
+      if (sent) onShares(sent.result);
     } finally {
       setRunning(false);
     }

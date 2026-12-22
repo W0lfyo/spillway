@@ -181,13 +181,13 @@ describe("ExitScreen for the fund on Spiko's bytecode", () => {
 describe("HolderSetup", () => {
   it("ticks each step once it is done", () => {
     show({ ...HOLDER, approved: false, fundShares: 0n });
-    expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["…", "…", "…"]);
+    expect(marks(renderToStaticMarkup(<HolderSetup onShares={() => undefined} />))).toEqual(["…", "…", "…"]);
     show({ ...HOLDER, fundShares: 0n, cash: 10_000n * ONE });
-    expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["✓", "✓", "…"]);
+    expect(marks(renderToStaticMarkup(<HolderSetup onShares={() => undefined} />))).toEqual(["✓", "✓", "…"]);
   });
   it("keeps the faucet step ticked after the subscription spent the tUSD", () => {
     show(HOLDER);
-    expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["✓", "✓", "✓"]);
+    expect(marks(renderToStaticMarkup(<HolderSetup onShares={() => undefined} />))).toEqual(["✓", "✓", "✓"]);
   });
 });
 
