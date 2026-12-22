@@ -26,6 +26,7 @@
  *
  * Usage: npm run keeper [-- --force-nav]
  */
+import { errorText } from "./lib/errors.ts";
 import { mockOperator } from "@spillway/contracts";
 import { Err } from "@stellar/stellar-sdk/contract";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
@@ -177,7 +178,7 @@ async function copyNavs(run: Run, { fund, ids, contracts }: ServedVault): Promis
       nav = await readPublishedNav(source);
     } catch (error) {
       // The next run tries again; meanwhile the vault's NAV age limit applies.
-      say(`  ! ${error instanceof Error ? error.message : String(error)}`);
+      say(`  ! ${errorText(error)}`);
       continue;
     }
     say(`  ${source.name}: ${amount(nav.price, 6, nav.decimals)}, published ${new Date(nav.updatedAt * 1_000).toISOString()}`);
@@ -290,6 +291,6 @@ async function report({ fund, usd, contracts: c, decimals }: ServedVault): Promi
 }
 
 main().catch((error: unknown) => {
-  console.error(`\n✖ Keeper failed: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`\n✖ Keeper failed: ${errorText(error)}`);
   process.exitCode = 1;
 });

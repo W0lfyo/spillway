@@ -1,8 +1,8 @@
 /**
- * The classic-asset Spillway demo on Stellar testnet: `npm run demo:classic`.
+ * The same vault contract as `npm run demo` with a classic Stellar asset as
+ * the fund share, on Stellar testnet: `npm run check:classic`.
  *
- * Same vault contract as `npm run demo`, for the other kind of regulated
- * fund on Stellar: a classic asset whose issuer approves every holder's
+ * This is the other kind of regulated fund on Stellar: a classic asset whose issuer approves every holder's
  * trustline, paid out in a classic stablecoin. Like the main demo it needs
  * no secret and no Rust toolchain. Each run:
  *   1. creates six throwaway accounts funded by Friendbot;
@@ -31,6 +31,7 @@ import {
   trustlineBalance,
 } from "./lib/classic.ts";
 import { say, summary, waitUntil } from "./lib/demo.ts";
+import { errorText } from "./lib/errors.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
 import { DEFAULT_FUND_APY_BPS, DEFAULT_GATE_BPS, DEFAULT_VAULT_PARAMS, ensureWasm, fundAsset, ONE } from "./lib/stack.ts";
 import { expectRefusal, Journal, send, sendClassic, sendRefused } from "./lib/tx.ts";
@@ -53,7 +54,7 @@ async function main(): Promise<void> {
   const journal = new Journal();
   say(heading("Spillway: instant exits for classic regulated assets (Stellar testnet)"));
   say("Some tokenized funds on Stellar are not contract tokens but classic assets: the issuer");
-  say("approves each holder's trustline and can freeze it. This demo runs the same vault on one.");
+  say("approves each holder's trustline and can freeze it. This check runs the same vault on one.");
   say("Every step is a real testnet transaction. The fund share dGOV, its issuer and redemption");
   say("desk, its NAV feeds and the ctUSD stablecoin are SIMULATED. The vault is the product.");
 
@@ -224,7 +225,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(`\n✖ Demo failed: ${error instanceof Error ? error.message : String(error)}`);
-  console.error("  Testnet can be slow or briefly unavailable: running `npm run demo:classic` again usually works.");
+  console.error(`\n✖ Check failed: ${errorText(error)}`);
+  console.error("  Testnet can be slow or briefly unavailable: running `npm run check:classic` again usually works.");
   process.exitCode = 1;
 });

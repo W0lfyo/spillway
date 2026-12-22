@@ -77,8 +77,8 @@ The vault cannot be upgraded and has no function that lets the admin take funds.
 - **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): rustfmt, clippy with warnings as errors, all tests, release Wasm build with the Stellar CLI, fuzzing, TypeScript typecheck, ESLint, script and web tests, web build.
 - **Classic assets**: `vault_classic` and `classic_fund` run the vault against real accounts and trustlines in the test ledger, including who must sign what when the exit opens a trustline.
 - **Scripts and web app**: the keeper's decisions, the addresses of the live vaults (`npm run deploy` must find them again, never replace them), the app's amounts, checks and error messages, and each screen rendered for typical accounts. No test drives the app in a real browser yet.
-- **Spiko's funds**: `vault_spiko` runs the vault and the adapter against small stand-ins with the same interface (approval, revocation, decimals, short and merged payments, cancellation, a used-up key); `npm run demo:spiko` runs them against the real bytecode on testnet.
-- **On testnet**: the three demos run the whole scenario on fresh accounts and print every transaction ([`DEPLOYMENTS.md`](DEPLOYMENTS.md)). Each sends one exit the vault must refuse, so the refusal itself is on chain.
+- **Spiko's funds**: `vault_spiko` runs the vault and the adapter against small stand-ins with the same interface (approval, revocation, decimals, short and merged payments, cancellation, a used-up key); `npm run demo` runs them against the real bytecode on testnet.
+- **On testnet**: `npm run demo`, `npm run check:sep57` and `npm run check:classic` run the whole scenario on fresh accounts and print every transaction ([`DEPLOYMENTS.md`](DEPLOYMENTS.md)). Each sends one exit the vault must refuse, so the refusal itself is on chain.
 
 ## Reporting
 

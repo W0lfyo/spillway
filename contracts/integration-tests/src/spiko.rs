@@ -5,7 +5,7 @@
 //! The three issuer contracts below are **stand-ins written for these
 //! tests** from the public interface of Spiko's contracts
 //! (<https://github.com/spiko-tech/stellar-contracts>): same functions, same
-//! checks, no code copied. The real bytecode runs in `npm run demo:spiko`.
+//! checks, no code copied. The real bytecode runs in `npm run demo`.
 
 use nav_oracle::{NavOracle, NavOracleClient};
 use sep40::Asset;

@@ -3,7 +3,8 @@
  * overridden with an environment variable (see `.env.example`).
  */
 import "./env.ts";
-import { Networks, rpc } from "@stellar/stellar-sdk";
+import { Networks } from "@stellar/stellar-sdk";
+import { patientServer } from "./rpc.ts";
 
 export const NETWORK = {
   name: "testnet",
@@ -13,7 +14,7 @@ export const NETWORK = {
   explorerUrl: process.env.STELLAR_EXPLORER_URL ?? "https://stellar.expert/explorer/testnet",
 } as const;
 
-export const server = new rpc.Server(NETWORK.rpcUrl);
+export const server = patientServer(NETWORK.rpcUrl);
 
 /** Explorer links for transactions, contracts and accounts. */
 export const explorer = {
@@ -26,6 +27,14 @@ export const explorer = {
 export async function ledgerTime(): Promise<number> {
   const latest = await server.getLatestLedger();
   return Number(latest.closeTime);
+}
+
+/** `promise`, or an error when it takes longer than `ms`. */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  const late = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error(`no answer after ${ms / 1_000} s`)), ms).unref();
+  });
+  return Promise.race([promise, late]);
 }
 
 export function sleep(ms: number): Promise<void> {

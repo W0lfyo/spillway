@@ -15,8 +15,8 @@
   ],
   "scripts": {
     "demo": "tsx scripts/demo.ts",
-    "demo:classic": "tsx scripts/demo-classic.ts",
-    "demo:spiko": "tsx scripts/demo-spiko.ts",
+    "check:sep57": "tsx scripts/check-sep57.ts",
+    "check:classic": "tsx scripts/check-classic.ts",
     "demand": "tsx scripts/demand.ts",
     "deploy": "tsx scripts/deploy.ts",
     "keeper": "tsx scripts/keeper.ts",

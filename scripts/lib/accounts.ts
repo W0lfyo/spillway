@@ -4,7 +4,7 @@
  */
 import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner, type ClientOptions } from "@stellar/stellar-sdk/contract";
-import { NETWORK, sleep } from "./network.ts";
+import { NETWORK, server, sleep } from "./network.ts";
 
 /** A named account that can sign transactions and auth entries. */
 export interface Actor {
@@ -21,6 +21,7 @@ export function actorFromKeypair(name: string, keypair: Keypair): Actor {
   const address = keypair.publicKey();
   const options = {
     rpcUrl: NETWORK.rpcUrl,
+    server,
     networkPassphrase: NETWORK.passphrase,
     publicKey: address,
     ...basicNodeSigner(keypair, NETWORK.passphrase),

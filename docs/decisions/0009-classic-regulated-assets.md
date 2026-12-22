@@ -32,7 +32,7 @@ A second problem comes with classic stablecoins (USDC on Stellar is one). A Stel
 
 1. **The live dOVN vault and desk are never redeployed.** Their code changed (only additions), but the deploy salt includes the Wasm hash, so a new build would give new contract IDs. The release builds those contracts run stay committed for that stack (`deployments/wasm/v1/`, built from commit `7f2505e`), and `npm run deploy` keeps using them for it. `npm run demo` deploys the current builds, so the SEP-57 path of the current code runs on testnet too.
 2. **The classic stack is deployed next to it**, from the builds of that day (kept in `deployments/wasm/v2` since [decision 0010](0010-fee-release-redemption-size-weekends.md)), and reuses the two NAV feeds (the keeper publishes the `dGOV` NAV as well, with the same key).
-3. **A separate demo:** `npm run demo:classic`. The scenario of `npm run demo` is unchanged.
+3. **A separate run:** `npm run demo:classic`, renamed `npm run check:classic` when the demo moved to eurSAFO's bytecode ([decision 0011](0011-spiko-adapter.md)).
 4. **Issuer keys are derived, then useless.** The scripts derive each issuer account's key from the deployer's key, so an interrupted deployment can be resumed with no other secret to store. Once the asset contract has its new admin, the issuer sets its master key weight to 0: it can never sign again. A later build of the desk or faucet therefore needs new assets.
 
 ## Consequences

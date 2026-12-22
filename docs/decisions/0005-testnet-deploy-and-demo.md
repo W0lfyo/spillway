@@ -1,6 +1,6 @@
 # 0005: Testnet deployment and one-command demo
 
-- **Status:** accepted (2026-12-15)
+- **Status:** accepted (2026-12-15). Since 2026-12-22 the demo described here is `npm run check:sep57`, and `npm run demo` does the same on eurSAFO's bytecode ([decision 0011](0011-spiko-adapter.md)).
 
 ## Context
 

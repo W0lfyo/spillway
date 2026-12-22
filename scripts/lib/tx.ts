@@ -5,6 +5,7 @@
 import { type Transaction, TransactionBuilder, type xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
 import type { Actor } from "./accounts.ts";
+import { errorText } from "./errors.ts";
 import { explorer, NETWORK, server } from "./network.ts";
 
 /** Highest fee per classic operation, in stroops: above the minimum in case testnet is busy. */
@@ -48,7 +49,7 @@ export interface Sent<T> {
  */
 export async function send<T>(journal: Journal, label: string, tx: AssembledTransaction<T>): Promise<Sent<T>> {
   const sent = await tx.signAndSend().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     throw new Error(`${label}: ${describeContractError(message, tx) ?? message.split("\n")[0] ?? message}`);
   });
   const response = sent.getTransactionResponse;
@@ -102,7 +103,7 @@ export async function expectRefusal(
       return code ? `Error(Contract, #${code}): ${oneLine(name)}` : oneLine(name);
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     return (tx && describeContractError(message, tx, names)) ?? message.split("\n")[0] ?? message;
   }
   throw new Error("expected the call to be refused, but its simulation succeeded");

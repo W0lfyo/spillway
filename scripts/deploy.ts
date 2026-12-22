@@ -34,6 +34,7 @@
  * Usage: npm run deploy
  */
 import type { spillwayVault } from "@spillway/contracts";
+import { errorText } from "./lib/errors.ts";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
 import { CLASSIC_CONTRACTS, CONTRACTS, OPERATOR_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
 import { deployClassicStack, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
@@ -76,7 +77,7 @@ const CONFIG: StackConfig = {
 
 /**
  * Risk parameters of the long-lived deployment, set after deployment: the
- * defaults (also used by the tests and `npm run demo`), except that a NAV may
+ * defaults (also used by the tests and the demo), except that a NAV may
  * be up to 7 days old (the contract's upper bound) instead of 26 hours.
  *
  * The deployment's two simulated NAVs are published by a scheduled GitHub
@@ -227,6 +228,6 @@ function printContract(label: string, id: string, simulated: boolean): void {
 }
 
 main().catch((error: unknown) => {
-  console.error(`\n✖ ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`\n✖ ${errorText(error)}`);
   process.exitCode = 1;
 });

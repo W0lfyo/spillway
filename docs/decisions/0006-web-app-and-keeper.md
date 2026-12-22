@@ -1,6 +1,6 @@
 # 0006: Web app and keeper for the long-lived deployment
 
-- **Status:** accepted (2026-12-21)
+- **Status:** accepted (2026-12-21), extended to two funds on 2026-12-22 (see [Update](#update-two-funds-2026-12-22))
 
 ## Context
 
@@ -22,3 +22,10 @@ The one-command demo (decision 0005) proves the flow from a terminal. Judges and
 - The desk's gate (10% of the fund supply per day, as reported for Spiko's SAFO funds) throttles the long-lived vault's redemptions while the simulated fund is small. This is realistic and shown on the dashboard.
 - Queued LP withdrawal ids are remembered in the browser that made them; another browser does not list them (the contract still pays them on `claim`).
 - Activity older than the RPC's retention window is not shown; an indexer would be needed for full history.
+
+## Update: two funds (2026-12-22)
+
+1. **A fund switch on every page**, with dEON first: its token runs eurSAFO's contract code at eurSAFO's official NAV, so it is the vault that shows most. The choice is part of the address (`#/exit?fund=deon`) and remembered in the browser. The dGOV vault stays out of the app.
+2. **One description per fund** (`apps/web/src/funds.ts`): addresses, decimals, stablecoin, onboarding, guards. The screens read it, so a third fund would need no new screen.
+3. **A visitor can finish a dEON redemption alone**, with no keeper key: `submit_redemptions`, `mock-operator`'s `pay` (the simulated issuer burns the shares and pays) and `settle`, in one click and three transactions, with the fund's one-minute delay in between. The dOVN desk pays only at a NAV published after the request, which needs the publisher's key, so there the app sends the redemption and the keeper finishes it.
+4. **The NAV's age on the dEON page is the age of our copy on testnet**, and the page says so: Spiko and Chainlink publish theirs on other chains.

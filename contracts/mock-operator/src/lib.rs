@@ -14,7 +14,7 @@
 //!
 //! It holds the `WLISTER`, `MINTER` and `REXECUTOR` roles of the fund's
 //! permission manager. Its money comes from the test stablecoin's faucet.
-//! `npm run demo:spiko` does without it: an ordinary account plays the
+//! `npm run demo` does without it: an ordinary account plays the
 //! issuer there.
 #![no_std]
 

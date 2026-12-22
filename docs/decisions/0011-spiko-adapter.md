@@ -36,7 +36,7 @@ What differs from the funds Spillway already supports:
 
 ### Demo
 
-`npm run demo:spiko` deploys the token, redemption and permission manager contracts from the hashes eurSAFO uses on mainnet, publishes eurSAFO's official NAV from two real sources (Spiko's feed on Arbitrum One, Chainlink's on Ethereum) on the vault's two feeds, and runs the whole cycle. The fund has its own name (`dEON`): it is not eurSAFO, has no assets and holds no value.
+`npm run demo` deploys the token, redemption and permission manager contracts from the hashes eurSAFO uses on mainnet, publishes eurSAFO's official NAV from two real sources (Spiko's feed on Arbitrum One, Chainlink's on Ethereum) on the vault's two feeds, and runs the whole cycle. It is the project's one demo; the two earlier ones became `npm run check:sep57` and `npm run check:classic`. When a NAV source does not answer, the other one's NAV is used on both feeds, or the recorded one, and the output says so. The fund has its own name (`dEON`): it is not eurSAFO, has no assets and holds no value.
 
 ## Consequences
 

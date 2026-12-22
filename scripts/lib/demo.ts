@@ -1,4 +1,4 @@
-/** Console and timing helpers shared by the two demos. */
+/** Console and timing helpers shared by the demo and the two checks. */
 import { heading } from "./format.ts";
 import { explorer, ledgerTime, sleep } from "./network.ts";
 import type { Journal } from "./tx.ts";
@@ -23,7 +23,7 @@ export async function waitUntil(timestamp: number): Promise<void> {
 }
 
 /**
- * Ends a demo: the number of transactions, a link per contract and, with
+ * Ends a run: the number of transactions, a link per contract and, with
  * `--markdown`, the transactions as a Markdown table.
  */
 export function summary(

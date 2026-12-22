@@ -15,6 +15,7 @@ import { Networks, type rpc, scValToNative } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient } from "@stellar/stellar-sdk/contract";
 import { breakEvenShare, daysBetween, executedRedemptions, flowBy, flowOf, type RedemptionEvent } from "./lib/demand.ts";
 import { say } from "./lib/demo.ts";
+import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
 import { DEFAULT_FUND_APY_BPS, DEFAULT_VAULT_PARAMS } from "./lib/stack.ts";
 import {
@@ -166,7 +167,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(`\n✖ ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`\n✖ ${errorText(error)}`);
   console.error("  Public mainnet RPCs limit requests: running it again usually works, or set STELLAR_MAINNET_RPC_URL.");
   process.exitCode = 1;
 });

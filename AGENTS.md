@@ -12,17 +12,24 @@ Run steps and conventions for this repository.
 
 ```sh
 npm install
-npm run demo              # about 4 minutes, 29 testnet transactions (1 refused on purpose)
-npm run demo -- --markdown  # same, plus a Markdown table of the transactions
-npm run demo:classic      # classic-asset fund, about 4 minutes, 33 testnet transactions (1 refused on purpose)
-npm run demo:spiko        # fund on Spiko's bytecode, about 5 minutes, 38 testnet transactions (1 refused on purpose)
+npm run demo                 # about 5 minutes, 38 testnet transactions (1 refused on purpose)
+npm run demo -- --markdown   # same, plus a Markdown table of the transactions
 ```
 
-The demo creates Friendbot-funded throwaway accounts, deploys its own contracts from the Wasm hashes in `deployments/wasm` (uploading a file if testnet does not have it, one more transaction each), and runs: holder KYC and subscription, LP deposit, an exit the network refuses while the two NAV feeds disagree (`NavDivergence`, a failed transaction), a holder instant exit, an instant exit paid to a muxed address with a sub-account ID, `submit_redemptions`, a 60-second settlement delay, `publish_accrued`, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
+The demo creates Friendbot-funded throwaway accounts and deploys its own contracts from Wasm hashes already on testnet (it uploads a missing file first, one more transaction each). The fund runs the bytecode of Spiko's eurSAFO: token, redemption contract, permission manager. Steps: compare the bytecode hashes with mainnet and read eurSAFO's NAV from Arbitrum One and Ethereum (public RPCs, read-only), holder approval, a transfer refused by the token, LP deposit, the holder's role revoked and its exit refused by the network (`NotEligible`, a failed transaction), an instant exit, `submit_redemptions` (calls the token's `redeem`), `execute_redemptions` and a plain stablecoin payment by the issuer's account, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
 
-`npm run demo:classic` does the same for a fund share that is a classic Stellar asset (`dGOV`) and a classic stablecoin (`ctUSD`): issuer flags, asset contracts, issuer accounts locked, holder approval, subscription, a transfer refused by the asset before the second holder is approved, then accepted, LP deposit, an instant exit that opens that holder's stablecoin trustline (CAP-73), the holder frozen and its exit refused by the network (`NotEligible`, a failed transaction), `submit_redemptions`, `settle`, LP `redeem`.
+If a NAV source does not answer, the demo prints which one and uses the other's NAV on both feeds; if neither answers, the NAV recorded on 2026-12-21. Requests to the Stellar RPC are retried (`scripts/lib/rpc.ts`).
 
-`npm run demo:spiko` does it for a fund that runs the bytecode of Spiko's eurSAFO (token, redemption contract, permission manager, deployed from their hashes): reads the bytecode hashes from mainnet and eurSAFO's NAV from Arbitrum One and Ethereum (public RPCs, read-only; recorded values are used if they cannot be read), holder approval, a transfer refused by the token, LP deposit, the holder's role revoked and its exit refused by the network (`NotEligible`, a failed transaction), an instant exit, `submit_redemptions` (calls the token's `redeem`), `execute_redemptions` and a plain stablecoin payment by the issuer's account, `settle`, LP `redeem`.
+## Checks of the two other kinds of fund share (no secret needed)
+
+```sh
+npm run check:sep57     # SEP-57 fund token, about 4 minutes, 29 testnet transactions (1 refused on purpose)
+npm run check:classic   # classic-asset fund, about 4 minutes, 33 testnet transactions (1 refused on purpose)
+```
+
+`npm run check:sep57` (fund `dOVN`): holder KYC and subscription, LP deposit, an exit the network refuses while the two NAV feeds disagree (`NavDivergence`, a failed transaction), a holder instant exit, an instant exit paid to a muxed address with a sub-account ID, `submit_redemptions`, a 60-second settlement delay, `publish_accrued`, `settle`, LP `redeem`.
+
+`npm run check:classic` (fund `dGOV`, stablecoin `ctUSD`): issuer flags, asset contracts, issuer accounts locked, holder approval, subscription, a transfer refused by the asset before the second holder is approved, then accepted, LP deposit, an instant exit that opens that holder's stablecoin trustline (CAP-73), the holder frozen and its exit refused by the network (`NotEligible`, a failed transaction), `submit_redemptions`, `settle`, LP `redeem`.
 
 ## Demand measurement (mainnet, read-only, no key)
 
@@ -61,7 +68,7 @@ npm test            # script tests (node:test), then web app tests (Vitest)
 npm run deploy
 ```
 
-Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN, used by the web app) the classic-asset stack (`classic` section) and the Spiko-type stack (dEON, `spiko` section). The vaults and desks of the first two keep the pinned builds of `deployments/wasm/v1` and `deployments/wasm/v2`; the third and the demos run the current builds of `deployments/wasm`. It also restores or extends contract entries that have less than 35 days to live (`scripts/lib/ttl.ts`).
+Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN), the classic-asset stack (dGOV, `classic` section) and the Spiko-type stack (dEON, `spiko` section). The vaults and desks of the first two keep the pinned builds of `deployments/wasm/v1` and `deployments/wasm/v2`; the third, the demo and the checks run the current builds of `deployments/wasm`. It also restores or extends contract entries that have less than 35 days to live (`scripts/lib/ttl.ts`).
 
 ## Web app
 
@@ -72,7 +79,7 @@ npm run test -w @spillway/web       # vitest
 npm run build -w @spillway/web      # typecheck + production build in apps/web/dist
 ```
 
-Vite + React + TypeScript in `apps/web`. It reads contract IDs from `deployments/testnet.json` at build time and talks to Stellar testnet from the browser. Visitors sign with a demo account (a throwaway testnet key kept in localStorage, funded by Friendbot) or with a wallet through Stellar Wallets Kit. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it on GitHub Pages.
+Vite + React + TypeScript in `apps/web`. It covers the dEON and dOVN vaults (`src/funds.ts`; the fund is part of the address, `#/exit?fund=deon`). It reads contract IDs from `deployments/testnet.json` at build time and talks to Stellar testnet from the browser. Visitors sign with a demo account (a throwaway testnet key kept in localStorage, funded by Friendbot) or with a wallet through Stellar Wallets Kit. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it on GitHub Pages.
 
 ## Keeper
 
@@ -83,14 +90,14 @@ npm run keeper -- --force-nav    # publish the simulated NAVs whatever their age
 
 The NAVs of dOVN and dGOV are simulated and published when older than 20 minutes. The NAV of dEON is eurSAFO's official one, copied from Arbitrum One and Ethereum (public RPCs) when there is a new one; its redemptions are paid by the `mock-operator` contract, which the keeper calls first.
 
-Keeps the long-lived deployment usable: the vault refuses exits once either NAV feed (the fund's own and the reference feed) is older than `max_nav_age` (7 days on the long-lived deployment, 26 hours in the tests and the demo). Needs a key with the `publisher` role of both feeds: `SPILLWAY_KEEPER_SECRET`, or a Stellar CLI identity named by `SPILLWAY_KEEPER` (default `spillway-keeper`). `npm run deploy` grants the role to that key when it finds one. [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml) schedules it every 10 minutes (GitHub delays or skips many scheduled runs) with the `SPILLWAY_KEEPER_SECRET` repository secret, and skips the run when the secret is not set.
+Keeps the long-lived deployment usable: the vault refuses exits once either NAV feed (the fund's own and the reference feed) is older than `max_nav_age` (7 days on the long-lived deployment, 26 hours in the tests, the demo and the checks). Needs a key with the `publisher` role of both feeds: `SPILLWAY_KEEPER_SECRET`, or a Stellar CLI identity named by `SPILLWAY_KEEPER` (default `spillway-keeper`). `npm run deploy` grants the role to that key when it finds one. [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml) schedules it every 10 minutes (GitHub delays or skips many scheduled runs) with the `SPILLWAY_KEEPER_SECRET` repository secret, and skips the run when the secret is not set.
 
 ## Layout
 
 - `contracts/`: Cargo workspace. `spillway-vault` and `spiko-adapter` are the product; `mock-*`, `nav-oracle`, `redemption-desk`, `test-usd` and `sac-faucet` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`, `ClassicEnv`, `SpikoEnv`) and cross-contract tests.
 - `apps/web/`: the web app.
 - `packages/contracts/`: generated TypeScript clients (`@spillway/contracts`).
-- `scripts/`: `demo.ts`, `demo-classic.ts`, `demo-spiko.ts`, `demand.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
+- `scripts/`: `demo.ts`, `check-sep57.ts`, `check-classic.ts`, `demand.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
 - `deployments/`: `testnet.json` and the deployed Wasm.
 - `docs/`: decision records, `DEPLOYMENTS.md` (contract IDs and transaction hashes), UX mockups.
 

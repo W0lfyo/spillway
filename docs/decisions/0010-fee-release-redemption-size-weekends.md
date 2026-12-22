@@ -1,6 +1,6 @@
 # 0010: Fees released over time, minimum redemption size, weekends
 
-- **Status:** accepted (2026-12-22). In the current build, used by the tests and both demos. The two long-lived testnet vaults keep their earlier builds and do not have it.
+- **Status:** accepted (2026-12-22). In the current build, used by the tests, the demo and the live dEON vault. The live dOVN and dGOV vaults keep their earlier builds and do not have it.
 
 ## Context
 

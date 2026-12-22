@@ -7,6 +7,7 @@
  * (https://docs.spiko.io/documentation/tokenization/nav) and repository
  * (https://github.com/spiko-tech/stellar-contracts), then checked on chain.
  */
+import { errorText } from "./errors.ts";
 import { rpc } from "@stellar/stellar-sdk";
 
 /** A public RPC of Stellar mainnet. It keeps the last 7 days of events. */
@@ -38,7 +39,7 @@ export interface NavSource {
 /** The two official eurSAFO NAV feeds: Spiko's own, and Chainlink's. */
 export const EURSAFO_NAV: Record<"spiko" | "chainlink", NavSource> = {
   spiko: {
-    name: "Spiko oracle on Arbitrum One",
+    name: "Spiko feed on Arbitrum One",
     rpcUrls: ["https://arb1.arbitrum.io/rpc", "https://arbitrum-one-rpc.publicnode.com"],
     address: "0x385d443ffa5b6fb462b988d023a5dc3b37ef1644",
   },
@@ -81,7 +82,7 @@ async function ethCall(rpcUrl: string, to: string, data: string): Promise<string
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(8_000),
   });
   const body = (await response.json()) as { result?: string; error?: { message: string } };
   if (!body.result) throw new Error(body.error?.message ?? `HTTP ${response.status}`);
@@ -96,7 +97,7 @@ export async function readPublishedNav(source: NavSource): Promise<PublishedNav>
       const [decimals] = abiWords(await ethCall(rpcUrl, source.address, DECIMALS_CALL));
       return parseLatestRound(await ethCall(rpcUrl, source.address, LATEST_ROUND_CALL), Number(decimals));
     } catch (error) {
-      failures.push(`${rpcUrl}: ${error instanceof Error ? error.message : String(error)}`);
+      failures.push(`${rpcUrl}: ${errorText(error)}`);
     }
   }
   throw new Error(`${source.name} did not answer (${failures.join("; ")})`);

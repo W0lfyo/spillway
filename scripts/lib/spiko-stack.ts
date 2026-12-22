@@ -15,6 +15,7 @@
  *
  * Not affiliated with Spiko. See `docs/decisions/0011-spiko-adapter.md`.
  */
+import { errorText } from "./errors.ts";
 import { createHash } from "node:crypto";
 import { type rpc, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient, type MethodOptions } from "@stellar/stellar-sdk/contract";
@@ -22,7 +23,7 @@ import { mockOperator, navOracle, sacFaucet, spikoAdapter, spillwayVault } from 
 import type { Actor } from "./accounts.ts";
 import { type ContractArtifact, OPERATOR_CONTRACT, SPIKO_CONTRACTS, type SpikoWasmKey } from "./artifacts.ts";
 import { connectSac, handOver, issueAsset } from "./classic.ts";
-import { EURSAFO, EURSAFO_NAV, mainnet, type PublishedNav, readPublishedNav, scaleNav, SPIKO_REDEMPTION } from "./spiko.ts";
+import { EURSAFO, EURSAFO_NAV, mainnet, MAINNET_RPC_URL, type PublishedNav, readPublishedNav, scaleNav, SPIKO_REDEMPTION } from "./spiko.ts";
 import { deployContract, deployNavFeeds, fundAsset, ONE, type StackConfig, wasmIsLive } from "./stack.ts";
 import { type Journal, send, sendOperation, uploadWasmOperation } from "./tx.ts";
 
@@ -145,34 +146,70 @@ export async function ensureSpikoBytecode(journal: Journal, uploader: Actor, log
       log(`    = Spiko's ${label} bytecode already on testnet (${hash.slice(0, 12)}…)`);
       continue;
     }
-    const bytes = await mainnet.getContractWasmByHash(Buffer.from(hash, "hex"));
+    const bytes = await mainnet.getContractWasmByHash(Buffer.from(hash, "hex")).catch((error: unknown) => {
+      const why = errorText(error);
+      throw new Error(
+        `testnet no longer has Spiko's ${label} bytecode, and it could not be read from Stellar mainnet (${MAINNET_RPC_URL}: ${why}). ` +
+          "Set STELLAR_MAINNET_RPC_URL to another public RPC.",
+      );
+    });
     if (createHash("sha256").update(bytes).digest("hex") !== hash) throw new Error(`unexpected bytecode for ${label}`);
     await sendOperation(journal, `upload Spiko's ${label} bytecode, read from mainnet`, uploader, uploadWasmOperation(Buffer.from(bytes)));
   }
 }
 
 /** eurSAFO's official NAV from its two publishers. */
-export interface OfficialNavs {
-  spiko: PublishedNav;
-  chainlink: PublishedNav;
-  /** False when a publisher could not be read and the recorded value is used instead. */
-  live: boolean;
+/** A NAV and where it was read. */
+export interface SourcedNav extends PublishedNav {
+  from: string;
 }
 
-/** eurSAFO's NAV on 2026-12-21, on both sources: used when they cannot be read. */
-const RECORDED_NAV: PublishedNav = { price: 1_020_167n, decimals: 6, updatedAt: Date.UTC(2026, 11, 21, 19, 42, 12) / 1_000 };
+export interface OfficialNavs {
+  /** For the fund's own feed: Spiko's NAV. */
+  fund: SourcedNav;
+  /** For the reference feed: Chainlink's NAV. */
+  reference: SourcedNav;
+  /** Which source did not answer and what stands in for it, to be shown. Absent when both answered. */
+  caveat?: string;
+}
 
-/** Reads eurSAFO's NAV from Spiko's own feed and from Chainlink's. */
-export async function readOfficialNavs(): Promise<OfficialNavs> {
-  try {
-    const [spiko, chainlink] = await Promise.all([
-      readPublishedNav(EURSAFO_NAV.spiko),
-      readPublishedNav(EURSAFO_NAV.chainlink),
-    ]);
-    return { spiko, chainlink, live: true };
-  } catch {
-    return { spiko: RECORDED_NAV, chainlink: RECORDED_NAV, live: false };
+/** eurSAFO's NAV on 2026-12-21, on both sources: used when neither can be read. */
+export const RECORDED_NAV: SourcedNav = {
+  price: 1_020_167n,
+  decimals: 6,
+  updatedAt: Date.UTC(2026, 11, 21, 19, 42, 12) / 1_000,
+  from: "the value recorded on 2026-12-21",
+};
+
+/**
+ * Reads eurSAFO's NAV from Spiko's own feed and from Chainlink's. When one
+ * does not answer, the other's NAV stands in for it; when neither does, the
+ * recorded one. A NAV is never made up, and `caveat` says what happened.
+ */
+export async function readOfficialNavs(read: typeof readPublishedNav = readPublishedNav): Promise<OfficialNavs> {
+  const [fund, reference] = await Promise.all(
+    [EURSAFO_NAV.spiko, EURSAFO_NAV.chainlink].map((source) =>
+      read(source).then(
+        (nav): SourcedNav => ({ ...nav, from: source.name }),
+        () => undefined,
+      ),
+    ),
+  );
+  if (fund && reference) return { fund, reference };
+  const known = fund ?? reference;
+  if (!known) {
+    return {
+      fund: RECORDED_NAV,
+      reference: RECORDED_NAV,
+      caveat: "Neither source answered. This run uses the NAV both had on 2026-12-21, recorded in the code.",
+    };
   }
+  const missing = fund ? EURSAFO_NAV.chainlink : EURSAFO_NAV.spiko;
+  return {
+    fund: known,
+    reference: known,
+    caveat: `The ${missing.name} did not answer. The ${known.from} stands in for it: in this run the second NAV confirms nothing.`,
+  };
 }
 
 /** A published NAV as our feeds store it. */
@@ -339,8 +376,8 @@ async function wireVault(
 
   const asset = fundAsset(ids);
   for (const [feed, publisher, nav, name] of [
-    [c.oracle, issuer, navs.spiko, "fund NAV feed ← Spiko's feed"],
-    [new navOracle.Client(administrator.clientOptions(ids.reference)), administrator, navs.chainlink, "reference NAV feed ← Chainlink"],
+    [c.oracle, issuer, navs.fund, `fund NAV feed ← ${navs.fund.from}`],
+    [new navOracle.Client(administrator.clientOptions(ids.reference)), administrator, navs.reference, `reference NAV feed ← ${navs.reference.from}`],
   ] as const) {
     if ((await feed.lastprice({ asset })).result) log(`    = ${name}: already published`);
     else
