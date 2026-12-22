@@ -3,6 +3,19 @@
  * no network access here, so `keeper-plan.test.ts` covers every case.
  */
 
+/**
+ * Makes a call that anyone may make. When it fails and `done` shows that
+ * someone else made it first, that is no failure: returns undefined.
+ */
+export async function orDoneByOthers<T>(call: () => Promise<T>, done: () => Promise<boolean>): Promise<T | undefined> {
+  try {
+    return await call();
+  } catch (error) {
+    if (await done()) return undefined;
+    throw error;
+  }
+}
+
 /** A desk redemption request, as the keeper needs it. Times are Unix seconds. */
 export interface DeskRequest {
   requested_at: bigint;

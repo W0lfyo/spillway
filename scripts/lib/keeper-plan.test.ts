@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adapterStep, isNewNav, redemptionStep, submissionStep, waitForMaturity } from "./keeper-plan.ts";
+import { adapterStep, isNewNav, orDoneByOthers, redemptionStep, submissionStep, waitForMaturity } from "./keeper-plan.ts";
 
 const request = { requested_at: 1_000n, ready_at: 1_060n, settled: false };
 
@@ -48,4 +48,13 @@ test("a run waits only for redemptions that mature soon", () => {
   // A real T+1 is left to a later run, and does not delay the others.
   assert.equal(waitForMaturity([1_060, 87_400], 1_000, 120), 1_060);
   assert.equal(waitForMaturity([87_400], 1_000, 120), undefined);
+});
+
+test("a call someone else made first is not a failure, any other failed call is", async () => {
+  const fails = (): Promise<number> => Promise.reject(new Error("transaction did not succeed"));
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  assert.equal(await orDoneByOthers(() => Promise.resolve(7), no), 7);
+  assert.equal(await orDoneByOthers(fails, yes), undefined);
+  await assert.rejects(orDoneByOthers(fails, no), /did not succeed/);
 });

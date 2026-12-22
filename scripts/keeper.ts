@@ -26,15 +26,15 @@
  *
  * Usage: npm run keeper [-- --force-nav]
  */
-import { errorText } from "./lib/errors.ts";
 import { mockOperator } from "@spillway/contracts";
 import { Err } from "@stellar/stellar-sdk/contract";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
 import { connectClassic, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import { say, waitUntil } from "./lib/demo.ts";
 import { type DeploymentRecord, requireDeployment } from "./lib/deployment.ts";
+import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
-import { adapterStep, isNewNav, redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
+import { adapterStep, isNewNav, orDoneByOthers, redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
 import { KEEPER_KEY, loadKeypair } from "./lib/keys.ts";
 import { explorer, ledgerTime, server } from "./lib/network.ts";
 import { EURSAFO_NAV, readPublishedNav } from "./lib/spiko.ts";
@@ -233,13 +233,28 @@ async function settleRedemptions({ journal }: Run, served: ServedVault): Promise
     const step = operator
       ? adapterStep(request, (await operator.is_paid({ id })).result, now)
       : redemptionStep(request, navAt, now);
+    // A visitor of the web app may make the same calls at the same moment.
     if (operator && step.do === "pay") {
-      const { result: paid } = await send(journal, `operator.pay(#${id})`, await operator.pay({ id }));
-      say(`    the simulated issuer burned the shares of #${id} and paid ${amount(paid, 7)} ${usd}`);
+      const paid = await orDoneByOthers(
+        async () => send(journal, `operator.pay(#${id})`, await operator.pay({ id })),
+        async () => (await operator.is_paid({ id })).result,
+      );
+      say(
+        paid
+          ? `    the simulated issuer burned the shares of #${id} and paid ${amount(paid.result, 7)} ${usd}`
+          : `    request #${id}: a visitor had it paid first`,
+      );
     }
     if (step.do === "settle" || step.do === "pay") {
-      const { result: payout } = await send(journal, `vault.settle(#${id})`, await c.vault.settle({ id }));
-      say(`    request #${id}: ${text(shares)} redeemed for ${amount(payout, 7)} ${usd}`);
+      const settled = await orDoneByOthers(
+        async () => send(journal, `vault.settle(#${id})`, await c.vault.settle({ id })),
+        async () => !(await c.vault.open_redemptions()).result.some((still) => still.id === id),
+      );
+      say(
+        settled
+          ? `    request #${id}: ${text(shares)} redeemed for ${amount(settled.result, 7)} ${usd}`
+          : `    request #${id}: a visitor collected it first`,
+      );
     } else {
       const why = step.do === "wait" ? `matures in ${step.readyAt - now}s` : "waits for a NAV published after it";
       say(`  request #${id} (${text(shares)}) ${why}`);
@@ -267,8 +282,11 @@ async function submitShares({ journal }: Run, served: ServedVault): Promise<void
     say(`  not submitted: ${(simulated as Err<{ message: string }>).unwrapErr().message}`);
     return;
   }
-  const { result: id } = await send(journal, "vault.submit_redemptions", tx);
-  say(`    desk request #${id}: ${amount(step.shares, 2, decimals)} ${fund}`);
+  const sent = await orDoneByOthers(
+    () => send(journal, "vault.submit_redemptions", tx),
+    async () => (await served.heldShares()) < held,
+  );
+  say(sent ? `    desk request #${sent.result}: ${amount(step.shares, 2, decimals)} ${fund}` : "    a visitor sent the shares first");
 }
 
 /** When each open redemption of the vault matures (Unix seconds). */
