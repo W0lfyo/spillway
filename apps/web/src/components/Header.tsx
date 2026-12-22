@@ -17,6 +17,12 @@ const TABS: { route: Route; label: string; only?: FundKey }[] = [
 export function Header({ route }: { route: Route }) {
   const { fund, signer, account, connecting, connectDemo, connectWallet, disconnect } = useApp();
   const [open, setOpen] = useState(false);
+  // The header stays when the page changes: the menu opened on one page must not cover the next.
+  const [page, setPage] = useState(route);
+  if (page !== route) {
+    setPage(route);
+    setOpen(false);
+  }
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
   const toggleTheme = (): void => {

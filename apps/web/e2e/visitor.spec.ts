@@ -72,6 +72,21 @@ test("each fund has its own vault, and the choice stays in the address and in th
   expect(errors).toEqual([]);
 });
 
+test("the account menu closes when the visitor changes page", async ({ page }) => {
+  await page.goto("#/exit?fund=deon");
+  await page.getByRole("button", { name: "Demo account", exact: true }).click();
+  const account = page.getByRole("button", { name: /^Demo G/ });
+  await account.click();
+  await expect(account).toHaveAttribute("aria-expanded", "true");
+
+  await page.getByRole("link", { name: "Provide liquidity" }).click();
+  await expect(page).toHaveURL(/#\/lp/);
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/exit/);
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+});
+
 for (const screen of ["home", "exit", "pay", "lp", "vault"]) {
   test(`the ${screen} screen fits a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
