@@ -305,11 +305,25 @@ Clone of commit `c57c95c` into an empty folder, `npm ci`, then both demos and `n
 
 | Step | Transaction |
 |---|---|
+| LP deposits 20,000 tUSD into the vault | [`9b42c6ca…`](https://stellar.expert/explorer/testnet/tx/9b42c6ca170f87bc00d63949a82eb250b22a667b1186b4d429b58ee5eaaf8d6b) |
+| holder's exit, sent now: refused on chain | [`3494e34b…`](https://stellar.expert/explorer/testnet/tx/3494e34bc319a0203ff43264984f92ef7e7eee1435b444bee68508513223702b) |
+| holder sells 5,000 dOVN to the vault (instant_exit) | [`6c0545eb…`](https://stellar.expert/explorer/testnet/tx/6c0545ebb9b8f333c2bd02d615136bfef90b6a8f4a42eb89c9507cf9f262b99b) |
+| holder sells 1,000 dOVN for its client #1042 (instant_exit to a muxed address) | [`1a2f90ae…`](https://stellar.expert/explorer/testnet/tx/1a2f90ae9b9e5a530c11b5bd110056c88949e94b40e5ba92d561ab1452630635) |
+| keeper sends the vault's dOVN to the desk (submit_redemptions) | [`82349725…`](https://stellar.expert/explorer/testnet/tx/823497255293d61fe04da74ec6c82649f6465a2efb10242fcb14d93a0db960e4) |
+| keeper collects the redemption (settle) | [`0b92ee15…`](https://stellar.expert/explorer/testnet/tx/0b92ee153a7cf06d068fa235d49f5c685c085e72a2299895594bc8aae43e4c99) |
+| LP redeems all its spLP | [`56a07670…`](https://stellar.expert/explorer/testnet/tx/56a07670d94727ef294d33f1def2b6b4d1b6464321a78e875c7eb8e4af59fcb4) |
 
 `npm run demo:classic` (33 transactions in 240 s), vault [`CDCQCABCP36YZ7DD2JI3DVNJZC6F35CRL3C74TL4W4XZNUAGANWFLXFI`](https://stellar.expert/explorer/testnet/contract/CDCQCABCP36YZ7DD2JI3DVNJZC6F35CRL3C74TL4W4XZNUAGANWFLXFI)
 
 | Step | Transaction |
 |---|---|
+| LP deposits 20,000 ctUSD into the vault | [`5ae675bd…`](https://stellar.expert/explorer/testnet/tx/5ae675bdc09b8e735e5ad173a88cf7fee23482f54393214915ae5ce8749aad04) |
+| Bob sells 5,000 dGOV to the vault (instant_exit, opens his ctUSD trustline) | [`04bb4f91…`](https://stellar.expert/explorer/testnet/tx/04bb4f91c6424ea0a8623b84a68b588b3dfbddad7b8761e5bbbc068113f0d20e) |
+| the issuer freezes Bob (desk.set_holder_authorized false) | [`85709814…`](https://stellar.expert/explorer/testnet/tx/85709814b4fddecfb2f262abc5306e217d83aa5262a7715f3c353b3857830f06) |
+| Bob's exit, sent now: refused on chain | [`e10ecd22…`](https://stellar.expert/explorer/testnet/tx/e10ecd22a9915f7e48828747a4ce66296300ffc4ec35d5fc8209cc6dd06c65a3) |
+| keeper sends the vault's dGOV to the desk (submit_redemptions) | [`244681c8…`](https://stellar.expert/explorer/testnet/tx/244681c8eaa8fb837afa5c7ee1885a76f99942a0905394d3fee19d173e5fc2b4) |
+| keeper collects the redemption (settle) | [`06a73615…`](https://stellar.expert/explorer/testnet/tx/06a7361516f8db5f397191e03564b0a21ffcffb26fd83511909c3700d10face5) |
+| LP redeems all its spLP | [`e7574f74…`](https://stellar.expert/explorer/testnet/tx/e7574f744be8c4608786522d96c3fab6a0ab1aadcd17e7cc7ca057ebac41b1bb) |
 
 ## Testnet: `npm run demo:classic` (step 8c, 2026-12-22)
 
