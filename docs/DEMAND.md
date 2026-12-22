@@ -36,7 +36,7 @@ Spiko pays eurSAFO holders ("Spiko Euro" in its [list of funds](https://docs.spi
 | EUTBL | yes | **182 of 304 (60%)** |
 | SAFO, USTBL, gbpSAFO, UKTBL, chfSAFO, eurSPKCC | no | 1 of 147 |
 
-Three things fit this reading. The funds without the service show almost none. The largest of these withdrawals is €500,238, next to a published limit of €500,000. And [Spiko's own figures](https://chainwire.org/2026/11/05/safo-becomes-the-worlds-largest-tokenized-fund-seven-months-after-launch/) of November 2026 say the same: more than 10,000 instant withdrawals since launch, more than four in ten in the evening, at night or at the weekend.
+Two things fit this reading. The funds without the service show almost none. And [Spiko's own figures](https://chainwire.org/2026/11/05/safo-becomes-the-worlds-largest-tokenized-fund-seven-months-after-launch/) of November 2026 say the same: more than 10,000 instant withdrawals since launch, more than four in ten in the evening, at night or at the weekend.
 
 For eurSAFO that week:
 
@@ -83,6 +83,7 @@ On the four business days seen in full, the eurSAFO shares issued the same day c
 
 - **That holders would pay 0.20%.** They use a service that costs about 1 basis point. RedStone, which sells such services, writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/).
 - **That they want stablecoins.** The fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets investors choose to be paid in USDC or EURC; we do not know how many do. Without a trustline, the accounts above are most likely paid in a bank account, or on another network.
+- **That every transfer counted as "started" is an instant withdrawal.** The command counts any transfer of shares from a holder to another account, redeemed later or not. On the evening of 22 December it also counted [one of €2,150,000](https://stellar.expert/explorer/public/tx/7d5a7d51a503fe5949dc27ebf9aa6d0a893507f32655bcc2e85123da5d5a8f9d), above the service's daily limit and not redeemed at that time. The 64% does not have this problem: it counts only the transfers followed by a redemption of the same amount.
 - **How long the holders of large amounts waited.** They place orders off chain. For the SAFO funds, Spiko gives a [3 pm Paris cut-off](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle/) and [access the next business day](https://docs.spiko.io/documentation/product_overview/smart_cash/funds/).
 - **A normal week.** This is one week, just before Christmas.
 

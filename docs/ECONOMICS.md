@@ -20,7 +20,9 @@ What others charge for a fast exit, as published or read in their code in Decemb
 | [Curb](https://github.com/0xdopewilly/curb) (Stellar testnet) | 4 to 34, rising with the use of its pool |
 | OpenEden TBILL | [5](https://docs.openeden.com/tbill/faq) |
 | Upshift RWA Clear | [5 to 500, set per asset](https://docs.upshift.finance/product-types/upshift-rwa-clear/pricing-and-fees) |
+| [Afterhours](https://github.com/Dotman-Bei/afterhours), by Dotman-Bei (Stellar testnet) | 10 |
 | **Spillway** | **20** (a parameter, 0 to 200) |
+| [Sluice](https://github.com/rebelchain/sluice) (Stellar testnet) | 50 to 800, by auction |
 
 So at 0.20% Spillway is at the high end for a money-market fund. The fee is a parameter, and a busy vault can live on much less: see [below](#a-lower-fee-needs-a-busier-vault).
 
