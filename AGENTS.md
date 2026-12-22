@@ -49,7 +49,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-Build the release Wasm with `npm run build:contracts` (runs `stellar contract build --out-dir deployments/wasm`); a plain `cargo build` to Wasm is refused by `soroban-sdk` 30.
+Build the release Wasm with `npm run build:contracts` (runs `stellar contract build --out-dir deployments/wasm`); a plain `cargo build` to Wasm is refused by `soroban-sdk` 30. The committed files were built on Windows with rustc 1.100.0; CI builds them again the same way and fails if one byte differs. On Linux three of the ten come out different (`mock_fund`, `redemption_desk`, `spillway_vault`).
 
 ## TypeScript
 

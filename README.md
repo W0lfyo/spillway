@@ -39,7 +39,7 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 | **Working product** | The [live app](https://w0lfyo.github.io/spillway/#/exit?fund=deon): an exit in three clicks, no wallet. `npm run demo`: 38 testnet transactions, one of them refused on purpose. Hashes: [on-chain evidence](#on-chain-evidence). |
 | **Innovation** | The vault buys from, and redeems with, a fund that runs [eurSAFO's own bytecode](#what-is-different). One contract for three kinds of fund share. What similar projects do: [the table](#what-is-different). |
 | **Market fit** | `npm run demand` reads Stellar mainnet: €144.7M redeemed from eurSAFO in one week ([DEMAND.md](docs/DEMAND.md)). What an LP has to earn: [ECONOMICS.md](docs/ECONOMICS.md). What is missing: [an issuer](#what-a-real-deployment-needs). |
-| **Code quality** | 176 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. The [security model](docs/SECURITY.md) lists the known limits; the [decisions](docs/decisions) say why. |
+| **Code quality** | 184 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. CI also rebuilds the contracts and fails if they are not, byte for byte, the ones in [`deployments/wasm`](deployments/wasm) that the live dEON vault runs. The [security model](docs/SECURITY.md) lists the known limits; the [decisions](docs/decisions) say why. |
 
 ## The problem
 
@@ -154,16 +154,17 @@ So the first step is an **issuer** that accepts the vault as a holder and offers
 Contracts need Rust (stable, target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md).
 
 ```sh
-(cd contracts && cargo test)    # 176 tests, about 3 minutes once built
+(cd contracts && cargo test)    # 184 tests, about 3 minutes once built
 npm test                        # keeper decisions, live vault addresses, web app logic and screens
 npm run check:sep57             # the same vault with a SEP-57 fund token: about 4 minutes on testnet
 npm run check:classic           # the same vault with a classic asset: about 4 minutes on testnet
 ```
 
 - **Unit and integration tests**: every guard, error and role; the vault against the whole simulated environment, for the three kinds of fund.
-- **Property tests and fuzzing** on one random model, in which the NAV stays or rises: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote. A new LP never gains from a deposit and withdrawal around someone else's exit. When the NAV falls, the LP share price falls with it: LPs carry the fund's risk.
+- **Property tests and fuzzing** on one random model, in which the NAV stays or rises: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote. A new LP never gains from a deposit and withdrawal around someone else's exit.
+- **Tests with a falling NAV**, up to the 0.50% a real prospectus allows: LPs share the loss in proportion to their shares, a withdrawal queued before the fall keeps its amount, and a larger fall stops exits.
 - **Browser test** (Playwright) against live testnet: a new visitor becomes a holder, sells to the vault and finishes the redemption. It depends on a public network, so it runs [on its own](.github/workflows/browser.yml), not on every push.
-- **[CI](.github/workflows/ci.yml)** on every push: format, lints as errors, all tests, release build, two minutes of fuzzing, web tests and build.
+- **[CI](.github/workflows/ci.yml)** on every push: format, lints as errors, all tests, release build compared with the committed Wasm, two minutes of fuzzing, web tests and build.
 
 ## Repository
 
