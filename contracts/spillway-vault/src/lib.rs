@@ -65,8 +65,8 @@
 //!
 //! - `admin` (OpenZeppelin access control): parameters, roles, unpause.
 //! - `guardian` role: may pause. A pause stops deposits and instant exits
-//!   only; LP withdrawals, claims and the keeper functions stay open, so LPs
-//!   can always get their money out.
+//!   only; LP withdrawals, claims and the keeper functions stay open. A NAV
+//!   that fails the guards does stop withdrawals while the vault holds shares.
 #![no_std]
 
 mod accounting;
