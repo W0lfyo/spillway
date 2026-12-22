@@ -39,7 +39,7 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 | **Working product** | The [live app](https://w0lfyo.github.io/spillway/#/exit?fund=deon), `npm run demo`, and the [transactions](#on-chain-evidence). |
 | **Innovation** | The vault buys from, and redeems with, a fund that runs [eurSAFO's own bytecode](#what-is-different). What similar projects do: [the table](#what-is-different). |
 | **Market fit** | `npm run demand` reads Stellar mainnet: 64% of eurSAFO's redemptions had already been paid at once by somebody ([DEMAND.md](docs/DEMAND.md)). What it costs, and when not to use us: [ECONOMICS.md](docs/ECONOMICS.md). |
-| **Code quality** | 199 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. CI also rebuilds the contracts and compares them, byte for byte, with [`deployments/wasm`](deployments/wasm). [Security model](docs/SECURITY.md), [decisions](docs/decisions). |
+| **Code quality** | 202 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. CI also rebuilds the contracts and compares them, byte for byte, with [`deployments/wasm`](deployments/wasm). [Security model](docs/SECURITY.md), [decisions](docs/decisions). |
 
 ## Who it is for
 
@@ -151,14 +151,14 @@ The keeper runs on GitHub Actions, which often skips scheduled jobs. The long-li
 Contracts need Rust (target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md). **To rebuild the committed Wasm byte for byte, use `rustc` 1.100.0 on Windows**, as CI does: on Linux some files differ.
 
 ```sh
-(cd contracts && cargo test)    # 199 tests, about 3 minutes once built
+(cd contracts && cargo test)    # 202 tests, about 3 minutes once built
 npm test                        # keeper decisions, live vault addresses, web app logic and screens
 npm run check:sep57             # the same vault with a SEP-57 fund token: about 4 minutes on testnet
 npm run check:classic           # the same vault with a classic asset: about 4 minutes on testnet
 ```
 
 - **Unit and integration tests**: every guard, error and role; the vault against the whole simulated environment, for the three kinds of fund, and with a NAV that falls by up to the 0.50% a real prospectus allows.
-- **Property tests and fuzzing** on one random model, in which the NAV stays or rises: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote.
+- **Property tests and fuzzing** on one random model, with a NAV that rises and falls: after every operation, the LPs have lost exactly the fall of the shares held and nothing else (beyond the desk's own rounding), they cannot claim more than the vault owns, and every payment equals its quote.
 - **Browser test** (Playwright) against live testnet: a new visitor becomes a holder, sells to the vault and finishes the redemption; a company without XLM pays an invoice, once. It runs [on its own](.github/workflows/browser.yml), not on every push.
 
 ## Repository

@@ -429,6 +429,19 @@ Made by `npm run deploy` next to the two others, which it left as they were. The
 
 The upload cost 3,803 XLM of testnet money. The night before, `mock_operator.wasm`, half its size, had cost 5.67. Testnet had passed its target of 7 GB of contract data in between (7.18 GB on average when we measured it), and the network then multiplies the price of storage. Throwaway Friendbot accounts paid for the upload and the extension.
 
+On 22 December 2026 in the evening, a throwaway account paid the rent of the dEON contracts in advance, until about 20 February 2027. That changes neither their code nor their state, and anyone may do it for any contract. The price of storage caps what one transaction can extend, so it took 17 of them; this is the last one for each entry:
+
+| Entry | Transaction |
+|---|---|
+| fund-pay instance: 60.0 days left | [`a04dcc95…`](https://stellar.expert/explorer/testnet/tx/a04dcc95c5a13f4c93ffdaf01bd9a7ef547c7f9b2111c561b4505adfd55531b6) |
+| fund-pay code: 60.0 days left | [`0cfe6338…`](https://stellar.expert/explorer/testnet/tx/0cfe6338b2593905ac2ebeeed6fae1aef7a63ad0608ecb07e7e519fca51d5d95) |
+| vault instance: 60.0 days left | [`c80a0a44…`](https://stellar.expert/explorer/testnet/tx/c80a0a44fe01ed8de5fe63c3e269b809a82d25b5b6329a37442b49bb8a665f72) |
+| vault code: 59.7 days left | [`5dae40c4…`](https://stellar.expert/explorer/testnet/tx/5dae40c43f7b16bcfceb94c08f443b118d554a35f8b552839f80aaff13148d04) |
+| adapter instance: 60.0 days left | [`73f2405a…`](https://stellar.expert/explorer/testnet/tx/73f2405a305b1c5fb4f104154744e65e07a060ff36f000d0386265e25be01fdf) |
+| adapter code: 60.0 days left | [`34ec274f…`](https://stellar.expert/explorer/testnet/tx/34ec274f511903976ec8bd2967a4f4aaa60a64a75be115f927957f23076ca4cb) |
+| operator instance: 60.0 days left | [`44f9c8b0…`](https://stellar.expert/explorer/testnet/tx/44f9c8b094cdf163267003248d97c0578cb318e0f7845ac8d7817b3828c08fea) |
+| operator code: 60.0 days left | [`eac3fb83…`](https://stellar.expert/explorer/testnet/tx/eac3fb83edcd765b51b1ca568e047fb17e80dc78b6c406a6a0423617d211c78e) |
+
 A full cycle, run by a new account and the keeper:
 
 | Step | Transaction |

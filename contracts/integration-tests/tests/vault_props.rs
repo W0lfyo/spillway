@@ -3,13 +3,16 @@
 //! invariants checked after every operation.
 //!
 //! Each case builds a fresh vault, runs 1 to 27 random operations, a
-//! deposit-and-redeem round trip by a new LP around an instant exit, then
-//! winds everything down.
+//! deposit-and-redeem round trip by a new LP around an instant exit, a deposit
+//! just before a new NAV, then winds everything down. The NAV rises every day
+//! in the first property, and also falls, by up to 3% a day, in the second. The
+//! third starts from a vault that owes its withdrawal queue more than it holds,
+//! a state the second one does not reach by chance.
 //! Amounts range from one raw unit (rounding edge cases) to large positions.
 //! `PROPTEST_CASES` sets the number of cases (default 48).
 
 use integration_tests::{
-    model::{Op, World, LPS},
+    model::{Op, World, LPS, MAX_FALL_BPS},
     ONE,
 };
 use proptest::prelude::*;
@@ -17,6 +20,11 @@ use proptest::prelude::*;
 /// From one raw unit up to `max_whole` whole tokens.
 fn amount(max_whole: i128) -> impl Strategy<Value = i128> {
     prop_oneof![1_i128..1_000, ONE..max_whole * ONE]
+}
+
+/// A lower NAV: mostly within the default jump guard (0.50%), sometimes above.
+fn nav_fall() -> impl Strategy<Value = Op> {
+    prop_oneof![3 => 1_i128..=50, 1 => 51..=MAX_FALL_BPS].prop_map(|bps| Op::NavFall { bps })
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -44,14 +52,60 @@ proptest! {
         ops in prop::collection::vec(op(), 1..28),
         tourist in amount(100_000),
         exit in amount(40_000),
+        rise in 0_i128..=50,
+    ) {
+        run(&ops, tourist, exit, rise);
+    }
+
+    #[test]
+    fn vault_invariants_hold_when_the_nav_falls(
+        ops in prop::collection::vec(prop_oneof![4 => op(), 1 => nav_fall()], 1..28),
+        tourist in amount(100_000),
+        exit in amount(40_000),
+        nav_move in -MAX_FALL_BPS..=50,
+    ) {
+        run(&ops, tourist, exit, nav_move);
+    }
+
+    #[test]
+    fn vault_invariants_hold_when_the_vault_is_short(
+        assets in prop::array::uniform3(20_000 * ONE..200_000 * ONE),
+        sold in 1_000 * ONE..40_000 * ONE,
+        submit in any::<bool>(),
+        bps in 30..=MAX_FALL_BPS,
+        ops in prop::collection::vec(prop_oneof![4 => op(), 1 => nav_fall()], 0..14),
+        tourist in amount(100_000),
+        exit in amount(40_000),
+        nav_move in -MAX_FALL_BPS..=50,
     ) {
         let mut world = World::new();
-        for op in &ops {
-            world.step(op);
+        for (lp, assets) in assets.into_iter().enumerate() {
+            world.step(&Op::Deposit { lp, assets });
         }
-        world.round_trip(tourist, exit);
-        world.wind_down();
+        world.step(&Op::Exit { shares: sold, sub_account: None });
+        for lp in 0..LPS {
+            world.step(&Op::Queue { lp, percent: 100 });
+        }
+        if submit {
+            world.step(&Op::Submit);
+        }
+        world.step(&Op::NavFall { bps });
+        prop_assert!(world.shortfall() > 0, "this case must start short");
+        finish(world, &ops, tourist, exit, nav_move);
     }
+}
+
+fn run(ops: &[Op], tourist: i128, exit: i128, nav_move: i128) {
+    finish(World::new(), ops, tourist, exit, nav_move);
+}
+
+fn finish(mut world: World, ops: &[Op], tourist: i128, exit: i128, nav_move: i128) {
+    for op in ops {
+        world.step(op);
+    }
+    world.round_trip(tourist, exit);
+    world.deposit_before_nav(tourist, nav_move);
+    world.wind_down();
 }
 
 /// Found by the fuzzer: an LP left with LP share dust worth less than one

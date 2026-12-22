@@ -29,6 +29,9 @@ enum RawOp {
     },
     Submit,
     NextDay,
+    NavFall {
+        bps: u16,
+    },
     Settle,
     Redeem {
         lp: u8,
@@ -46,6 +49,7 @@ struct Input {
     ops: Vec<RawOp>,
     tourist: u64,
     exit: u64,
+    nav_move: i16,
 }
 
 /// `raw` mapped into 1..=max_whole whole tokens, keeping small raw values
@@ -70,6 +74,9 @@ impl RawOp {
             },
             RawOp::Submit => Op::Submit,
             RawOp::NextDay => Op::NextDay,
+            RawOp::NavFall { bps } => Op::NavFall {
+                bps: i128::from(bps),
+            },
             RawOp::Settle => Op::Settle,
             RawOp::Redeem { lp, percent } => Op::Redeem {
                 lp: usize::from(lp),
@@ -89,6 +96,8 @@ fuzz_target!(|input: Input| {
     for raw in input.ops.iter().take(MAX_OPS) {
         world.step(&raw.to_op());
     }
-    world.round_trip(amount(input.tourist, 100_000), amount(input.exit, 40_000));
+    let tourist = amount(input.tourist, 100_000);
+    world.round_trip(tourist, amount(input.exit, 40_000));
+    world.deposit_before_nav(tourist, i128::from(input.nav_move));
     world.wind_down();
 });

@@ -1,6 +1,6 @@
-//! When the fund's NAV falls. The property tests and the fuzzer only let it
-//! rise, so the losing side is covered here: who bears the loss, what a
-//! queued withdrawal is worth, and which falls stop exits.
+//! When the fund's NAV falls, on worked examples: who bears the loss, what a
+//! queued withdrawal is worth, and which falls stop exits. Random falls run in
+//! the property tests (`vault_props.rs`) and the fuzzer.
 //!
 //! The usual fall is 0.50%, the most that Spiko's prospectus allows on a day
 //! of heavy redemptions (swing pricing, `docs/ECONOMICS.md`). It is more
@@ -93,6 +93,30 @@ fn a_withdrawal_queued_before_the_fall_leaves_the_loss_to_the_lps_who_stay() {
     assert_eq!(env.vault.claim(&request), 60_000 * ONE);
     // The LP who stayed bears all of the 150.
     assert_close(leave(&env, &small), 39_850 * ONE);
+}
+
+#[test]
+fn when_everyone_is_in_the_queue_the_last_ones_wait_and_a_newcomer_pays_the_loss() {
+    let (env, large, small, _) = after_exit();
+    let shares = |lp: &Address| env.vault.balance(lp);
+    let first = env.vault.request_withdraw(&large, &large, &shares(&large));
+    let last = env.vault.request_withdraw(&small, &small, &shares(&small));
+    let redemption = env.vault.submit_redemptions();
+    next_nav(&env, ADJUSTED);
+    env.vault.settle(&redemption);
+
+    // 100,000 owed, 99,850 left: nobody is there to bear the loss of 150.
+    assert_eq!(env.vault.queue_debt(), 100_000 * ONE);
+    assert_eq!(env.vault.total_assets(), 0);
+    assert_eq!(env.vault.claim(&first), 60_000 * ONE);
+    assert_eq!(env.vault.try_claim(&last), err(VaultError::NotClaimable));
+
+    // The next deposit pays it: a known limit (`docs/SECURITY.md`). A plain
+    // transfer of 150 to the vault would do the same at nobody's expense.
+    let newcomer = env.lp(1_000 * ONE);
+    assert_eq!(env.vault.total_assets(), 850 * ONE);
+    assert_eq!(env.vault.claim(&last), 40_000 * ONE);
+    assert_close(leave(&env, &newcomer), 850 * ONE);
 }
 
 #[test]
