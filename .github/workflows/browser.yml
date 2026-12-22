@@ -1,0 +1,35 @@
+# Drives the web app in a real browser against Stellar testnet: a visitor
+# becomes a holder, sells to the vault and finishes the redemption.
+# It depends on a public network, so it is not part of CI: it runs when the
+# test itself changes, and by hand.
+name: Browser test
+
+on:
+  push:
+    paths:
+      - "apps/web/e2e/**"
+      - ".github/workflows/browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-test
+  cancel-in-progress: true
+
+jobs:
+  visitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install one browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Drive the app
+        run: npm run test:e2e -w @spillway/web

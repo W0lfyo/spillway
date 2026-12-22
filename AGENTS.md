@@ -77,7 +77,12 @@ npm install
 npm run dev -w @spillway/web        # http://localhost:5173
 npm run test -w @spillway/web       # vitest
 npm run build -w @spillway/web      # typecheck + production build in apps/web/dist
+
+npx playwright install --only-shell chromium   # once, for the browser tests
+npm run test:e2e -w @spillway/web              # browser tests on testnet, about 2 minutes, no key needed
 ```
+
+The browser tests build the app and drive it with a throwaway demo account against the live vaults. `SPILLWAY_URL=https://w0lfyo.github.io/spillway/` makes them drive the published site instead.
 
 Vite + React + TypeScript in `apps/web`. It covers the dEON and dOVN vaults (`src/funds.ts`; the fund is part of the address, `#/exit?fund=deon`). It reads contract IDs from `deployments/testnet.json` at build time and talks to Stellar testnet from the browser. Visitors sign with a demo account (a throwaway testnet key kept in localStorage, funded by Friendbot) or with a wallet through Stellar Wallets Kit. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it on GitHub Pages.
 
