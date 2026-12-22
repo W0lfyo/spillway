@@ -1,0 +1,154 @@
+{
+  "source": "getEvents of https://mainnet.sorobanrpc.com",
+  "contract": "CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV66ZNSFEDBS",
+  "ledgers": {
+    "from": 66001110,
+    "to": 66122009
+  },
+  "period": {
+    "from": "2026-12-15T01:07:27.000Z",
+    "to": "2026-12-22T01:04:03.000Z"
+  },
+  "redemptions": 2626,
+  "accounts": 1885,
+  "days": [
+    {
+      "date": "2026-12-15",
+      "redemptions": 488
+    },
+    {
+      "date": "2026-12-16",
+      "redemptions": 524
+    },
+    {
+      "date": "2026-12-17",
+      "redemptions": 454
+    },
+    {
+      "date": "2026-12-18",
+      "redemptions": 408
+    },
+    {
+      "date": "2026-12-19",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-20",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-21",
+      "redemptions": 752
+    },
+    {
+      "date": "2026-12-22",
+      "redemptions": 0
+    }
+  ],
+  "funds": [
+    {
+      "contract": "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP",
+      "symbol": "eurSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (EUR)",
+      "supply": "180635943453866",
+      "redemptions": 2174,
+      "accounts": 1558,
+      "shares": "14182864348915",
+      "medianShares": "392092667",
+      "top10Shares": "8265126253927"
+    },
+    {
+      "contract": "CBGV2QFQBBGEQRUKUMCPO3SZOHDDYO6SCP5CH6TW7EALKVHCXTMWDDOF",
+      "symbol": "EUTBL",
+      "name": "Spiko EU T-Bills Money Market Fund",
+      "supply": "21328421968934",
+      "redemptions": 305,
+      "accounts": 236,
+      "shares": "1584697858347",
+      "medianShares": "751075681",
+      "top10Shares": "673018280008"
+    },
+    {
+      "contract": "CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX",
+      "symbol": "SAFO",
+      "name": "Spiko Amundi Overnight Swap Fund",
+      "supply": "15131094896058",
+      "redemptions": 80,
+      "accounts": 68,
+      "shares": "185316739744",
+      "medianShares": "484225389",
+      "top10Shares": "129285947412"
+    },
+    {
+      "contract": "CARUUX2FZNPH6DGJOEUFSIUQWYHNL5AVDV7PMVSHWL7OBYIBFC76F4TO",
+      "symbol": "USTBL",
+      "name": "Spiko US T-Bills Money Market Fund",
+      "supply": "3373631411271",
+      "redemptions": 26,
+      "accounts": 22,
+      "shares": "229349077786",
+      "medianShares": "581083999",
+      "top10Shares": "223554428377"
+    },
+    {
+      "contract": "CAGYRRKPFSWKM6SJOE4QAAVYMOSHMDS5WOQ4T5A2E6XNCU7LZZKUNQKP",
+      "symbol": "gbpSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (GBP)",
+      "supply": "2918174933830",
+      "redemptions": 25,
+      "accounts": 22,
+      "shares": "77845597145",
+      "medianShares": "678448407",
+      "top10Shares": "72642999403"
+    },
+    {
+      "contract": "CDT3KU6TQZNOHKNOHNAFFDQZDURVC3MSTL4ML7TUTZGNOPBZCLABP4FR",
+      "symbol": "UKTBL",
+      "name": "Spiko UK T-Bills Money Market Fund",
+      "supply": "698208226692",
+      "redemptions": 13,
+      "accounts": 12,
+      "shares": "70121650150",
+      "medianShares": "602196860",
+      "top10Shares": "70037225002"
+    },
+    {
+      "contract": "CAJD2IBSP7VO2VYJQUYJSOGPJINTUYV7MQITINXVPTIH3CCLCUENNMW4",
+      "symbol": "chfSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (CHF)",
+      "supply": "515460819291",
+      "redemptions": 2,
+      "accounts": 2,
+      "shares": "1758798547",
+      "medianShares": "299838087",
+      "top10Shares": "1758798547"
+    },
+    {
+      "contract": "CDWOB6T7SVSMMQN5V3P2OPTBAXOP7DAZHGVW3PYTZIKHVFKN6TBSXR6A",
+      "symbol": "eurSPKCC",
+      "name": "Spiko Digital Assets Cash and Carry Fund (EUR hedged)",
+      "supply": "314137870764",
+      "redemptions": 1,
+      "accounts": 1,
+      "shares": "996217362",
+      "medianShares": "996217362",
+      "top10Shares": "996217362"
+    }
+  ],
+  "eurSafoNav": {
+    "value": 1.020167,
+    "source": {
+      "name": "Spiko oracle on Arbitrum One",
+      "rpcUrls": [
+        "https://arb1.arbitrum.io/rpc",
+        "https://arbitrum-one-rpc.publicnode.com"
+      ],
+      "address": "0x385d443ffa5b6fb462b988d023a5dc3b37ef1644"
+    },
+    "updatedAt": "2026-12-21T19:42:12.000Z"
+  },
+  "lastExecution": {
+    "transaction": "5912cc40dbeefff1f89a0d2e63d99d31fdf818681a4474fd0a54d4508f5a1e83",
+    "closedAt": "2026-12-21T20:16:41Z"
+  }
+}

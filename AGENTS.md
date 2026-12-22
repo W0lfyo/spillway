@@ -21,6 +21,15 @@ The demo creates Friendbot-funded throwaway accounts, deploys its own contracts 
 
 `npm run demo:classic` does the same for a fund share that is a classic Stellar asset (`dGOV`) and a classic stablecoin (`ctUSD`): issuer flags, asset contracts, issuer accounts locked, holder approval, subscription, a transfer refused by the asset before the second holder is approved, then accepted, LP deposit, an instant exit that opens that holder's stablecoin trustline (CAP-73), the holder frozen and its exit refused by the network (`NotEligible`, a failed transaction), `submit_redemptions`, `settle`, LP `redeem`.
 
+## Demand measurement (mainnet, read-only, no key)
+
+```sh
+npm run demand                    # about 15 seconds
+npm run demand -- --json out.json # also writes the figures
+```
+
+Reads the redemption events of Spiko's funds that a public mainnet RPC still has (7 days) and adds them up. The recorded week and its limits are in `docs/DEMAND.md`.
+
 ## Contracts
 
 ```sh
@@ -76,7 +85,7 @@ Keeps the long-lived deployment usable: the vault refuses exits once either NAV 
 - `contracts/`: Cargo workspace. `spillway-vault` is the product; `mock-*`, `nav-oracle`, `redemption-desk`, `test-usd` and `sac-faucet` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`, `ClassicEnv`) and cross-contract tests.
 - `apps/web/`: the web app.
 - `packages/contracts/`: generated TypeScript clients (`@spillway/contracts`).
-- `scripts/`: `demo.ts`, `demo-classic.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
+- `scripts/`: `demo.ts`, `demo-classic.ts`, `demand.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
 - `deployments/`: `testnet.json` and the deployed Wasm.
 - `docs/`: decision records, `DEPLOYMENTS.md` (contract IDs and transaction hashes), UX mockups.
 

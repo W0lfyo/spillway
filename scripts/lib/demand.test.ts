@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { breakEvenShare, daysBetween, executedRedemptions, flowBy, flowOf, type RedemptionEvent } from "./demand.ts";
+import { abiWords, parseLatestRound, scaleNav } from "./spiko.ts";
+
+function event(stage: RedemptionEvent["stage"], holder: string, shares: bigint, salt: string, day = "18"): RedemptionEvent {
+  return { stage, token: "FUND", holder, shares, salt, closedAt: `2026-12-${day}T18:00:00Z`, txHash: salt };
+}
+
+test("a redemption counts once, when the issuer executes it", () => {
+  const executed = executedRedemptions([
+    event("INIT", "A", 10n, "a1"),
+    event("EXEC", "A", 10n, "a1"),
+    event("INIT", "A", 10n, "a2"),
+    event("CANCEL", "A", 10n, "a2"),
+    event("INIT", "B", 7n, "b1"),
+    event("EXEC", "C", 5n, "c1"),
+    event("EXEC", "C", 5n, "c1"),
+  ]);
+  assert.deepEqual(executed.map((r) => r.salt), ["a1", "c1"]);
+});
+
+test("a flow counts wallets once and finds the median and the largest", () => {
+  const flow = flowOf([event("EXEC", "A", 1n, "1"), event("EXEC", "A", 100n, "2"), event("EXEC", "B", 10n, "3")]);
+  assert.deepEqual(flow, { redemptions: 3, wallets: 2, shares: 111n, medianShares: 10n, top10Shares: 111n });
+  assert.deepEqual(flowOf([]), { redemptions: 0, wallets: 0, shares: 0n, medianShares: 0n, top10Shares: 0n });
+  const eleven = Array.from({ length: 11 }, (_, i) => event("EXEC", `W${i}`, BigInt(i + 1), `s${i}`));
+  assert.equal(flowOf(eleven).top10Shares, 65n);
+});
+
+test("flows are grouped by day", () => {
+  const byDay = flowBy([event("EXEC", "A", 1n, "1"), event("EXEC", "B", 2n, "2", "21")], (r) => r.closedAt.slice(0, 10));
+  assert.equal(byDay.get("2026-12-18")?.shares, 1n);
+  assert.equal(byDay.get("2026-12-21")?.shares, 2n);
+  assert.equal(byDay.get("2026-12-19"), undefined);
+});
+
+test("days without a redemption are listed, weekends marked", () => {
+  assert.deepEqual(daysBetween("2026-12-18T10:00:00Z", "2026-12-21T01:00:00Z"), [
+    { date: "2026-12-18", weekend: false },
+    { date: "2026-12-19", weekend: true },
+    { date: "2026-12-20", weekend: true },
+    { date: "2026-12-21", weekend: false },
+  ]);
+});
+
+test("the break-even share follows docs/ECONOMICS.md", () => {
+  // 0.20% fee and 4% yield: 7.4% of the vault in use, 740,741 a day for a vault of 10 million.
+  const share = breakEvenShare(10_000_000, 28_900_000, { fee: 0.002, fundYield: 0.04 });
+  assert.ok(Math.abs(share - 0.02563) < 0.0001, String(share));
+});
+
+const word = (value: bigint) => value.toString(16).padStart(64, "0");
+
+test("a NAV is read from latestRoundData", () => {
+  const nav = parseLatestRound(`0x${[1n, 1_020_167n, 5n, 1_797_875_375n, 1n].map(word).join("")}`, 6);
+  assert.deepEqual(nav, { price: 1_020_167n, decimals: 6, updatedAt: 1_797_875_375 });
+  assert.equal(scaleNav(nav, 7), 10_201_670n);
+  assert.equal(scaleNav(nav, 2), 102n);
+});
+
+test("an answer without a valid price is refused", () => {
+  assert.throws(() => abiWords("0x"));
+  assert.throws(() => parseLatestRound(`0x${word(1n)}`, 6), /missing words/);
+  assert.throws(() => parseLatestRound(`0x${[1n, 0n, 0n, 0n, 1n].map(word).join("")}`, 6), /no valid price/);
+  // A negative int256.
+  assert.throws(() => parseLatestRound(`0x${[1n, (1n << 256n) - 5n, 0n, 9n, 1n].map(word).join("")}`, 6), /no valid price/);
+});

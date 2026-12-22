@@ -8,6 +8,8 @@ Spillway needs a gated fund to exit from. On testnet no real tokenized money-mar
 
 Reference rules for the Spiko SAFO funds, as summarised by [RedStone (October 2026)](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/): daily dealing at NAV, T+1 settlement, a redemption gate at 10% of net assets per day.
 
+> **Correction (2026-12-22):** Spiko's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) sets that threshold at 25% of net assets for the SAFO funds; 10% is the threshold of its T-bill funds. The simulated desk keeps 10%, the stricter of the two.
+
 ## Decisions
 
 1. **NAV feed: `nav-oracle`, SEP-40 read interface.** It exposes `lastprice`, `price`, `prices`, `decimals` (7), `resolution` (one day), `base` (`USD`), `assets`. SDF's asset issuance guide warns that SEP-40 is not a generic NAV standard; we use its shape only because consumers (our vault, explorers, other protocols) already know it. The shared types live in the `sep40` crate.

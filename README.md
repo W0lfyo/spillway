@@ -29,7 +29,9 @@ Each demo creates its own accounts and contracts and prints an explorer link per
 
 ## The problem
 
-[RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B), pays out the next business day, and may defer redemptions above 10% of the fund per day.
+[RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B), pays out the next business day, and [may defer redemptions](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) above 25% of the fund.
+
+**The need can be measured.** In the week of 15 to 21 December 2026, Spiko's funds had 2,626 redemptions by 1,885 accounts on Stellar mainnet, none on the weekend. eurSAFO alone: €144.7M. A €10M vault would break even with 2.6% of that. `npm run demand` reads it again from mainnet; [`docs/DEMAND.md`](docs/DEMAND.md) says what it shows and what it does not.
 
 - **Holders** who need cash today have no buyer.
 - **Liquidity providers** cannot earn anything from that need.

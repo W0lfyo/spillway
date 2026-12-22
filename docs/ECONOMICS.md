@@ -1,6 +1,6 @@
 # Economics
 
-What an exit costs the holder, and what a liquidity provider (LP) needs to earn. These are calculations from the vault's settings, not results: on testnet the fund and its yield are simulated, and nobody has measured the demand for exits.
+What an exit costs the holder, and what a liquidity provider (LP) needs to earn. These are calculations from the vault's settings, not results: on testnet the fund and its yield are simulated. What holders really redeem on Stellar mainnet is measured in [DEMAND.md](DEMAND.md).
 
 Settings used: exit fee 0.20%, fund yield 4% a year, redemption paid one business day later (T+1), about 250 business days a year.
 
@@ -8,7 +8,7 @@ Settings used: exit fee 0.20%, fund yield 4% a year, redemption paid one busines
 
 Selling 100,000 of fund shares costs 200. That is what the shares earn in 18 days at 4% (0.20 / 4 × 365).
 
-So an exit makes sense when the cash is needed **today**: a margin call, a payment before a weekend, an opportunity that will not wait. Someone who can wait one business day should redeem with the issuer, for free. The fee is worth more when the issuer's gate defers redemptions (10% of the fund per day for Spiko's SAFO funds, [RedStone, October 2026](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)).
+So an exit makes sense when the cash is needed **today**: a margin call, a payment before a weekend, an opportunity that will not wait. Someone who can wait one business day should redeem with the issuer, for free. The fee is worth more when the issuer's gate defers redemptions, which Spiko's prospectus allows above 25% of net assets for the SAFO funds and 10% for the T-bill funds ([prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf)).
 
 ## For the LP
 
@@ -25,7 +25,7 @@ LP return per year ≈ u × 250 × 0.20%  +  u × 4%
 | 10% | 5.0% | 0.4% | 5.4% |
 | 25% | 12.5% | 1.0% | 13.5% |
 
-Below about 7% of use, an LP would do better by holding the fund directly, if the LP is eligible for it. Each unit of cash must serve about **19 exits a year** to break even. A vault of $10M therefore needs about $185M of exits a year, close to 12% of the SAFO family's $1.5B. We do not know whether that demand exists: it is the first thing to check with an issuer.
+Below about 7% of use, an LP would do better by holding the fund directly, if the LP is eligible for it. Each unit of cash must serve about **19 exits a year** to break even. A vault of €10M therefore needs about €185M of exits a year, €0.74M per business day. In the week of 15 to 21 December 2026, eurSAFO holders redeemed about €28.9M per business day, so the vault would need 2.6% of it ([DEMAND.md](DEMAND.md)). Whether those holders would pay 0.20% to be paid at once is not known: it is the first thing to check with an issuer.
 
 Exit fees are released to the LPs over the redemption delay ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)), so they go to the LPs whose money carries the shares, not to one who arrives just before a large exit.
 
