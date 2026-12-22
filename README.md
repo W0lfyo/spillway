@@ -93,10 +93,11 @@ The three demos, run on 2026-12-22. All contracts and transactions: [`docs/DEPLO
 |---|---|
 | `spillway-vault` for dOVN (the web app's) | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) |
 | `spillway-vault` for dGOV (classic asset) | [`CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU`](https://stellar.expert/explorer/testnet/contract/CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU) |
+| `spillway-vault` for dEON (eurSAFO's bytecode and NAV) | [`CCK4GDDUGO2TXCTZ6CQMND3JZ4M5VF5KCPZXLJGRG25TKQMZPJ33W7AM`](https://stellar.expert/explorer/testnet/contract/CCK4GDDUGO2TXCTZ6CQMND3JZ4M5VF5KCPZXLJGRG25TKQMZPJ33W7AM) |
 
 The dOVN vault has gone through full cycles with the simulated issuer, for example 3,700 dOVN redeemed for 3,702.83 tUSD ([`2ad86263…`](https://stellar.expert/explorer/testnet/tx/2ad86263a31674790a45bf24dcf5c516949c98460bcbcc87b74bee1b120c942a)).
 
-**Which build runs where.** The demos and the tests run the current code. The two long-lived vaults keep the builds they were deployed with ([`wasm/v1`](deployments/wasm/v1), [`wasm/v2`](deployments/wasm/v2)), so that their addresses and history stay. Those builds do not have the three improvements of [decision 0010](docs/decisions/0010-fee-release-redemption-size-weekends.md): exit fees released to LPs over time, protection of the redemption slots against dust, and a NAV age that ignores weekends.
+**Which build runs where.** The demos, the tests and the dEON vault run the current code. The dOVN and dGOV vaults keep the builds they were deployed with ([`wasm/v1`](deployments/wasm/v1), [`wasm/v2`](deployments/wasm/v2)), so that their addresses and history stay. Those builds do not have the three improvements of [decision 0010](docs/decisions/0010-fee-release-redemption-size-weekends.md): exit fees released to LPs over time, protection of the redemption slots against dust, and a NAV age that ignores weekends.
 
 ## What's real vs simulated
 
@@ -112,7 +113,7 @@ The dOVN vault has gone through full cycles with the simulated issuer, for examp
 | Redemption desk ([`redemption-desk`](contracts/redemption-desk)) | Simulated | Pays at the next NAV, at most 10% of the fund per day. T+1 is shortened to 60 seconds; no business days or cut-off times. |
 | Stablecoins tUSD ([`test-usd`](contracts/test-usd)), ctUSD and ctEUR ([`sac-faucet`](contracts/sac-faucet)) | Simulated | Faucet tokens. ctUSD and ctEUR are classic assets, as USDC and EURC are on Stellar. |
 
-The keeper runs on GitHub Actions, which often starts scheduled jobs late or skips them. The long-lived vaults therefore accept a NAV up to 7 days old instead of 26 hours ([decision 0008](docs/decisions/0008-live-nav-age.md)), and anyone can run the same redemption calls from the app's dashboard.
+The keeper runs on GitHub Actions, which often starts scheduled jobs late or skips them. The three long-lived vaults therefore accept a NAV up to 7 days old instead of 26 hours ([decision 0008](docs/decisions/0008-live-nav-age.md)), and anyone can run the same redemption calls from the app's dashboard.
 
 ## What a real deployment needs
 

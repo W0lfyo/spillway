@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { redemptionStep, submissionStep, waitForMaturity } from "./keeper-plan.ts";
+import { adapterStep, isNewNav, redemptionStep, submissionStep, waitForMaturity } from "./keeper-plan.ts";
 
 const request = { requested_at: 1_000n, ready_at: 1_060n, settled: false };
 
@@ -18,6 +18,19 @@ test("a mature redemption needs a NAV published after the request", () => {
 
 test("a request someone else settled at the desk is collected at once", () => {
   assert.deepEqual(redemptionStep({ ...request, settled: true }, undefined, 0), { do: "settle" });
+});
+
+test("a redemption behind an adapter is paid once due, then collected", () => {
+  assert.deepEqual(adapterStep(request, false, 1_059), { do: "wait", readyAt: 1_060 });
+  assert.deepEqual(adapterStep(request, false, 1_060), { do: "pay" });
+  assert.deepEqual(adapterStep(request, true, 1_060), { do: "settle" });
+});
+
+test("only a NAV published since the last copy is copied", () => {
+  assert.equal(isNewNav(1_000, undefined), true);
+  assert.equal(isNewNav(1_001, 1_000), true);
+  assert.equal(isNewNav(1_000, 1_000), false);
+  assert.equal(isNewNav(999, 1_000), false);
 });
 
 test("shares go to the desk up to its daily gate", () => {

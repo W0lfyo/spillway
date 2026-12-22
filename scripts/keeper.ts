@@ -3,18 +3,19 @@
  * running: `npm run keeper`. CI runs it on a schedule
  * (`.github/workflows/keeper.yml`); anyone can run it by hand.
  *
- * It serves the two vaults of the deployment: the main one (dOVN, used by
- * the web app) and the classic-asset one (dGOV). One run completes a whole
- * redemption cycle:
- *   1. publishes the fund's next simulated NAV (4% yearly yield, accrued
- *      since the last NAV) on each NAV feed whose last NAV is older than
- *      `NAV_REFRESH_SECONDS`. There are two: the fund's own feed and the
- *      reference feed the vault checks it against. On a real fund two
- *      different parties publish them (the issuer, and for example the fund
- *      administrator); on this deployment both are simulated, and the keeper
- *      key holds the two feeds' `publisher` role and nothing else;
+ * It serves the three vaults of the deployment: the main one (dOVN), the
+ * classic-asset one (dGOV) and the one of the fund that runs Spiko's bytecode
+ * (dEON). One run completes a whole redemption cycle:
+ *   1. publishes the NAV on the two feeds of each vault: the fund's own, and
+ *      the reference feed the vault checks it against. For dOVN and dGOV the
+ *      NAV is simulated (4% yearly yield, accrued since the last one, when it
+ *      is older than `NAV_REFRESH_SECONDS`). For dEON it is eurSAFO's
+ *      official NAV, copied from Spiko's feed (Arbitrum One) and from
+ *      Chainlink's (Ethereum) when they have a new one. The keeper key holds
+ *      the feeds' `publisher` role and nothing else;
  *   2. settles every redemption the desk can pay, and sends the fund shares
- *      the vault bought to the desk, within the desk's daily gate;
+ *      the vault bought to the desk, within the desk's daily gate. For dEON,
+ *      it first asks the simulated operator to pay (`mock-operator`);
  *   3. waits for the redemptions that mature within `MAX_WAIT_SECONDS` (T+1
  *      is one minute on this deployment), publishes the NAV they are priced
  *      at, and settles them.
@@ -25,15 +26,18 @@
  *
  * Usage: npm run keeper [-- --force-nav]
  */
+import { mockOperator } from "@spillway/contracts";
 import { Err } from "@stellar/stellar-sdk/contract";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
 import { connectClassic, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import { say, waitUntil } from "./lib/demo.ts";
 import { type DeploymentRecord, requireDeployment } from "./lib/deployment.ts";
 import { amount, heading } from "./lib/format.ts";
-import { redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
+import { adapterStep, isNewNav, redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
 import { KEEPER_KEY, loadKeypair } from "./lib/keys.ts";
 import { explorer, ledgerTime, server } from "./lib/network.ts";
+import { EURSAFO_NAV, readPublishedNav } from "./lib/spiko.ts";
+import * as spiko from "./lib/spiko-stack.ts";
 import { connect, type Contracts, DEFAULT_FUND_APY_BPS, fundAsset, NAV_FEEDS } from "./lib/stack.ts";
 import { Journal, send } from "./lib/tx.ts";
 
@@ -48,9 +52,15 @@ interface ServedVault {
   fund: string;
   usd: string;
   ids: { fund: string; vault: string };
-  contracts: Pick<Contracts, "oracle" | "reference" | "desk" | "vault">;
+  contracts: Pick<Contracts, "oracle" | "reference" | "vault"> & {
+    desk: Pick<Contracts["desk"], "request" | "gate_remaining">;
+  };
+  /** Decimals of the fund share. */
+  decimals: number;
   /** The fund shares the vault holds. */
   heldShares: () => Promise<bigint>;
+  /** The operator that pays redemptions, for a fund behind an adapter. */
+  operator?: Pick<mockOperator.Client, "is_paid" | "pay">;
 }
 
 /** What every step needs: who signs, at which yield the NAV accrues, and the journal. */
@@ -120,6 +130,7 @@ async function servedVaults(deployment: DeploymentRecord, keeper: Actor): Promis
       usd: "tUSD",
       ids,
       contracts: dovn,
+      decimals: 7,
       heldShares: async () => (await dovn.fund.balance({ account: ids.vault })).result,
     },
   ];
@@ -131,14 +142,58 @@ async function servedVaults(deployment: DeploymentRecord, keeper: Actor): Promis
       usd: STABLECOIN_CODE,
       ids: classicIds,
       contracts: classic,
+      decimals: 7,
       heldShares: async () => (await classic.fund.balance({ id: classicIds.vault })).result,
+    });
+  }
+  if (deployment.spiko) {
+    const spikoIds = deployment.spiko.contracts;
+    const [ours, { fund }] = await Promise.all([spiko.connectOurs(spikoIds, keeper), spiko.connectSpiko(spikoIds, keeper)]);
+    vaults.push({
+      fund: spiko.FUND_CODE,
+      usd: spiko.STABLECOIN_CODE,
+      ids: spikoIds,
+      contracts: { ...ours, desk: ours.adapter },
+      decimals: spiko.SHARE_DECIMALS,
+      heldShares: async () => (await fund.balance({ account: spikoIds.vault })).result,
+      operator: new mockOperator.Client(keeper.clientOptions(spikoIds.operator)),
     });
   }
   return vaults;
 }
 
-/** Publishes the next NAV on each feed whose last one is at least `maxAge` seconds old. */
-async function publishNavs(run: Run, { fund, ids, contracts }: ServedVault, maxAge: number): Promise<void> {
+/** Copies eurSAFO's official NAV to the two feeds, each from its own source, when the source has a new one. */
+async function copyNavs(run: Run, { fund, ids, contracts }: ServedVault): Promise<void> {
+  const asset = fundAsset(ids);
+  say(`  ${fund} NAV (eurSAFO's official one, copied from its two public feeds)`);
+  for (const [key, source] of [
+    ["oracle", EURSAFO_NAV.spiko],
+    ["reference", EURSAFO_NAV.chainlink],
+  ] as const) {
+    const feed = contracts[key];
+    const last = (await feed.lastprice({ asset })).result;
+    let nav;
+    try {
+      nav = await readPublishedNav(source);
+    } catch (error) {
+      // The next run tries again; meanwhile the vault's NAV age limit applies.
+      say(`  ! ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    say(`  ${source.name}: ${amount(nav.price, 6, nav.decimals)}, published ${new Date(nav.updatedAt * 1_000).toISOString()}`);
+    if (!isNewNav(nav.updatedAt, last ? Number(last.timestamp) : undefined)) continue;
+    await send(
+      run.journal,
+      `${key}.publish(${fund} ${amount(nav.price, 6, nav.decimals)}, from ${source.name})`,
+      await feed.publish({ asset, price: spiko.feedNav(nav), publisher: run.publisher }),
+    );
+  }
+}
+
+/** Publishes the next simulated NAV on each feed whose last one is at least `maxAge` seconds old. */
+async function publishNavs(run: Run, served: ServedVault, maxAge: number): Promise<void> {
+  if (served.operator) return copyNavs(run, served);
+  const { fund, ids, contracts } = served;
   const asset = fundAsset(ids);
   say(`  ${fund} NAV (simulated: the fund's own feed and the reference feed)`);
   for (const { key, name } of NAV_FEEDS) {
@@ -158,7 +213,9 @@ async function publishNavs(run: Run, { fund, ids, contracts }: ServedVault, maxA
 }
 
 /** Collects every open redemption the desk can pay now. */
-async function settleRedemptions({ journal }: Run, { fund, usd, ids, contracts: c }: ServedVault): Promise<void> {
+async function settleRedemptions({ journal }: Run, served: ServedVault): Promise<void> {
+  const { fund, usd, ids, contracts: c, decimals, operator } = served;
+  const text = (shares: bigint) => `${amount(shares, 2, decimals)} ${fund}`;
   const [now, nav, open] = await Promise.all([
     ledgerTime(),
     c.oracle.lastprice({ asset: fundAsset(ids) }),
@@ -172,20 +229,26 @@ async function settleRedemptions({ journal }: Run, { fund, usd, ids, contracts: 
       say(`  ! request #${id} is unknown to the desk`);
       continue;
     }
-    const step = redemptionStep(request, navAt, now);
-    if (step.do === "settle") {
+    const step = operator
+      ? adapterStep(request, (await operator.is_paid({ id })).result, now)
+      : redemptionStep(request, navAt, now);
+    if (operator && step.do === "pay") {
+      const { result: paid } = await send(journal, `operator.pay(#${id})`, await operator.pay({ id }));
+      say(`    the simulated issuer burned the shares of #${id} and paid ${amount(paid, 7)} ${usd}`);
+    }
+    if (step.do === "settle" || step.do === "pay") {
       const { result: payout } = await send(journal, `vault.settle(#${id})`, await c.vault.settle({ id }));
-      say(`    request #${id}: ${amount(shares)} ${fund} redeemed for ${amount(payout, 7)} ${usd}`);
+      say(`    request #${id}: ${text(shares)} redeemed for ${amount(payout, 7)} ${usd}`);
     } else {
       const why = step.do === "wait" ? `matures in ${step.readyAt - now}s` : "waits for a NAV published after it";
-      say(`  request #${id} (${amount(shares)} ${fund}) ${why}`);
+      say(`  request #${id} (${text(shares)}) ${why}`);
     }
   }
 }
 
 /** Sends the fund shares the vault holds to the desk, within today's gate. */
 async function submitShares({ journal }: Run, served: ServedVault): Promise<void> {
-  const { fund, contracts: c } = served;
+  const { fund, contracts: c, decimals } = served;
   const held = await served.heldShares();
   const step = submissionStep(held, (await c.desk.gate_remaining()).result);
   if (step.do === "nothing-held") {
@@ -193,7 +256,7 @@ async function submitShares({ journal }: Run, served: ServedVault): Promise<void
     return;
   }
   if (step.do === "gate-used") {
-    say(`  the vault holds ${amount(held)} ${fund}, but the desk's daily gate is used up until 00:00 UTC`);
+    say(`  the vault holds ${amount(held, 2, decimals)} ${fund}, but the desk's daily gate is used up until 00:00 UTC`);
     return;
   }
   const tx = await c.vault.submit_redemptions();
@@ -204,7 +267,7 @@ async function submitShares({ journal }: Run, served: ServedVault): Promise<void
     return;
   }
   const { result: id } = await send(journal, "vault.submit_redemptions", tx);
-  say(`    desk request #${id}: ${amount(step.shares)} ${fund}`);
+  say(`    desk request #${id}: ${amount(step.shares, 2, decimals)} ${fund}`);
 }
 
 /** When each open redemption of the vault matures (Unix seconds). */
@@ -214,7 +277,7 @@ async function openReadyTimes({ contracts: c }: ServedVault): Promise<number[]> 
   return requests.flatMap((request) => (request ? [Number(request.ready_at)] : []));
 }
 
-async function report({ fund, usd, contracts: c }: ServedVault): Promise<void> {
+async function report({ fund, usd, contracts: c, decimals }: ServedVault): Promise<void> {
   const [total, free, exposure] = await Promise.all([
     c.vault.total_assets(),
     c.vault.free_liquidity(),
@@ -223,7 +286,7 @@ async function report({ fund, usd, contracts: c }: ServedVault): Promise<void> {
   say(heading(`${fund} vault after this run`));
   say(`  total assets   ${amount(total.result)} ${usd}`);
   say(`  free liquidity ${amount(free.result)} ${usd}`);
-  say(`  fund exposure  ${amount(exposure.result)} ${fund} (held or at the desk)`);
+  say(`  fund exposure  ${amount(exposure.result, 2, decimals)} ${fund} (held or at the desk)`);
 }
 
 main().catch((error: unknown) => {

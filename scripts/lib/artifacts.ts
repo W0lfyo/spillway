@@ -10,7 +10,9 @@
  * `7f2505e`) and `deployments/wasm/v2/` (classic-asset stack, commit
  * `d79e936`). A contract's address depends on its Wasm hash, so
  * `npm run deploy` uses these instead of replacing the live contracts. The
- * demos deploy the current builds.
+ * demos deploy the current builds, and so does the third long-lived stack
+ * (the Spiko-type one): before a new build, pin its files the same way
+ * (`stack.test.ts` fails otherwise).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -33,7 +35,7 @@ export interface ContractArtifact<Key extends string = string> {
   /** Wasm file name in `deployments/wasm`. */
   wasm: string;
   /** The older build this contract runs in the long-lived deployment, when it differs from `wasm`. */
-  pinnedWasm?: string;
+  pinnedWasm?: string | undefined;
   /** Generated client module in `packages/contracts/src`. */
   module: string;
   /** Namespace the client is exported under by `@spillway/contracts`. */
@@ -158,7 +160,7 @@ export const SPIKO_CONTRACTS: readonly ContractArtifact<SpikoWasmKey>[] = [
     namespace: "spikoAdapter",
     simulated: false,
   },
-  contractArtifact("vault"),
+  { ...contractArtifact("vault"), pinnedWasm: undefined },
 ];
 
 /**

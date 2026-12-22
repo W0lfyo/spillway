@@ -31,6 +31,30 @@ export function redemptionStep(request: DeskRequest, navAt: number | undefined, 
   return { do: "settle" };
 }
 
+/** What the keeper can do now with a redemption sent through an issuer's adapter. */
+export type AdapterStep = { do: "wait"; readyAt: number } | { do: "pay" } | { do: "settle" };
+
+/**
+ * The next step for a redemption behind an adapter. The simulated operator
+ * pays it once it is due (`paid` tells whether it did), then the vault
+ * collects the payment.
+ */
+export function adapterStep(request: DeskRequest, paid: boolean, now: number): AdapterStep {
+  if (paid) return { do: "settle" };
+  const readyAt = Number(request.ready_at);
+  return now < readyAt ? { do: "wait", readyAt } : { do: "pay" };
+}
+
+/**
+ * Whether to copy a NAV its source published at `sourceAt` to our feed, whose
+ * last price is from `copiedAt`. An unchanged NAV is not copied again: our
+ * feed's age then shows how old the source's NAV is, and the vault stops
+ * exits when the source stops.
+ */
+export function isNewNav(sourceAt: number, copiedAt: number | undefined): boolean {
+  return copiedAt === undefined || sourceAt > copiedAt;
+}
+
 /** What the keeper does with the fund shares the vault holds. */
 export type SubmissionStep = { do: "nothing-held" } | { do: "gate-used" } | { do: "submit"; shares: bigint };
 

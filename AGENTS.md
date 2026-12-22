@@ -61,7 +61,7 @@ npm test            # script tests (node:test), then web app tests (Vitest)
 npm run deploy
 ```
 
-Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN, used by the web app) and the classic-asset stack (`classic` section). Their vaults and desks keep the pinned builds of `deployments/wasm/v1` and `deployments/wasm/v2`; the demos deploy the current builds of `deployments/wasm`.
+Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN, used by the web app) the classic-asset stack (`classic` section) and the Spiko-type stack (dEON, `spiko` section). The vaults and desks of the first two keep the pinned builds of `deployments/wasm/v1` and `deployments/wasm/v2`; the third and the demos run the current builds of `deployments/wasm`. It also restores or extends contract entries that have less than 35 days to live (`scripts/lib/ttl.ts`).
 
 ## Web app
 
@@ -77,9 +77,11 @@ Vite + React + TypeScript in `apps/web`. It reads contract IDs from `deployments
 ## Keeper
 
 ```sh
-npm run keeper                   # for both vaults: publish each NAV older than 20 min, submit, wait a minute, settle
-npm run keeper -- --force-nav    # publish both NAVs whatever their age
+npm run keeper                   # for the three vaults: publish the NAVs, submit, wait a minute, settle
+npm run keeper -- --force-nav    # publish the simulated NAVs whatever their age
 ```
+
+The NAVs of dOVN and dGOV are simulated and published when older than 20 minutes. The NAV of dEON is eurSAFO's official one, copied from Arbitrum One and Ethereum (public RPCs) when there is a new one; its redemptions are paid by the `mock-operator` contract, which the keeper calls first.
 
 Keeps the long-lived deployment usable: the vault refuses exits once either NAV feed (the fund's own and the reference feed) is older than `max_nav_age` (7 days on the long-lived deployment, 26 hours in the tests and the demo). Needs a key with the `publisher` role of both feeds: `SPILLWAY_KEEPER_SECRET`, or a Stellar CLI identity named by `SPILLWAY_KEEPER` (default `spillway-keeper`). `npm run deploy` grants the role to that key when it finds one. [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml) schedules it every 10 minutes (GitHub delays or skips many scheduled runs) with the `SPILLWAY_KEEPER_SECRET` repository secret, and skips the run when the secret is not set.
 

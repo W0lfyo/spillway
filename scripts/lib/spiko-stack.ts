@@ -8,7 +8,9 @@
  *   its hash. Nothing is copied into this repository. The fund is ours
  *   (`dEON`, SIMULATED): it is not eurSAFO and has no assets.
  * - `issuer` plays Spiko's part with its own key: it approves holders,
- *   issues shares, executes redemptions and pays them.
+ *   issues shares, executes redemptions and pays them. In the long-lived
+ *   deployment a contract does it (`mock-operator`), so that the web app's
+ *   visitors need nobody's key.
  * - `ctEUR` (SIMULATED) is a classic stablecoin, as EURC is on Stellar.
  *
  * Not affiliated with Spiko. See `docs/decisions/0011-spiko-adapter.md`.
@@ -16,12 +18,12 @@
 import { createHash } from "node:crypto";
 import { type rpc, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient, type MethodOptions } from "@stellar/stellar-sdk/contract";
-import { navOracle, sacFaucet, spikoAdapter, spillwayVault } from "@spillway/contracts";
+import { mockOperator, navOracle, sacFaucet, spikoAdapter, spillwayVault } from "@spillway/contracts";
 import type { Actor } from "./accounts.ts";
-import { type ContractArtifact, SPIKO_CONTRACTS, type SpikoWasmKey } from "./artifacts.ts";
+import { type ContractArtifact, OPERATOR_CONTRACT, SPIKO_CONTRACTS, type SpikoWasmKey } from "./artifacts.ts";
 import { connectSac, handOver, issueAsset } from "./classic.ts";
 import { EURSAFO, EURSAFO_NAV, mainnet, type PublishedNav, readPublishedNav, scaleNav, SPIKO_REDEMPTION } from "./spiko.ts";
-import { deployContract, deployNavFeeds, fundAsset, type StackConfig, wasmIsLive } from "./stack.ts";
+import { deployContract, deployNavFeeds, fundAsset, ONE, type StackConfig, wasmIsLive } from "./stack.ts";
 import { type Journal, send, sendOperation, uploadWasmOperation } from "./tx.ts";
 
 export const FUND_CODE = "dEON";
@@ -66,6 +68,8 @@ export const SPIKO_BYTECODE: Record<SpikoBytecodeKey, { label: string; hash: str
 
 /** Contract IDs of a Spiko-type stack. */
 export type SpikoIds = Record<SpikoWasmKey | SpikoBytecodeKey | "eur", string>;
+/** The same, plus the contract that plays the issuer's operator. */
+export type LiveSpikoIds = SpikoIds & { operator: string };
 
 type Call<Args, Result> = (args: Args, options?: MethodOptions) => Promise<AssembledTransaction<Result>>;
 
@@ -260,6 +264,63 @@ async function wireFund(journal: Journal, issuer: Actor, ids: SpikoIds, log: (li
     journal,
     "issuer approves the redemption contract, the adapter and the vault as holders",
     await roles.grant_role_batch({ caller, users: [ids.redemption, ids.adapter, ids.vault], role: ROLE.holder }),
+  );
+}
+
+/**
+ * Adds `mock-operator` to a stack: anyone can then become a holder with test
+ * shares (`join`) and have the vault's redemptions paid (`pay`).
+ */
+export async function deployOperator(
+  journal: Journal,
+  issuer: Actor,
+  ids: SpikoIds,
+  wasmHash: string,
+  log = console.log,
+): Promise<string> {
+  const config: mockOperator.OperatorConfig = {
+    fund: ids.fund,
+    permission_manager: ids.roles,
+    redemption: ids.redemption,
+    adapter: ids.adapter,
+    stablecoin: ids.eur,
+    faucet: ids.faucet,
+  };
+  const operator = await deployContract(journal, issuer, OPERATOR_CONTRACT, wasmHash, { config }, log);
+  const { roles } = await connectSpiko(ids, issuer);
+  for (const role of [ROLE.approver, ROLE.minter, ROLE.executor]) {
+    if (typeof (await roles.has_role({ account: operator, role })).result === "number") {
+      log(`    = operator has the role ${role}: already done`);
+      continue;
+    }
+    await send(
+      journal,
+      `grant_role(operator, ${role})`,
+      await roles.grant_role({ caller: issuer.address, account: operator, role }),
+    );
+  }
+  return operator;
+}
+
+/** Makes `lp` the vault's first LP with `assets` from the faucet. Skipped when the vault has assets. */
+export async function seedLiquidity(
+  journal: Journal,
+  lp: Actor,
+  ids: SpikoIds,
+  assets: bigint,
+  log = console.log,
+): Promise<void> {
+  const { faucet, vault } = await connectOurs(ids, lp);
+  if ((await vault.total_assets()).result > 0n) {
+    log("    = first LP deposit: already done");
+    return;
+  }
+  const text = `${assets / ONE} ${STABLECOIN_CODE}`;
+  await send(journal, `faucet: ${text} to ${lp.name}`, await faucet.faucet({ to: lp.address, amount: assets }));
+  await send(
+    journal,
+    `first LP deposit: ${text}`,
+    await vault.deposit({ assets, receiver: lp.address, from: lp.address, operator: lp.address }),
   );
 }
 

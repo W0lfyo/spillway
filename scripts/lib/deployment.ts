@@ -4,8 +4,9 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { TESTNET_DEPLOYMENT } from "./artifacts.ts";
-import type { ClassicWasmKey } from "./artifacts.ts";
+import type { ClassicWasmKey, SpikoWasmKey } from "./artifacts.ts";
 import type { ClassicStack } from "./classic.ts";
+import type { LiveSpikoIds, SpikoBytecodeKey } from "./spiko-stack.ts";
 import type { ContractIds, WasmHashes } from "./stack.ts";
 
 /** Transactions sent by `npm run deploy`, oldest first. */
@@ -14,6 +15,13 @@ type DeploymentTransactions = { label: string; hash: string }[];
 /** The classic-asset stack (`lib/classic.ts`), deployed next to the main one with the same admin and settings. */
 export interface ClassicRecord extends ClassicStack {
   wasm: Record<ClassicWasmKey, string>;
+  transactions: DeploymentTransactions;
+}
+
+/** The Spiko-type stack (`lib/spiko-stack.ts`): the fund runs Spiko's bytecode, a contract plays its operator. */
+export interface SpikoRecord {
+  contracts: LiveSpikoIds;
+  wasm: Record<SpikoWasmKey | SpikoBytecodeKey | "operator", string>;
   transactions: DeploymentTransactions;
 }
 
@@ -39,6 +47,7 @@ export interface DeploymentRecord {
   contracts: ContractIds;
   transactions: DeploymentTransactions;
   classic?: ClassicRecord;
+  spiko?: SpikoRecord;
 }
 
 export function readDeployment(): DeploymentRecord | undefined {

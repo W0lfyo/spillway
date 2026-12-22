@@ -160,6 +160,23 @@ export async function sendOperation(
   return submit(journal, label, source, await server.prepareTransaction(built));
 }
 
+/** Sends an operation on the ledger entries listed in `footprint` (restoring or extending them). */
+export async function sendFootprint(
+  journal: Journal,
+  label: string,
+  source: Actor,
+  operation: xdr.Operation,
+  footprint: xdr.SorobanTransactionData,
+): Promise<TxRecord> {
+  const account = await server.getAccount(source.address);
+  const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
+    .addOperation(operation)
+    .setSorobanData(footprint)
+    .setTimeout(60)
+    .build();
+  return submit(journal, label, source, await server.prepareTransaction(built));
+}
+
 /**
  * Sends a transaction made of classic operations (account settings, for
  * example), which need no simulation.

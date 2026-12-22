@@ -358,13 +358,12 @@ export async function wireNavFeeds(
 export async function grantPublisher(
   journal: Journal,
   issuer: Actor,
-  ids: ContractIds,
+  ids: NavFeedIds,
   keeper: string,
   log = console.log,
 ): Promise<void> {
-  const c = connect(ids, issuer);
   for (const { key, name } of NAV_FEEDS) {
-    const feed = c[key];
+    const feed = new navOracle.Client(issuer.clientOptions(ids[key]));
     if ((await feed.has_role({ account: keeper, role: PUBLISHER_ROLE })).result !== null) {
       log(`    = keeper publishes the ${name}: already done`);
       continue;
