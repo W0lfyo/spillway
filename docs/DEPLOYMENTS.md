@@ -8,9 +8,144 @@ The dOVN vault and desk of the long-lived deployment run the builds kept in [`de
 
 **Names of the runs.** Until 2026-12-22 the demo on eurSAFO's bytecode was `npm run demo:spiko`, the SEP-57 run was `npm run demo` and the classic-asset run was `npm run demo:classic`. They are now `npm run demo`, `npm run check:sep57` and `npm run check:classic`. The records below keep the names of their day.
 
+## Testnet: new dEON vault with the corrected adapter (2026-12-22, 22:02 UTC)
+
+`npm run deploy`, run again after the correction of [decision 0011](decisions/0011-spiko-adapter.md). The vault and the simulated operator name the adapter when they are created, and `fund-pay` names the vault, so all four are new. The fund `dEON`, its roles and redemption contracts, ctEUR, the faucet and the two NAV feeds are those of the [first deployment](#testnet-long-lived-spiko-type-deployment-2026-12-22), and the dOVN and dGOV vaults did not change. The vault and `fund-pay` run the same builds as before.
+
+| Contract | ID | Wasm hash |
+|---|---|---|
+| `spiko-adapter` | [`CCWBJY32I2SZ73U4GX2YHQT5ZW47LFF6QFIHBUMFCFF5YDKNPZEXSW5D`](https://stellar.expert/explorer/testnet/contract/CCWBJY32I2SZ73U4GX2YHQT5ZW47LFF6QFIHBUMFCFF5YDKNPZEXSW5D) | `dfd81618d3c4ce76298479402d68302ae0bc0fd814e2e69fd3f16fda27c9fdbf` |
+| `spillway-vault` | [`CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ`](https://stellar.expert/explorer/testnet/contract/CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ) | `8bb51e9e69e411666b2c86c0ad79e2ac8d5d7afbaee9054183a46ac3ff57e1c3` |
+| `fund-pay` | [`CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR`](https://stellar.expert/explorer/testnet/contract/CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR) | `a5d6101b1610b93e954f987888a060c50fc813e9634b385c725ffe0a6420fa1d` |
+| `mock-operator` | [`CDYR3L2ZIS4HUVSVB55675TLJWVA5CNQ223IYDU7RBO2QFQ5G23NWRZC`](https://stellar.expert/explorer/testnet/contract/CDYR3L2ZIS4HUVSVB55675TLJWVA5CNQ223IYDU7RBO2QFQ5G23NWRZC) | `afceb6a0be8b3936132c2607af18ec4957bded33b5ab160263ee8c90fdbf93b6` |
+
+The first vault, [`CCK4GDDU…`](https://stellar.expert/explorer/testnet/contract/CCK4GDDUGO2TXCTZ6CQMND3JZ4M5VF5KCPZXLJGRG25TKQMZPJ33W7AM), stays on testnet with its history, its test tokens and its first adapter. It had no redemption open and no fund shares when it was replaced.
+
+| Step | Transaction |
+|---|---|
+| upload mock_operator.wasm | [`a6157e05…`](https://stellar.expert/explorer/testnet/tx/a6157e053f8f0186618139c6e6d2980c097211a6fb38f5ff3608a3eb5d173f07) |
+| deploy spiko-adapter → CCWBJY32I2SZ73U4GX2YHQT5ZW47LFF6QFIHBUMFCFF5YDKNPZEXSW5D | [`e8996d64…`](https://stellar.expert/explorer/testnet/tx/e8996d64a0af43b85e3db69e55ede163b6b0bed57e3683f00ea9466187d5fcdf) |
+| deploy spillway-vault → CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ | [`6005a91c…`](https://stellar.expert/explorer/testnet/tx/6005a91cdd55cabb0c5dcea72a6808fa265dc719b9df7bd9513eecf0c1f6a3f4) |
+| token.set_permission_manager | [`5d0c3bfb…`](https://stellar.expert/explorer/testnet/tx/5d0c3bfbfab6da640c928c216ffd119ba728c33114fe6a552b257d461a00ace9) |
+| token.set_redemption | [`c7205436…`](https://stellar.expert/explorer/testnet/tx/c7205436028754d0976e1a32ac558b85b2d7358c1bcba99268061e1be04d11fe) |
+| redemption.set_permission_manager | [`9d86e203…`](https://stellar.expert/explorer/testnet/tx/9d86e20363b42b8f200202cdb83ef122b8dde795ce4da0bce91a2c935b6f38c1) |
+| redemption.add_token | [`5f57deca…`](https://stellar.expert/explorer/testnet/tx/5f57deca0862156c0d74394c30e5798a9430a949c6829a56b02134dd32956f94) |
+| grant_role(redemption contract, BURNER) | [`30db6c2e…`](https://stellar.expert/explorer/testnet/tx/30db6c2e88890c8eac3c81148c34acc2c29035cf60b173f78a51b1d885c4fe75) |
+| grant_role(issuer, WLISTER) | [`26d5d87e…`](https://stellar.expert/explorer/testnet/tx/26d5d87e3cf5db0f7db122287900d3a55f5e8f06c3933c0609e77ef80d29a3e4) |
+| grant_role(issuer, MINTER) | [`8b536519…`](https://stellar.expert/explorer/testnet/tx/8b53651918bf39f0eae7a13de4372232f0f01af55aeedf1631514e1bec2239fb) |
+| grant_role(issuer, REXECUTOR) | [`a4892a7f…`](https://stellar.expert/explorer/testnet/tx/a4892a7fbe0d1d1a636c867709d08a280556fce0d73828e4c642b9f05b7fc72d) |
+| issuer approves the redemption contract, the adapter and the vault as holders | [`233b313c…`](https://stellar.expert/explorer/testnet/tx/233b313c5ace37ede867eeb9acb99934bd3a5780cd672c3739db703537349caf) |
+| adapter.set_vault(vault) | [`f3aed3ad…`](https://stellar.expert/explorer/testnet/tx/f3aed3ade3f23207229e2beecd2fe869b8786b8cb9025430803ac90eb3e6936c) |
+| vault.set_reference_feed(reference) | [`b90bf9d0…`](https://stellar.expert/explorer/testnet/tx/b90bf9d083af4d359b53c874fe8d8f7df41a324a50dea726e11f7a978a9adb60) |
+| deploy mock-operator → CDYR3L2ZIS4HUVSVB55675TLJWVA5CNQ223IYDU7RBO2QFQ5G23NWRZC | [`8f70c4c8…`](https://stellar.expert/explorer/testnet/tx/8f70c4c825a8f8ad1feead49a54a53e3cef31b75a86e90476fe04d83cb541d97) |
+| grant_role(operator, WLISTER) | [`7c4574e8…`](https://stellar.expert/explorer/testnet/tx/7c4574e824ed97dcafb599d62f9f4d37193e564559d52d3a8a70d5f3459bfccc) |
+| grant_role(operator, MINTER) | [`4ac96245…`](https://stellar.expert/explorer/testnet/tx/4ac96245d3c3335566f63a949a636604595f747c920795cb2b60983819f4cc9d) |
+| grant_role(operator, REXECUTOR) | [`2c8a1c0a…`](https://stellar.expert/explorer/testnet/tx/2c8a1c0a5fe7674db2b81fe5a1fe6015782c2c7c5c462ed6d3bb8ce76f29541b) |
+| vault.set_params(max_nav_age 604800) | [`6ce5b8b4…`](https://stellar.expert/explorer/testnet/tx/6ce5b8b4b3fc83299482fab14e0d3c409298a1418b16090a236ee036804a74e9) |
+| faucet: 250000 ctEUR to deployer | [`c90c9cf1…`](https://stellar.expert/explorer/testnet/tx/c90c9cf1c092aed213d9f3926a783c1fae205165825ba2d69c5dba371ee6383d) |
+| first LP deposit: 250000 ctEUR | [`dba80bdd…`](https://stellar.expert/explorer/testnet/tx/dba80bdd15be2fcc04b13782ecc98e958bee6c07d71404d2da5ddb7c933b72d1) |
+| deploy fund-pay → CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR | [`d235231f…`](https://stellar.expert/explorer/testnet/tx/d235231ff3483e74b24df97c883660a337186013b35698339b8ac8e3da329b97) |
+| extend the new contracts and Wasm files to 45 days (until about 5 February 2027) | [`e76f5c7f…`](https://stellar.expert/explorer/testnet/tx/e76f5c7fcf4e711cb8d84e11f5d01f9cacbaf68012421d6cad29a2024c51061a) |
+| extend the last two | [`8e7923bb…`](https://stellar.expert/explorer/testnet/tx/8e7923bb3b6554f55e575a7d0ab4a05efbc93b5995839475ca6174bf30636026) |
+
+First use, from a local build of the app (the browser test) and by the keeper:
+
+| Step | Transaction |
+|---|---|
+| visitor: 10,000 dEON (`operator.join`) | [`20c4daeb…`](https://stellar.expert/explorer/testnet/tx/20c4daebf0829f308220d319c472773c6b75f3a47f6dc7aa6392f8270b4820a7) |
+| visitor sells 1,000 dEON and receives 1,018.20451 ctEUR | [`f83cff03…`](https://stellar.expert/explorer/testnet/tx/f83cff033d901d060a70fa39e6eaa5f40534cb2fd0a46352cace862b98d239f9) |
+| a company with 0 XLM pays an invoice of 123.45 ctEUR | [`32cacf2b…`](https://stellar.expert/explorer/testnet/tx/32cacf2bca185f1603a9776c90900937fc26ae14a6261d3335439af3e883d966) |
+| the same visitor sends the vault's shares to the issuer (`submit_redemptions`, #1) | [`7dedb9ac…`](https://stellar.expert/explorer/testnet/tx/7dedb9acf8580c06d694f95d3b13167b33247f77d7ef64800dc205c9f1f7bcda) |
+| the same visitor has them burned and paid (`operator.pay`, #1) | [`21664c3c…`](https://stellar.expert/explorer/testnet/tx/21664c3ca6dd4c3c650cde4282e0bffc166b94626354aecd14c2ebe0ce875728) |
+| the same visitor passes the payment on to the vault (`settle`, #1), 1,143.9424012 ctEUR | [`e94d61db…`](https://stellar.expert/explorer/testnet/tx/e94d61dbce97eb2c153a57fd4d24249ed2413c37d7c5e00d7e8260a0d32e5fd2) |
+| keeper: `submit_redemptions` (#2), after a second invoice | [`afec1bc4…`](https://stellar.expert/explorer/testnet/tx/afec1bc4043149627910fba273d33689667ae7efb859cc7b99a0238fcf739fd8) |
+| keeper: `operator.pay` (#2) | [`22f14767…`](https://stellar.expert/explorer/testnet/tx/22f1476734b64c314e84f238987661129f727f7f7062f7b545f980d1ad7cf840) |
+| keeper: `settle` (#2), 123.6974012 ctEUR | [`74d612b9…`](https://stellar.expert/explorer/testnet/tx/74d612b938680af2bf4dfef5005f3f4d69784ca14c19a7718bdc264057b8837f) |
+
+## Testnet: the official demo with the corrected adapter (2026-12-22, 21:50 to 21:55 UTC)
+
+`npm run demo -- --markdown`: 43 transactions in 303 s, exit code 0, on fresh accounts. This is the run the README quotes. It is the first with the adapter build that closes redemptions oldest first ([decision 0011](decisions/0011-spiko-adapter.md), Wasm hash `dfd81618d3c4…`); every older record that has a `spiko-adapter` used the first build (`d9dcc1c1c005…`, commit `838bd15`). Both NAVs were read live: 1.020245 from Spiko's feed (published 16:52 UTC) and from Chainlink's (13:55 UTC). Network fees, read on Horizon: 33.49 XLM to deploy the adapter ([`950e7c5e…`](https://stellar.expert/explorer/testnet/tx/950e7c5eb6a64b606b5c8bb04e7841bd0438575ba2731b10dc77839f6016cad4)), at most 0.34 for each other transaction (the exit 0.34, the payment 0.07). The fund is ours, has no assets, and is not affiliated with Spiko.
+
+- **The exit:** [`b9962bcc…`](https://stellar.expert/explorer/testnet/tx/b9962bccac4c33f5d9ab903cca75ac314f89a71b3ac864843462eba12c7b5794). 5,000 dEON for 5,091.02255 ctEUR, in a transaction that also opened the holder's ctEUR trustline.
+- **The payment:** [`8899e299…`](https://stellar.expert/explorer/testnet/tx/8899e29943517a894d6cd89726755ef5035dc7d3c92401af594d2d4ce9747053). The supplier received exactly 500 ctEUR for 491.06049 dEON; the company held 0 XLM before and after.
+- **Refused on chain:** [`01e14cd3…`](https://stellar.expert/explorer/testnet/tx/01e14cd33f4498735bd50738d6bb2f189ccee17c8e493e051e6e3e971dc0c580), `NotEligible` (#2), after the issuer revoked the holder's role. The second payment of the same invoice is refused too (`InvoiceAlreadyPaid`, #103), in a simulation only.
+- **The LP** deposited 20,000 ctEUR and withdrew 20,011.204454: the two exit fees.
+
+| Contract | ID |
+|---|---|
+| Spiko's permission manager | [`CCV2CDKULLQY6Q7XSJBW5JMPPGSSZPUJQPPRB4I53YIVNVJ3QUIWMPFA`](https://stellar.expert/explorer/testnet/contract/CCV2CDKULLQY6Q7XSJBW5JMPPGSSZPUJQPPRB4I53YIVNVJ3QUIWMPFA) |
+| Spiko's fund token | [`CBCPE5IA3DQRAVWTVQW4724GTUCWKJCB6EGX5R4IWFRMODEZUSK7SKO5`](https://stellar.expert/explorer/testnet/contract/CBCPE5IA3DQRAVWTVQW4724GTUCWKJCB6EGX5R4IWFRMODEZUSK7SKO5) |
+| Spiko's redemption | [`CBX46M4QKR33TW626OCC6NXEEZFOSOVJOVCPUZIXDU2SEON6TY4VYAA3`](https://stellar.expert/explorer/testnet/contract/CBX46M4QKR33TW626OCC6NXEEZFOSOVJOVCPUZIXDU2SEON6TY4VYAA3) |
+| ctEUR (SAC) | [`CCMODH7WRQC3WIPYTCPSUUGTZ327CTFNYWCSGBDCL3C6U5VLXBF5C2BQ`](https://stellar.expert/explorer/testnet/contract/CCMODH7WRQC3WIPYTCPSUUGTZ327CTFNYWCSGBDCL3C6U5VLXBF5C2BQ) |
+| nav-oracle | [`CB24TYCEF6SKKAUAAE3RUZLBD2XRMSNNRSYKLBVGZVC3OMLV6AFRQ7C5`](https://stellar.expert/explorer/testnet/contract/CB24TYCEF6SKKAUAAE3RUZLBD2XRMSNNRSYKLBVGZVC3OMLV6AFRQ7C5) |
+| nav-reference | [`CAFSH6ACFDGOM2CRLBHUIZTVNFAX4ODRYQFLO23IFDXYYRRVOQ5ZRSYH`](https://stellar.expert/explorer/testnet/contract/CAFSH6ACFDGOM2CRLBHUIZTVNFAX4ODRYQFLO23IFDXYYRRVOQ5ZRSYH) |
+| sac-faucet | [`CANNHK7JGOI4JVC3MALLMDCZKDSFGXOCQ7TO6FGBQ7743EVRLGV466ET`](https://stellar.expert/explorer/testnet/contract/CANNHK7JGOI4JVC3MALLMDCZKDSFGXOCQ7TO6FGBQ7743EVRLGV466ET) |
+| spiko-adapter | [`CB2BB7VV7ARVOXX7G6ZHDHPJ7VNSOROYRJJ2F6HQISOMQKPXW2LKAAH6`](https://stellar.expert/explorer/testnet/contract/CB2BB7VV7ARVOXX7G6ZHDHPJ7VNSOROYRJJ2F6HQISOMQKPXW2LKAAH6) |
+| spillway-vault | [`CBQ54ZPTR4BAIWUE556VOXHW65S6I5HB46DKWFYXFSUSDL6ZKI6TALW5`](https://stellar.expert/explorer/testnet/contract/CBQ54ZPTR4BAIWUE556VOXHW65S6I5HB46DKWFYXFSUSDL6ZKI6TALW5) |
+| fund-pay | [`CDSNKJJGUEIRZXCLXURRYP2Q2ZV7A2J2T5ZH7TX535ISFHA425DKFPQZ`](https://stellar.expert/explorer/testnet/contract/CDSNKJJGUEIRZXCLXURRYP2Q2ZV7A2J2T5ZH7TX535ISFHA425DKFPQZ) |
+
+| Step | Transaction |
+|---|---|
+| deploy Spiko's permission manager → CCV2CDKULLQY6Q7XSJBW5JMPPGSSZPUJQPPRB4I53YIVNVJ3QUIWMPFA | [`6ae5f029…`](https://stellar.expert/explorer/testnet/tx/6ae5f02957bbd932344f16a2842796683df6d91e5c07613465a0000685be4156) |
+| deploy Spiko's fund token → CBCPE5IA3DQRAVWTVQW4724GTUCWKJCB6EGX5R4IWFRMODEZUSK7SKO5 | [`6ddb9fed…`](https://stellar.expert/explorer/testnet/tx/6ddb9fed99e87f99c0a3af9a4ad1ec297c66e4fe258e3a47078381a8c45aa138) |
+| deploy Spiko's redemption → CBX46M4QKR33TW626OCC6NXEEZFOSOVJOVCPUZIXDU2SEON6TY4VYAA3 | [`0ca66e69…`](https://stellar.expert/explorer/testnet/tx/0ca66e69c60c9005a1a2ed5195a06d62f4b1a4a41ff1b3ec88be8350c7679839) |
+| deploy the ctEUR Stellar Asset Contract → CCMODH7WRQC3WIPYTCPSUUGTZ327CTFNYWCSGBDCL3C6U5VLXBF5C2BQ | [`907292c4…`](https://stellar.expert/explorer/testnet/tx/907292c468ee3ea969e813bb418c44dfefe47a837b2c169e8c57b17cf0e25643) |
+| deploy nav-oracle → CB24TYCEF6SKKAUAAE3RUZLBD2XRMSNNRSYKLBVGZVC3OMLV6AFRQ7C5 | [`08e0232f…`](https://stellar.expert/explorer/testnet/tx/08e0232f0027d40251ab08003ac32d502945b654ec389af6d1ca0fb1cd58db39) |
+| deploy nav-reference → CAFSH6ACFDGOM2CRLBHUIZTVNFAX4ODRYQFLO23IFDXYYRRVOQ5ZRSYH | [`57af58c3…`](https://stellar.expert/explorer/testnet/tx/57af58c33ec9ec7955b9f3ca7da8ca162661f3b1c694f389a4cd5683b195fc63) |
+| deploy sac-faucet → CANNHK7JGOI4JVC3MALLMDCZKDSFGXOCQ7TO6FGBQ7743EVRLGV466ET | [`f3c01761…`](https://stellar.expert/explorer/testnet/tx/f3c01761d2aa091162a88490e51b2eef9b5d70d61f1ce970e0e8af5ab37d18f5) |
+| deploy spiko-adapter → CB2BB7VV7ARVOXX7G6ZHDHPJ7VNSOROYRJJ2F6HQISOMQKPXW2LKAAH6 | [`950e7c5e…`](https://stellar.expert/explorer/testnet/tx/950e7c5eb6a64b606b5c8bb04e7841bd0438575ba2731b10dc77839f6016cad4) |
+| deploy spillway-vault → CBQ54ZPTR4BAIWUE556VOXHW65S6I5HB46DKWFYXFSUSDL6ZKI6TALW5 | [`88423eb6…`](https://stellar.expert/explorer/testnet/tx/88423eb6aca1013c60c37d18f155c4e82ee8a2bc852ddcbbbefb0dc94dadea1b) |
+| ctEUR issuer makes the faucet the asset's admin | [`b5764320…`](https://stellar.expert/explorer/testnet/tx/b5764320c555a3d1d15c30f4cca2387d7b22e80268d132f530d98773261a6abc) |
+| ctEUR issuer locks its account (master key weight 0) | [`bdf59086…`](https://stellar.expert/explorer/testnet/tx/bdf59086170143431231a50572c619bf4c18c97840105be5ee9acc76511db129) |
+| token.set_permission_manager | [`181b5e5f…`](https://stellar.expert/explorer/testnet/tx/181b5e5f1312d919fe8edbf00447e17c8e0577d3885b8575784bcb645e943126) |
+| token.set_redemption | [`ca4b190b…`](https://stellar.expert/explorer/testnet/tx/ca4b190b89a2be82f08eae0f36a3f101bfa529514ed8264e7e831ee38c88a831) |
+| redemption.set_permission_manager | [`d3713010…`](https://stellar.expert/explorer/testnet/tx/d3713010bd9af8fcb2e47ca7efbb201cce50f7ca1e71bbaa2f2dcccf74c47e10) |
+| redemption.add_token | [`ca36c62f…`](https://stellar.expert/explorer/testnet/tx/ca36c62f9c475e08ded65e728074259bc65d362fcef93f01302def84daefb9f1) |
+| grant_role(redemption contract, BURNER) | [`e5ee5c62…`](https://stellar.expert/explorer/testnet/tx/e5ee5c6200a4a617509df129f3908f48e7ae55cf97f3d3e1d89be79471c3e6e1) |
+| grant_role(issuer, WLISTER) | [`3e26f1e1…`](https://stellar.expert/explorer/testnet/tx/3e26f1e1e284ec9c9d8c2b9b45bf1a232651a217b4cd8a1e971743b51af10fbd) |
+| grant_role(issuer, MINTER) | [`2c3c241f…`](https://stellar.expert/explorer/testnet/tx/2c3c241ff403e7a18f65b9f928b4563cdd52ba0f7d868dba67924e30634ec0d2) |
+| grant_role(issuer, REXECUTOR) | [`7a24bee3…`](https://stellar.expert/explorer/testnet/tx/7a24bee34f17fbea48f21f1ae4c76fa954411165d9d7189e682b5b6fb6ebb22a) |
+| issuer approves the redemption contract, the adapter and the vault as holders | [`8ec061e2…`](https://stellar.expert/explorer/testnet/tx/8ec061e272abd9295aa3505c625217f5393f49f57bc75a96bdb146f8b198ee24) |
+| adapter.set_vault(vault) | [`ef7f48a8…`](https://stellar.expert/explorer/testnet/tx/ef7f48a83f2de1ab5f9895b28cceeaed58bab4c824e15409cecaaa7f2a4ce8a2) |
+| fund NAV feed ← Spiko feed on Arbitrum One: 1.020245 | [`575ed0b1…`](https://stellar.expert/explorer/testnet/tx/575ed0b179bdf706a34a7ce8e7d0bdde3051a2d2e0fc38ab822d6e9d2b06f535) |
+| reference NAV feed ← Chainlink feed on Ethereum: 1.020245 | [`ca7aa04f…`](https://stellar.expert/explorer/testnet/tx/ca7aa04f0844e800a717c930eb6cb3e592d58bfca9958865bc254ec6d1c9c320) |
+| vault.set_reference_feed(reference) | [`4b0834cd…`](https://stellar.expert/explorer/testnet/tx/4b0834cd9aa983135f8fb3e658d86a5c5fd77c42e7fbe9355898832c9cba1524) |
+| deploy fund-pay → CDSNKJJGUEIRZXCLXURRYP2Q2ZV7A2J2T5ZH7TX535ISFHA425DKFPQZ | [`4db5576f…`](https://stellar.expert/explorer/testnet/tx/4db5576fae368fbff52250157cee4a620890513351367f549ed471c58bd5cb00) |
+| issuer approves the holder (role WLISTED) | [`1f556116…`](https://stellar.expert/explorer/testnet/tx/1f5561167848a969c4581efa36312cecc83dff31ec65db2976e0a2b8d265847f) |
+| issuer issues 100,000.00 dEON to the holder | [`393d825d…`](https://stellar.expert/explorer/testnet/tx/393d825dcad7457733c4d34dea165bfc81cfd64d6856b141cbb202bb6cfce601) |
+| LP takes 20,000.00 ctEUR from the faucet | [`2c5c0ecf…`](https://stellar.expert/explorer/testnet/tx/2c5c0ecf8de2dd86b5b4820ef2b09b4fb21d3618c5b1f57901b5e576797ab505) |
+| LP deposits 20,000.00 ctEUR into the vault | [`4f43d55f…`](https://stellar.expert/explorer/testnet/tx/4f43d55f17f87fffeefee1eaf0fad794b42014cf5e0a771447c66f2ea67c657a) |
+| issuer revokes the holder's WLISTED role | [`937ee319…`](https://stellar.expert/explorer/testnet/tx/937ee3194e858b777fa4ff9a4ac53ae0d11e94af0d4430e1a7724dd50b111db6) |
+| holder's exit, sent now: refused on chain | [`01e14cd3…`](https://stellar.expert/explorer/testnet/tx/01e14cd33f4498735bd50738d6bb2f189ccee17c8e493e051e6e3e971dc0c580) |
+| issuer approves the holder again | [`16ddb465…`](https://stellar.expert/explorer/testnet/tx/16ddb4650a71841216c43706a05b551c083ce55d13448e8825d3b4c0fa0b643c) |
+| holder sells 5,000.00 dEON to the vault (instant_exit) | [`b9962bcc…`](https://stellar.expert/explorer/testnet/tx/b9962bccac4c33f5d9ab903cca75ac314f89a71b3ac864843462eba12c7b5794) |
+| platform opens both accounts with 0 XLM and a ctEUR trustline | [`8d63f181…`](https://stellar.expert/explorer/testnet/tx/8d63f1819cd8f9df3d828b433a5b530e34bbc28432f19508af5a3b439351b4f3) |
+| issuer approves the company | [`3c3080ec…`](https://stellar.expert/explorer/testnet/tx/3c3080ec216302deeb5db455ef64af78a93cd0204e1173878a0cbc407972104d) |
+| issuer issues 10,000.00 dEON to the company | [`77fe3b17…`](https://stellar.expert/explorer/testnet/tx/77fe3b171ce2b398a0b1dbc115ece718b2cca18c027fdd188b1b295dab154089) |
+| company sells the shares and pays the supplier (fund-pay), fee paid by the platform | [`8899e299…`](https://stellar.expert/explorer/testnet/tx/8899e29943517a894d6cd89726755ef5035dc7d3c92401af594d2d4ce9747053) |
+| keeper sends the vault's dEON to the issuer (submit_redemptions → token.redeem) | [`f4563a3e…`](https://stellar.expert/explorer/testnet/tx/f4563a3e4c164adb30ead31e45a31bcc31bab6a682f5351f5fc1d2a385933084) |
+| issuer executes the redemption: the shares are burned (REDEEM / EXEC) | [`a5058fd2…`](https://stellar.expert/explorer/testnet/tx/a5058fd2063e4e4e7b8d367bfd1d29fd7819cba8faf1c8c61d834e220f89d162) |
+| issuer takes 5,602.2270096 ctEUR from the faucet | [`b1652766…`](https://stellar.expert/explorer/testnet/tx/b16527663559b67dfcff0d62d290825640a322dee16afbabab7cd34c34782bda) |
+| issuer pays the redemption: a plain transfer of 5,602.2270096 ctEUR to the adapter | [`b7aa448b…`](https://stellar.expert/explorer/testnet/tx/b7aa448bd7356f71bcda08727d93819a8277396c1fd28e3568cb612420e79ba8) |
+| keeper passes the payment on to the vault (settle) | [`dd0007cc…`](https://stellar.expert/explorer/testnet/tx/dd0007cc39df73309578372fee44c253c414f24b0cf7ad1e264fa2c436e147b9) |
+| LP redeems all its spLP | [`27416325…`](https://stellar.expert/explorer/testnet/tx/274163252517f60acdea9f7ee7893712dd81fd89066732b53ff8532cf23603de) |
+
+### Cancelled redemptions, replayed with the corrected adapter (2026-12-22)
+
+The two sequences that blocked the first adapter ([SECURITY.md](SECURITY.md#known-limits)), replayed against Spiko's bytecode on a throwaway stack: adapter [`CBNWMRG7…`](https://stellar.expert/explorer/testnet/contract/CBNWMRG75XZFQ3TJW5Q6HOR5HXHZUG7HQWRLDFVAUNMLFO3ALX5VAJL2), vault [`CBJ34HWP…`](https://stellar.expert/explorer/testnet/contract/CBJ34HWPOAAGHM74H2FPCFW3IMQM2WAYI2DGOFFBIECCVXY3P6QQ2CNB). Each time every request closed and the adapter ended empty.
+
+| Step | Transaction |
+|---|---|
+| Sequence 1: the issuer cancels A (5,000 dEON) while B (2,000 dEON) is open | [`123efa0c…`](https://stellar.expert/explorer/testnet/tx/123efa0c02eb6649d561b22a0ba7934a988bcf3c5c3fd1b3c5b472a7b6c49daf) |
+| a stranger closes A: its shares go back to the vault (closing B first is refused in simulation, #6) | [`b3f595a2…`](https://stellar.expert/explorer/testnet/tx/b3f595a27829889fea11293856f26728683b44d729c8ac293940727335dd17f8) |
+| the issuer pays B, and a stranger closes it | [`3abe1fc5…`](https://stellar.expert/explorer/testnet/tx/3abe1fc53ddf8b537cfce628b06c332d1fa4552da620b4ec563f0ab97761549a) |
+| Sequence 2: the issuer pays D (6,000 dEON) first, and a stranger closes the older C with that money | [`83adfe08…`](https://stellar.expert/explorer/testnet/tx/83adfe089679691441864ced8083793cf58830de79355aff7baa7a1f11e4fa8d) |
+| the issuer cancels C | [`b1dab008…`](https://stellar.expert/explorer/testnet/tx/b1dab0087110d1104a4f327ab435a229978e472c8b3dc5db9e0c8ddb26145509) |
+| a stranger closes D with C's shares and the rest of the money | [`152dfcf9…`](https://stellar.expert/explorer/testnet/tx/152dfcf91a0f733caa2d4fb9fddfb010d7cb1306e38c4e902d148e9d050acb05) |
+
 ## Testnet: the official demo at testnet's normal prices (2026-12-22, 19:29 to 19:34 UTC)
 
-`npm run demo -- --markdown`: 43 transactions in 301 s, exit code 0, on fresh accounts, with the current builds. This is the run the README quotes. Both NAVs were read live: 1.020245 from Spiko's feed (published 16:52 UTC) and from Chainlink's (13:55 UTC). Every transaction cost between 0.00001 and 0.33 XLM in network fees (read on Horizon): the exit 0.33, the payment 0.07. The fund is ours, has no assets, and is not affiliated with Spiko.
+`npm run demo -- --markdown`: 43 transactions in 301 s, exit code 0, on fresh accounts, with the builds of that hour. Both NAVs were read live: 1.020245 from Spiko's feed (published 16:52 UTC) and from Chainlink's (13:55 UTC). Every transaction cost between 0.00001 and 0.33 XLM in network fees (read on Horizon): the exit 0.33, the payment 0.07. The fund is ours, has no assets, and is not affiliated with Spiko.
 
 - **The exit:** [`a6520e2c…`](https://stellar.expert/explorer/testnet/tx/a6520e2c0e551c577c421f2822bb0c0270d4d5bffc2a73a370c1cb5f0e25da47). 5,000 dEON for 5,091.02255 ctEUR, in a transaction that also opened the holder's ctEUR trustline.
 - **The payment:** [`7aaeb42e…`](https://stellar.expert/explorer/testnet/tx/7aaeb42e49747574248f74c092063e1b257ca37b805be280fd9b202ecd3fd211). The supplier received exactly 500 ctEUR for 491.06049 dEON; the company held 0 XLM before and after.
@@ -80,7 +215,7 @@ The dOVN vault and desk of the long-lived deployment run the builds kept in [`de
 
 _Fees up to 223 XLM in this run (16:28 to 16:30 UTC): testnet held more data than its target size, which multiplies the price of storage. They were back to normal the same evening ([known limits](SECURITY.md#known-limits))._
 
-`npm run demo`: 43 transactions in 291 s, exit code 0, on fresh accounts, with the current builds. It adds a step to the run below: a company that holds 0 XLM pays an invoice of 500 ctEUR out of its fund shares with one signature, and its payment platform pays the network fee ([decision 0012](decisions/0012-pay-from-the-fund.md)). Both NAVs were read live: 1.020167 from Spiko's feed, 1.020245 from Chainlink's. The fund is ours, has no assets, and is not affiliated with Spiko.
+`npm run demo`: 43 transactions in 291 s, exit code 0, on fresh accounts, with the builds of that hour. It adds a step to the run below: a company that holds 0 XLM pays an invoice of 500 ctEUR out of its fund shares with one signature, and its payment platform pays the network fee ([decision 0012](decisions/0012-pay-from-the-fund.md)). Both NAVs were read live: 1.020167 from Spiko's feed, 1.020245 from Chainlink's. The fund is ours, has no assets, and is not affiliated with Spiko.
 
 - **The payment:** [`74407e23…`](https://stellar.expert/explorer/testnet/tx/74407e234d7fd975ce02ddabcf1af372ea314a46ee0216bf398e02ca3349309f). The supplier received exactly 500 ctEUR for 491.09804 dEON; the company held 0 XLM before and after.
 - **Refused on chain:** [`21007910…`](https://stellar.expert/explorer/testnet/tx/21007910d539766ad77bc33e69010868a64713c9b3aea28d407f7ebbf4832b8e), `NotEligible` (#2), after the issuer revoked the holder's role. The second payment of the same invoice is refused too (`InvoiceAlreadyPaid`, #103), in a simulation only.
@@ -158,7 +293,7 @@ _Fees up to 223 XLM in this run (16:28 to 16:30 UTC): testnet held more data tha
 
 ## Testnet: the official demo before the payment step (2026-12-22)
 
-38 transactions in 260 s, exit code 0, on fresh accounts, with the current builds. Both NAVs were read live: 1.020167 from Spiko's feed (published 2026-12-21 19:42 UTC) and from Chainlink's (17:49 UTC). The bytecode hashes were those eurSAFO ran on mainnet at that moment. The fund is ours, has no assets, and is not affiliated with Spiko.
+38 transactions in 260 s, exit code 0, on fresh accounts, with the builds of that hour. Both NAVs were read live: 1.020167 from Spiko's feed (published 2026-12-21 19:42 UTC) and from Chainlink's (17:49 UTC). The bytecode hashes were those eurSAFO ran on mainnet at that moment. The fund is ours, has no assets, and is not affiliated with Spiko.
 
 Refused on chain: [`45e36bbb…`](https://stellar.expert/explorer/testnet/tx/45e36bbbbe3601fa58b0fa9f9ca3eb0170139aa47a1f7ab1552e83466d836816), `NotEligible` (#2), after the issuer revoked the holder's role.
 
@@ -447,6 +582,8 @@ The Wasm of the desk, vault and faucet was uploaded by demo runs just before: `r
 | keeper: vault.settle(#1) | [`8f342a26…`](https://stellar.expert/explorer/testnet/tx/8f342a26902709ca43773c0d007f4231d86f12e9e724cab8386698121c310f70) |
 
 ## Testnet: long-lived Spiko-type deployment (2026-12-22)
+
+**Its adapter, vault, `fund-pay` and operator were [replaced](#testnet-new-deon-vault-with-the-corrected-adapter-2026-12-22-2202-utc) the same day at 22:02 UTC.** The records of the live dEON vault before that hour are those of the contracts below.
 
 Made by `npm run deploy` next to the two others, which it left as they were. The fund `dEON` is ours and has no assets, but its three contracts run the bytecode of eurSAFO, and its NAV is eurSAFO's official one: the keeper copies it from Spiko's feed on Arbitrum One to the fund's feed, and from Chainlink's on Ethereum to the reference feed, the first time it runs after they publish a new one: that can be many hours later. One keeper key signs both copies. The issuer's operator is a contract, [`mock-operator`](../contracts/mock-operator): anyone can become a holder with 10,000 test shares (`join`) and have a due redemption burned and paid (`pay`). Settlement delay 60 s, payment tolerance 0.50%, vault settings as the dOVN vault. Not affiliated with Spiko.
 
