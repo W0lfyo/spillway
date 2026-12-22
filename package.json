@@ -18,6 +18,7 @@
     "check:sep57": "tsx scripts/check-sep57.ts",
     "check:classic": "tsx scripts/check-classic.ts",
     "demand": "tsx scripts/demand.ts",
+    "replay": "tsx scripts/replay.ts",
     "deploy": "tsx scripts/deploy.ts",
     "keeper": "tsx scripts/keeper.ts",
     "build:contracts": "stellar contract build --manifest-path contracts/Cargo.toml --out-dir deployments/wasm",

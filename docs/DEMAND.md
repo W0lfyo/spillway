@@ -53,7 +53,7 @@ So the need for speed is not a guess. The price is the open question: what these
 
 A vault that charges 0.20% cannot compete with that service. Three things are outside it:
 
-- **Large amounts.** Adding up each account's redemptions per day, **€86.5M of the €144.7M, 60%, was above €500,000**, by 27 accounts. A vault of €10M could only pay a piece of the largest ones: the biggest single redemption was about €40M.
+- **Large amounts.** Adding up each account's redemptions per day, **€86.5M of the €144.7M, 60%, was above €500,000**, by 17 accounts. A vault of €10M could only pay a piece of the largest ones: the biggest single redemption was about €40M.
 - **Other currencies.** The service is for euros only. Holders of the dollar, pound and franc funds have no instant exit at any size.
 - **Cash on Stellar.** It pays into a bank account. For stablecoins, Spiko's documentation gives [one pair, SAFO to USDC, on Ethereum](https://docs.spiko.io/documentation/tokenization/transfers). A platform that works in stablecoins feels this: [Fipto](https://capitalpioneer.co.uk/news/fipto-and-spiko-bring-fund-yield-to-stablecoin-balances) places its clients' idle EURC, USDC and euros in Spiko's funds, and gets the money back "within one to two business days". It is a public example of such a platform, not a client of ours.
 

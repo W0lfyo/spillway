@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  aboveDailyLimit,
   breakEvenShare,
   businessDays,
   daysBetween,
@@ -12,6 +11,7 @@ import {
   instantServiceUse,
   instantWithdrawals,
   keptBps,
+  largeOrders,
   parisTime,
   quantile,
   type RedemptionEvent,
@@ -75,23 +75,27 @@ test("the daily average leaves out days seen in part, weekends and days without 
   ]);
 });
 
-test("the volume above a daily limit is counted per account and per day", () => {
-  const redemptions = [
-    event("EXEC", "A", 60n, "1", "17"),
-    event("EXEC", "A", 70n, "2", "17"),
-    event("EXEC", "A", 90n, "3", "18"),
-    event("EXEC", "B", 100n, "4", "18"),
-    event("EXEC", "C", 150n, "5", "18"),
-  ];
-  assert.deepEqual(aboveDailyLimit(redemptions, 100n), { accounts: 2, shares: 280n, above: 80n });
-  assert.deepEqual(aboveDailyLimit([], 100n), { accounts: 0, shares: 0n, above: 0n });
-});
-
 const ADDRESSES = { redemption: "REDEMPTION", hub: "HUB" };
 
 function move(from: string, to: string, shares: bigint, closedAt: string, kind: ShareMove["kind"] = "transfer"): ShareMove {
   return { kind, from, to, shares, closedAt, txHash: `${from}-${to}-${closedAt}` };
 }
+
+test("an order is what an account redeems in a day, counted when it is clearly above the limit", () => {
+  const moves = [
+    move("B", "REDEMPTION", 500n, "2026-12-21T19:59:00Z"),
+    move("A", "REDEMPTION", 60n, "2026-12-18T20:41:00Z"),
+    move("A", "REDEMPTION", 70n, "2026-12-18T20:41:05Z"),
+    // Under the limit alone, at the limit but for the rounding, and not a redemption.
+    move("A", "REDEMPTION", 90n, "2026-12-21T19:59:00Z"),
+    move("C", "REDEMPTION", 102n, "2026-12-21T19:59:00Z"),
+    move("D", "E", 900n, "2026-12-21T19:59:00Z"),
+  ];
+  assert.deepEqual(largeOrders(moves, "REDEMPTION", 100n, 5n), [
+    { account: "A", date: "2026-12-18", shares: 130n, above: 30n, transactions: ["A-REDEMPTION-2026-12-18T20:41:00Z", "A-REDEMPTION-2026-12-18T20:41:05Z"] },
+    { account: "B", date: "2026-12-21", shares: 500n, above: 400n, transactions: ["B-REDEMPTION-2026-12-21T19:59:00Z"] },
+  ]);
+});
 
 test("a withdrawal paid at once is a transfer to an account that later redeems the same amount, less at most 0.1%", () => {
   const moves = [

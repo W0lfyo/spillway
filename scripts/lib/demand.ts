@@ -101,20 +101,6 @@ export function businessDays(redemptions: readonly RedemptionEvent[], days: read
     .map(({ date }) => ({ date, flow: flowOf(on(date).filter((r) => r.token === token)) }));
 }
 
-/** What the accounts that redeemed more than `limit` shares in a day redeemed, and how much of it is above the limit. */
-export function aboveDailyLimit(
-  redemptions: readonly RedemptionEvent[],
-  limit: bigint,
-): { accounts: number; shares: bigint; above: bigint } {
-  const perAccountDay = flowBy(redemptions, ({ holder, closedAt }) => `${holder}|${closedAt.slice(0, 10)}`);
-  const large = [...perAccountDay].filter(([, flow]) => flow.shares > limit);
-  return {
-    accounts: new Set(large.map(([key]) => key.split("|")[0])).size,
-    shares: large.reduce((sum, [, flow]) => sum + flow.shares, 0n),
-    above: large.reduce((sum, [, flow]) => sum + flow.shares - limit, 0n),
-  };
-}
-
 /** One movement of fund shares, from the token's own events. Shares are raw units. */
 export interface ShareMove {
   kind: "transfer" | "mint" | "burn";
@@ -126,6 +112,37 @@ export interface ShareMove {
   /** Ledger close time, ISO 8601. */
   closedAt: string;
   txHash: string;
+}
+
+/** What one account redeemed on one day, when that is more than the issuer pays at once. Shares are raw units. */
+export interface LargeOrder {
+  account: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  shares: bigint;
+  /** The part above the limit. */
+  above: bigint;
+  /** The transactions that handed the shares over. */
+  transactions: string[];
+}
+
+/**
+ * What each account redeemed in a day above `limit` shares, oldest first.
+ * Orders less than `slack` above it are left out: accounts that redeem the
+ * limit itself end up slightly above when one NAV is used for a whole week.
+ */
+export function largeOrders(moves: readonly ShareMove[], redemption: string, limit: bigint, slack: bigint): LargeOrder[] {
+  const orders = new Map<string, LargeOrder>();
+  for (const { kind, from: account, to, shares, closedAt, txHash } of moves) {
+    if (kind !== "transfer" || to !== redemption) continue;
+    const date = closedAt.slice(0, 10);
+    const order = orders.get(`${account}|${date}`) ?? { account, date, shares: 0n, above: 0n, transactions: [] };
+    orders.set(`${account}|${date}`, order);
+    order.shares += shares;
+    order.above = order.shares - limit;
+    order.transactions.push(txHash);
+  }
+  return [...orders.values()].filter(({ above }) => above > slack).sort((x, y) => x.date.localeCompare(y.date));
 }
 
 /** The addresses that tell an instant withdrawal from another transfer. */

@@ -62,6 +62,26 @@ The same formula, solved for the use at which an LP earns as much as by holding 
 
 eurSAFO holders redeemed €28.9M per business day in the week measured, so a vault of €10M at 0.05% would need 6% of it. The rate starts high because a new vault is empty most of the time; with regular volume, a fee of 0.02% to 0.05% would be both sustainable and close to the market.
 
+### A real week, replayed
+
+```sh
+npm run replay      # offline, from a dated file, a second
+```
+
+It takes the large eurSAFO redemptions of 15 to 21 December 2026 ([data](data/spiko-large-orders-2026-12-22.json), one transaction hash or more per order) and plays them against vaults of several sizes. Only what an account redeemed above €500,000 in a day counts, because the issuer pays less than that at once and for free: 19 orders from 17 accounts, €86.5M. **It is a calculation, not something Spillway did.** It assumes that all these holders sell to the vault, whatever the fee, that the caps allow it, and that the issuer pays the next business day, too late for that day's sales.
+
+| Vault | Volume bought | Orders paid in full | Worst day | LPs earn at 0.20% | at 0.05% | at 0.02% | By holding the fund |
+|---|---|---|---|---|---|---|---|
+| €1M | €3.0M (3%) | 2 of 19 | 0% | €6,256 | €1,732 | €831 | €537 |
+| €10M | €22.1M (26%) | 10 of 19 | 5% | €47,174 | €13,952 | €7,325 | €5,370 |
+| €25M | €50.4M (58%) | 13 of 19 | 17% | €107,348 | €31,742 | €16,648 | €13,425 |
+| €50M | €75.4M (87%) | 13 of 19 | 75% | €159,370 | €46,167 | €23,567 | €26,849 |
+
+- **A vault runs dry.** At €10M it is short of cash on three days out of five. One order alone was €39.5M: no vault below that size can pay it whole. If the issuer's money comes back before the next day's sales, €10M buys 44% of the volume instead of 26%.
+- **LPs need a small part of this flow.** The €10M vault earns as much as the fund with €2.5M of sales in the week at 0.20%, 3% of these orders. That agrees with the break-even above.
+- **A large vault at a low fee does worse than the fund:** at 0.02%, €50M earns less even if everybody comes.
+- **What it cannot say:** whether these holders would pay for speed, and at what time they asked. The chain shows the issuer's daily execution, not the order. It is also one week, just before Christmas.
+
 Exit fees are released to the LPs over the redemption delay ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)), so they go to the LPs whose money carries the shares, not to one who arrives just before a large exit.
 
 ## What can go wrong for the LP

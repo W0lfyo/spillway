@@ -16,7 +16,6 @@ import { writeFileSync } from "node:fs";
 import { Keypair, Networks, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient } from "@stellar/stellar-sdk/contract";
 import {
-  aboveDailyLimit,
   breakEvenShare,
   businessDays,
   daysBetween,
@@ -26,6 +25,7 @@ import {
   type HolderAccount,
   holderMeans,
   instantServiceUse,
+  largeOrders,
   type RedemptionEvent,
   sameDayEntries,
   type ShareMove,
@@ -61,6 +61,8 @@ const CONTRACTS_PER_FILTER = 5;
 const SMALLEST_WITHDRAWAL = 10n ** BigInt(SHARE_DECIMALS);
 /** Below 1,000 shares, one unit of rounding hides the price of a withdrawal. */
 const SMALLEST_PRICED = 1_000n * SMALLEST_WITHDRAWAL;
+/** Orders less than 1,000 shares above the issuer's limit are at the limit. */
+const LIMIT_SLACK = 1_000n * SMALLEST_WITHDRAWAL;
 /** The vault size used for the break-even comparison, in euros. */
 const EXAMPLE_VAULT = 10_000_000;
 
@@ -214,8 +216,9 @@ async function main(): Promise<void> {
   say(`  redeemed ${million(inEuros(eur.flow.shares))} in the whole period`);
   say(`  median redemption ${shares(eur.flow.medianShares)} shares; the 10 largest are ${percent(eur.flow.top10Shares, eur.flow.shares)}% of the total`);
   const limit = BigInt(Math.round((SPIKO_INSTANT_LIMIT / navValue) * 10 ** SHARE_DECIMALS));
-  const large = aboveDailyLimit(redemptions.filter((r) => r.token === EURSAFO), limit);
-  say(`  above the ${amount(BigInt(SPIKO_INSTANT_LIMIT), 0, 0)} euros a day Spiko pays at once for free: ${million(inEuros(large.above))}, ${percent(large.above, eur.flow.shares)}% of the total, by ${large.accounts} accounts`);
+  const large = largeOrders(moves.filter((move) => move.token === EURSAFO), SPIKO_REDEMPTION, limit, LIMIT_SLACK);
+  const above = large.reduce((sum, order) => sum + order.above, 0n);
+  say(`  above the ${amount(BigInt(SPIKO_INSTANT_LIMIT), 0, 0)} euros a day Spiko pays at once for free: ${million(inEuros(above))}, ${percent(above, eur.flow.shares)}% of the total, by ${new Set(large.map(({ account }) => account)).size} accounts`);
   const daily = businessDays(redemptions, days, EURSAFO).map(({ date, flow }) => ({ date, euros: inEuros(flow.shares) }));
   if (daily.length > 0) {
     const average = daily.reduce((sum, day) => sum + day.euros, 0) / daily.length;
@@ -287,6 +290,7 @@ async function main(): Promise<void> {
       top10Shares: flow.top10Shares,
     })),
     paidAtOnce: Object.fromEntries(service.map(({ symbol, use }) => [symbol, use])),
+    eurSafoLargeOrders: { limitEuros: SPIKO_INSTANT_LIMIT, orders: large.map(({ account: _account, ...order }) => order) },
     eurSafoSameDayEntries: entries,
     eurSafoNav: { value: navValue, source: EURSAFO_NAV.spiko, updatedAt: new Date(nav.updatedAt * 1_000).toISOString() },
     lastExecution: latest && { transaction: latest.txHash, closedAt: latest.closedAt },

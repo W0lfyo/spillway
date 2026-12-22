@@ -1,0 +1,176 @@
+{
+  "about": "eurSAFO on Stellar mainnet: what each account redeemed in a day above the 500,000 euros the issuer pays at once and for free. Accounts are left out; every transaction can be opened on an explorer. Raw share units (5 decimals).",
+  "source": "getEvents of https://mainnet.sorobanrpc.com, transfers of the fund token to the redemption contract",
+  "contract": "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP",
+  "redemptionContract": "CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV66ZNSFEDBS",
+  "period": {
+    "from": "2026-12-15T15:01:11Z",
+    "to": "2026-12-22T14:55:10Z"
+  },
+  "eurSafoNav": {
+    "value": 1.020167,
+    "note": "official NAV of 2026-12-21, used for the whole week"
+  },
+  "eurSafoLargeOrders": {
+    "limitEuros": 500000,
+    "orders": [
+      {
+        "date": "2026-12-15",
+        "shares": "490348951927",
+        "above": "441337368529",
+        "transactions": [
+          "07e69d1db45470d70cc8730ceaf0a7b20408194cc78e19400dbef1fd29dce82c",
+          "60d044c86fc6f961e28b51c7348b990c97e82aab2f23edcf8c29a2d67ed50671"
+        ]
+      },
+      {
+        "date": "2026-12-15",
+        "shares": "147104685578",
+        "above": "98093102180",
+        "transactions": [
+          "e9c45d12596db9bcaff9571b35cfed1b430384d71a644d02152de6648983c846"
+        ]
+      },
+      {
+        "date": "2026-12-15",
+        "shares": "68648853269",
+        "above": "19637269871",
+        "transactions": [
+          "90a9be75fc34d6c0316e4dc6a931036a021e72cbc702b2eca5bacf451b8c789b"
+        ]
+      },
+      {
+        "date": "2026-12-16",
+        "shares": "196124578332",
+        "above": "147112994934",
+        "transactions": [
+          "ea8e3b84fa70619bce2dfba4bbbbdf9e004da2b36290bbe980da9affa01920d4"
+        ]
+      },
+      {
+        "date": "2026-12-16",
+        "shares": "196124578332",
+        "above": "147112994934",
+        "transactions": [
+          "be149dae24304cb792616224ab636a052a175a247dcd86c41aedb833d0e9b37f"
+        ]
+      },
+      {
+        "date": "2026-12-16",
+        "shares": "1470934337491",
+        "above": "1421922754093",
+        "transactions": [
+          "fd7c580ef8495b7064d95504ba6e22a3a6d7ed8680121a352821b6f6d7ab6acb"
+        ]
+      },
+      {
+        "date": "2026-12-17",
+        "shares": "98054789092",
+        "above": "49043205694",
+        "transactions": [
+          "4d5cbcbbfd126cbe73af4ef000b448a53e382c572f80e171398ffbdab56bf9d7",
+          "21e992e6fb444d8709559b4c421340d4bc5b0d18f65b3cccf6290a44955e172c"
+        ]
+      },
+      {
+        "date": "2026-12-17",
+        "shares": "202000000000",
+        "above": "152988416602",
+        "transactions": [
+          "06e23f3a573e2e63f3b80e005643d6d3350d968d451f942a9650f9737eebd82d",
+          "c5b44d922b5f80f53c6e3cc28aff9e3d8102c310e4ea40fc86c3ad1b61a06e32"
+        ]
+      },
+      {
+        "date": "2026-12-18",
+        "shares": "294092562693",
+        "above": "245080979295",
+        "transactions": [
+          "b64557d344a3d10f57831e56115916c4a6ea82c45b448dcf67be9be7ef41cbce"
+        ]
+      },
+      {
+        "date": "2026-12-18",
+        "shares": "50131108117",
+        "above": "1119524719",
+        "transactions": [
+          "86210f9d0b1d34ab5f589d8e28bbf7e70c19eec42893ae8f7be590108f969c48"
+        ]
+      },
+      {
+        "date": "2026-12-18",
+        "shares": "906932447918",
+        "above": "857920864520",
+        "transactions": [
+          "459e2740c26c53950feb34c62aa5e1acc765b074fb1eb83e70aea7a8592ed921",
+          "37c6ee450b776023543863ace24e5abc842c51c838cfc467ec633e7807222585"
+        ]
+      },
+      {
+        "date": "2026-12-18",
+        "shares": "691665582220",
+        "above": "642653998822",
+        "transactions": [
+          "c68c33f6a00984ef1972803fafdd030a1cb2a0d6f3ee3737bc87330881386903"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "129032486959",
+        "above": "80020903561",
+        "transactions": [
+          "418a3abdad2dfb056a536e6ccb069b4bc13328c9fc951f5f6afc78cd7ef4796c"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "3920926671809",
+        "above": "3871915088411",
+        "transactions": [
+          "6bfc8f068e77d25f91f81f6298a1093be4112078908d4e7c79631cd7c8364e72"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "114814838813",
+        "above": "65803255415",
+        "transactions": [
+          "fa61007fc711ba9483f8b58bdd15b57284629a22a94ab27fbe9a881d58608873"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "78418533435",
+        "above": "29406950037",
+        "transactions": [
+          "189cce75bf466f32acd956dce80c22946d608f98d552e069e31579512c583283",
+          "164e944c484449cea758154500cbf1f3f14d4e1bf26cff3164fe6cdb82ceb143"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "98023166795",
+        "above": "49011583397",
+        "transactions": [
+          "ff5001150aaa229381338da967250a479aa716afe2032d8aaa5d4c1aecc56e90"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "196046333590",
+        "above": "147034750192",
+        "transactions": [
+          "c10eb09dfc20d2ca8121e103fec17a2f62785f8ebee20c774306a788ff37ae45"
+        ]
+      },
+      {
+        "date": "2026-12-21",
+        "shares": "58813900077",
+        "above": "9802316679",
+        "transactions": [
+          "5f411012e0b30842073a85efca2537f1855df5c196dc23eea05645ee852dbb6f"
+        ]
+      }
+    ]
+  }
+}
