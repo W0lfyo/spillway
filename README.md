@@ -8,7 +8,7 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 > **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). The vault is the product. No tokenized money-market fund exists on testnet, so the funds, their issuers and the stablecoins are **simulated**: see [What's real vs simulated](#whats-real-vs-simulated).
 
-## Try it
+## How to run
 
 **In the browser: one link, three clicks, no wallet.** Open [the exit page](https://w0lfyo.github.io/spillway/#/exit?fund=deon), then:
 
@@ -18,7 +18,7 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 dEON is a fund we simulate, with no assets, and we are not affiliated with Spiko, eurSAFO's issuer. Every step links to its transaction. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*: one more click, three transactions, about a minute.
 
-**In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no Rust, no secret, no environment variable.
+**In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no Rust, no secret, no environment variable to set ([`.env.example`](.env.example) lists the optional ones).
 
 ```sh
 git clone https://github.com/W0lfyo/spillway.git && cd spillway

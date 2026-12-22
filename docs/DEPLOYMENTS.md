@@ -69,6 +69,17 @@ Two more runs, the same day, tested the demo when things go wrong: one with ever
 | keeper passes the payment on to the vault (settle) | [`4592224d…`](https://stellar.expert/explorer/testnet/tx/4592224dd6eee6b22400906043e15885025c096b46834340ab18f1dc5a373471) |
 | LP redeems all its spLP | [`65080b62…`](https://stellar.expert/explorer/testnet/tx/65080b62e2a333002b0d123f54cd65227f631cdc3632996132abfd6cc23a5785) |
 
+### The official demo from a fresh clone
+
+`git clone --depth 1` of commit `4a0b468` into an empty folder, `npm install` (90 s), then `npm run demo` with Node 26.13.1 and no `.env`: 38 transactions in 274 s, exit code 0. `npm test` in the same clone: exit code 0. Vault of that run: [`CCU6X2U4O4WWDEKNESGDJJDON26RCIJUNWM2CZYIMGEUKVMDJW2B4DFA`](https://stellar.expert/explorer/testnet/contract/CCU6X2U4O4WWDEKNESGDJJDON26RCIJUNWM2CZYIMGEUKVMDJW2B4DFA).
+
+| Step | Transaction |
+|---|---|
+| holder's exit, sent after the issuer removed the holder: refused on chain | [`07e235eb…`](https://stellar.expert/explorer/testnet/tx/07e235eb3269d54ec53d4a778a4a99e897dbbb7fc44e6c3f14aa4c958c4e0146) |
+| holder sells 5,000 dEON to the vault (`instant_exit`) | [`276c5316…`](https://stellar.expert/explorer/testnet/tx/276c53162e4d4b766a3fcbf389c5cbf65a42aae7ac2680e17e5efbda74b1db9e) |
+| keeper passes the payment on to the vault (`settle`) | [`2ff75ccb…`](https://stellar.expert/explorer/testnet/tx/2ff75ccb48abfd1607494fe2f8ce6b8256c8164444fedd75ff61babba9bff692) |
+| LP redeems all its spLP | [`0e085840…`](https://stellar.expert/explorer/testnet/tx/0e0858408e20d9e112ebb690f3b330038f53ead352f2c01f3b1286f4562d8fbf) |
+
 ## Testnet: the web app with two funds (step 9d, 2026-12-22)
 
 From a local build of the app with a new demo account (`GDZSFFFYVAF43EWGD34Q4KIDPRF5XU5XHEOZNP36IL4IJ6RDMHA3ZWBA`), on the long-lived vaults. The dEON redemption was finished from the page alone: neither the keeper key nor an issuer key signed anything.
