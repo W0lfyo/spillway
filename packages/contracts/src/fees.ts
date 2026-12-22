@@ -2,9 +2,9 @@
  * Transactions that cost more than a transaction can pay.
  *
  * A transaction's fee is a 32-bit number of stroops: 429 XLM at most, and the
- * SDK refuses to build one above it. Testnet can ask for more. Since
- * 2026-12-22 it stores more contract data than its target size, and rent is
- * then hundreds of times the usual price, rising with every byte.
+ * SDK refuses to build one above it. Testnet can ask for more: when it stores
+ * more contract data than its target size, as on 2026-12-22, rent is hundreds
+ * of times the usual price and rises with every byte.
  *
  * Neither the resource fee inside a transaction nor the fee of a fee-bump
  * transaction has that limit. So the account that acts still signs its own

@@ -74,6 +74,18 @@ The dOVN vault and desk of the long-lived deployment run the builds kept in [`de
 | keeper passes the payment on to the vault (settle) | [`4e9d339e…`](https://stellar.expert/explorer/testnet/tx/4e9d339e3eaa37e89b4fbc6a2a02178fe8cf4a147f8e9d519ec5cb9cd4bf7363) |
 | LP redeems all its spLP | [`6ef9964b…`](https://stellar.expert/explorer/testnet/tx/6ef9964b6e9d413131b2bc3b07ae371fe0b6c59ae16d65a809d2ce3d4a8284f8) |
 
+### The official demo, with the payment, from a fresh clone (2026-12-22, evening)
+
+`git clone` of commit `32a2d31` into an empty folder, `npm install` (95 s), then `npm run demo -- --markdown` with Node 26.13.1 and no `.env`: 43 transactions in 297 s, exit code 0. `npm test` and `npm run replay` in the same clone: exit code 0. Vault of that run: [`CCPJFKL25ABABCD2NR2UF5HXNCREAITZHEPUN5MXSKAOZR5HXLXSG74J`](https://stellar.expert/explorer/testnet/contract/CCPJFKL25ABABCD2NR2UF5HXNCREAITZHEPUN5MXSKAOZR5HXLXSG74J), fund-pay: [`CCHFMBJVLDZQSF5Q4CER7TGPQI2K3DBU4Y6WX3AY7GVNUGVOT5COB66V`](https://stellar.expert/explorer/testnet/contract/CCHFMBJVLDZQSF5Q4CER7TGPQI2K3DBU4Y6WX3AY7GVNUGVOT5COB66V).
+
+| Step | Transaction |
+|---|---|
+| holder's exit, sent now: refused on chain | [`6823a7b1…`](https://stellar.expert/explorer/testnet/tx/6823a7b11059d0127d32be1dfabc3297a5f2d4d83f812b79f72463ff64b2de56) |
+| holder sells 5,000.00 dEON to the vault (instant_exit) | [`4f4d0c32…`](https://stellar.expert/explorer/testnet/tx/4f4d0c324e8c25363ceb0dc7ebd669a191cdf4614676a6b0b102ba456e9cf051) |
+| company sells the shares and pays the supplier (fund-pay), fee paid by the platform | [`3b838dea…`](https://stellar.expert/explorer/testnet/tx/3b838dea82cb779dd848b5e002e2a1c53d5b1f46673f0c71c02f4c2dc7a6590a) |
+| keeper passes the payment on to the vault (settle) | [`336df188…`](https://stellar.expert/explorer/testnet/tx/336df18851e21a4ffddce8c90c5e0c2171132cbdc34713d69fbaf2dc90279eca) |
+| LP redeems all its spLP | [`538599fb…`](https://stellar.expert/explorer/testnet/tx/538599fb3f31b17aa087528b2a08408a9e746c701a81a58582d2987806d8cf18) |
+
 ## Testnet: the official demo before the payment step (2026-12-22)
 
 38 transactions in 260 s, exit code 0, on fresh accounts, with the current builds. Both NAVs were read live: 1.020167 from Spiko's feed (published 2026-12-21 19:42 UTC) and from Chainlink's (17:49 UTC). The bytecode hashes were those eurSAFO ran on mainnet at that moment. The fund is ours, has no assets, and is not affiliated with Spiko.
@@ -441,6 +453,15 @@ On 22 December 2026 in the evening, a throwaway account paid the rent of the dEO
 | adapter code: 60.0 days left | [`34ec274f…`](https://stellar.expert/explorer/testnet/tx/34ec274f511903976ec8bd2967a4f4aaa60a64a75be115f927957f23076ca4cb) |
 | operator instance: 60.0 days left | [`44f9c8b0…`](https://stellar.expert/explorer/testnet/tx/44f9c8b094cdf163267003248d97c0578cb318e0f7845ac8d7817b3828c08fea) |
 | operator code: 60.0 days left | [`eac3fb83…`](https://stellar.expert/explorer/testnet/tx/eac3fb83edcd765b51b1ca568e047fb17e80dc78b6c406a6a0423617d211c78e) |
+
+The same evening testnet raised its target from 7 to 9 GB and the price fell back. The Wasm of the other live contracts, which had 44 days left, was extended the same way; their instances already had 59:
+
+| Entries | Transaction |
+|---|---|
+| dOVN kyc code, dOVN compliance code, dOVN fund code, dEON reference code: 60 days left | [`7fd700a9…`](https://stellar.expert/explorer/testnet/tx/7fd700a98374defc1c7f497df30c97deaae035a16397149232adaf3cc08802be) |
+| dOVN usd code, dOVN desk code, dOVN vault code, dEON faucet code: 60 days left | [`758496e3…`](https://stellar.expert/explorer/testnet/tx/758496e323f9b18bff63d25dd578a6e051a95efa61628e4f907f23b6c88e84d0) |
+| dGOV desk code, dGOV vault code, dEON roles code, dEON fund code: 60 days left | [`98e3008f…`](https://stellar.expert/explorer/testnet/tx/98e3008f408cd91a6a74358fec016f9964715d45070ebf24adf8e0571a781673) |
+| dEON redemption code: 60 days left | [`6798c7c3…`](https://stellar.expert/explorer/testnet/tx/6798c7c382aff402eaac2a106176f3600456ef2b5c204b8e17035af0d088e6e4) |
 
 A full cycle, run by a new account and the keeper:
 
