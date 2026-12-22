@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AmountField, ConnectCard, RecentTxs, Sim } from "../components/ui.tsx";
-import { FUND_APY_BPS, SPLP_DECIMALS } from "../config.ts";
+import { SPLP_DECIMALS } from "../config.ts";
+import { cashText, type Fund } from "../funds.ts";
 import { explainError } from "../lib/errors.ts";
 import { formatAmount, formatBps, parseAmount, ratioBps } from "../lib/format.ts";
 import { rememberWithdrawal } from "../lib/storage.ts";
@@ -12,7 +13,7 @@ import { read } from "../stellar/tx.ts";
 const ONE = 10_000_000n;
 const FAUCET_AMOUNT = 10_000n * ONE;
 
-/** tUSD per spLP, with 7 decimals: spLP has 10 decimals, tUSD 7. */
+/** Stablecoin per spLP, with 7 decimals: spLP has 10 decimals, the stablecoin 7. */
 function sharePrice(vault?: VaultState): bigint | undefined {
   if (vault?.totalAssets === undefined || !vault.totalSupply) return undefined;
   return (vault.totalAssets * 10n ** BigInt(SPLP_DECIMALS)) / vault.totalSupply;
@@ -39,8 +40,16 @@ function usePreview(amount: bigint | undefined, preview: (amount: bigint) => Pro
   return amount !== undefined && amount > 0n && state.amount === amount ? { value: state.value, error: state.error } : {};
 }
 
-const previewDeposit = (assets: bigint) => read(reader.vault.preview_deposit({ assets }));
-const previewWithdraw = (assets: bigint) => read(reader.vault.preview_withdraw({ assets }));
+/** The previews of `fund`'s vault, the same functions on every render. */
+function usePreviews(fund: Fund) {
+  return useMemo(() => {
+    const { vault } = reader(fund);
+    return {
+      deposit: (assets: bigint) => read(vault.preview_deposit({ assets })),
+      withdraw: (assets: bigint) => read(vault.preview_withdraw({ assets })),
+    };
+  }, [fund]);
+}
 
 export function LiquidityScreen() {
   const { signer, vault } = useApp();
@@ -67,14 +76,15 @@ export function LiquidityScreen() {
 }
 
 function LiquidityForm() {
-  const { signer, account, vault, send, sending } = useApp();
+  const { fund, signer, account, vault, send, sending } = useApp();
+  const previews = usePreviews(fund);
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
   const [text, setText] = useState("");
   const amount = parseAmount(text);
   const me = account.data;
   const price = sharePrice(vault.data);
-  const deposit = usePreview(tab === "deposit" ? amount : undefined, previewDeposit, vault.data?.totalAssets);
-  const withdraw = usePreview(tab === "withdraw" ? amount : undefined, previewWithdraw, vault.data?.totalAssets);
+  const deposit = usePreview(tab === "deposit" ? amount : undefined, previews.deposit, vault.data?.totalAssets);
+  const withdraw = usePreview(tab === "withdraw" ? amount : undefined, previews.withdraw, vault.data?.totalAssets);
   if (!signer) return null;
 
   const instantMax = me?.maxWithdraw;
@@ -85,7 +95,7 @@ function LiquidityForm() {
 
   const onDeposit = async (): Promise<void> => {
     if (amount === undefined || amount <= 0n) return;
-    const sent = await send(`Deposit ${formatAmount(amount)} tUSD`, (c) =>
+    const sent = await send(`Deposit ${cashText(fund, amount)}`, (c) =>
       c.vault.deposit({ assets: amount, receiver: signer.address, from: signer.address, operator: signer.address }),
     );
     if (sent) setText("");
@@ -96,20 +106,20 @@ function LiquidityForm() {
     if (queued) {
       // Shares for `amount` at today's price, never more than the account holds.
       const shares = withdraw.value === undefined || withdraw.value > lpShares ? lpShares : withdraw.value;
-      const sent = await send(`Queue a withdrawal of ${formatAmount(amount)} tUSD`, (c) =>
+      const sent = await send(`Queue a withdrawal of ${cashText(fund, amount)}`, (c) =>
         c.vault.request_withdraw({ owner: signer.address, receiver: signer.address, shares }),
       );
       if (sent) {
-        rememberWithdrawal(signer.address, sent.result);
+        rememberWithdrawal(signer.address, fund.key, sent.result);
         setText("");
       }
       return;
     }
     const sent = withdrawAll
-      ? await send(`Withdraw everything (${formatAmount(amount)} tUSD)`, (c) =>
+      ? await send(`Withdraw everything (${cashText(fund, amount)})`, (c) =>
           c.vault.redeem({ shares: lpShares, receiver: signer.address, owner: signer.address, operator: signer.address }),
         )
-      : await send(`Withdraw ${formatAmount(amount)} tUSD`, (c) =>
+      : await send(`Withdraw ${cashText(fund, amount)}`, (c) =>
           c.vault.withdraw({ assets: amount, receiver: signer.address, owner: signer.address, operator: signer.address }),
         );
     if (sent) setText("");
@@ -117,7 +127,7 @@ function LiquidityForm() {
 
   const preview = tab === "deposit" ? deposit : withdraw;
   const tooMuch =
-    amount !== undefined && (tab === "deposit" ? me?.usd !== undefined && amount > me.usd : lpValue !== undefined && amount > lpValue);
+    amount !== undefined && (tab === "deposit" ? me?.cash !== undefined && amount > me.cash : lpValue !== undefined && amount > lpValue);
   const ready = !sending && amount !== undefined && amount > 0n && !tooMuch && preview.value !== undefined;
 
   return (
@@ -143,11 +153,11 @@ function LiquidityForm() {
         <>
           <AmountField
             label="You deposit"
-            token="tUSD"
+            token={fund.cash}
             text={text}
             onText={setText}
-            balance={me?.usd}
-            max={me?.usd}
+            balance={me?.cash}
+            max={me?.cash}
             extra={
               <>
                 {" · "}
@@ -155,9 +165,9 @@ function LiquidityForm() {
                   type="button"
                   className="linkish"
                   disabled={sending}
-                  onClick={() => void send("Get 10,000 test tUSD (faucet)", (c) => c.usd.faucet({ to: signer.address, amount: FAUCET_AMOUNT }))}
+                  onClick={() => void send(`Get 10,000 test ${fund.cash} (faucet)`, (c) => c.faucet(signer.address, FAUCET_AMOUNT))}
                 >
-                  Get 10,000 test tUSD
+                  Get 10,000 test {fund.cash}
                 </button>{" "}
                 <Sim>faucet</Sim>
               </>
@@ -173,7 +183,7 @@ function LiquidityForm() {
         </>
       ) : (
         <>
-          <AmountField label="You withdraw" token="tUSD" text={text} onText={setText} balance={lpValue} balanceLabel="Your position" max={lpValue} />
+          <AmountField label="You withdraw" token={fund.cash} text={text} onText={setText} balance={lpValue} balanceLabel="Your position" max={lpValue} />
           <div className="row">
             <span className="mut">spLP burned</span>
             <span>{withdrawAll ? formatAmount(lpShares, SPLP_DECIMALS) : withdraw.value !== undefined ? formatAmount(withdraw.value, SPLP_DECIMALS) : "–"}</span>
@@ -188,7 +198,7 @@ function LiquidityForm() {
       {tooMuch && <div className="error-box">That is more than you have.</div>}
       <div className="row">
         <span className="mut">Share price</span>
-        <span>{price !== undefined ? `${formatAmount(price, 7, 7)} tUSD per spLP` : "1 tUSD per spLP (empty vault)"}</span>
+        <span>{price !== undefined ? `${formatAmount(price, 7, 7)} ${fund.cash} per spLP` : `1 ${fund.cash} per spLP (empty vault)`}</span>
       </div>
       <p>
         <button className="btn full" disabled={!ready} onClick={() => void (tab === "deposit" ? onDeposit() : onWithdraw())}>
@@ -196,14 +206,14 @@ function LiquidityForm() {
         </button>
       </p>
       <div className="mut small">
-        <b>Withdraw:</b> instant up to the vault's free cash ({instantMax !== undefined ? formatAmount(instantMax) : "–"} tUSD for you
-        now). Beyond that you join the queue: the amount is fixed now and paid once the issuer redeems the vault's fund shares.
+        <b>Withdraw:</b> instant up to the vault's free cash ({cashText(fund, instantMax)} for you now). Beyond that you join the queue: the amount is fixed now and paid once the issuer redeems the vault's fund shares.
       </div>
     </div>
   );
 }
 
 function YieldCard({ vault }: { vault?: VaultState }) {
+  const { fund } = useApp();
   const fee = vault?.params?.fee_bps;
   return (
     <div className="card">
@@ -219,7 +229,15 @@ function YieldCard({ vault }: { vault?: VaultState }) {
           <span style={{ color: "var(--accent2)" }}>■</span> Fund yield on shares held
         </span>
         <span>
-          {formatBps(FUND_APY_BPS, 1)} a year <Sim />
+          {fund.kind === "spiko" ? (
+            <>
+              what eurSAFO's official NAV gains <Sim>copied to testnet</Sim>
+            </>
+          ) : (
+            <>
+              {formatBps(fund.apyBps, 1)} a year <Sim />
+            </>
+          )}
         </span>
       </div>
       <div className="mut small" style={{ marginTop: 6 }}>
@@ -231,7 +249,7 @@ function YieldCard({ vault }: { vault?: VaultState }) {
 }
 
 function PositionCard() {
-  const { account, vault, send, sending } = useApp();
+  const { fund, account, vault, send, sending } = useApp();
   const me = account.data;
   const share = me?.lpShares !== undefined && vault.data?.totalSupply ? ratioBps(me.lpShares, vault.data.totalSupply) : undefined;
   return (
@@ -239,7 +257,7 @@ function PositionCard() {
       <h2>Your position</h2>
       <div className="row">
         <span className="mut">Value</span>
-        <span>{me?.lpValue !== undefined ? `${formatAmount(me.lpValue)} tUSD` : "–"}</span>
+        <span>{cashText(fund, me?.lpValue)}</span>
       </div>
       <div className="row">
         <span className="mut">Vault shares</span>
@@ -256,7 +274,7 @@ function PositionCard() {
       {me?.withdrawals.map((request) => (
         <div className="row" key={request.id.toString()}>
           <span>
-            #{request.id.toString()}: {formatAmount(request.assets)} tUSD
+            #{request.id.toString()}: {cashText(fund, request.assets)}
           </span>
           <span>
             {request.claimable ? (

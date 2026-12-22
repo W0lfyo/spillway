@@ -1,9 +1,10 @@
 /**
- * App-wide state: who signs (demo account or wallet), live vault and
+ * App-wide state: the fund on screen, who signs (demo account or wallet), live vault and
  * account reads, the transactions sent from this browser, and toasts.
  */
 import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import type { Fund } from "../funds.ts";
 import { explainError } from "../lib/errors.ts";
 import { recentTxs, rememberTx, type TxRecord } from "../lib/storage.ts";
 import { type Contracts, contracts } from "../stellar/clients.ts";
@@ -27,6 +28,8 @@ export interface Toast {
 }
 
 export interface AppState {
+  /** The fund the visitor chose: every screen shows its vault. */
+  fund: Fund;
   signer?: Signer;
   connecting: boolean;
   connectDemo: () => Promise<void>;
@@ -41,7 +44,7 @@ export interface AppState {
   /** Whether a transaction is being signed or sent. */
   sending: boolean;
   /**
-   * Builds a contract call for the current signer, signs and sends it,
+   * Builds a contract call on the fund's contracts, signs and sends it,
    * records it and refreshes the reads. Shows a toast for each stage.
    * Returns undefined when it failed (the toast explains why).
    */
@@ -56,7 +59,7 @@ const AppContext = createContext<AppState | undefined>(undefined);
 const POLL_MS = 20_000;
 let nextToastId = 1;
 
-export function AppProvider({ children }: { children: ReactNode }) {
+export function AppProvider({ fund, children }: { fund: Fund; children: ReactNode }) {
   const [signer, setSigner] = useState<Signer | undefined>(() => loadDemoSigner());
   const [connecting, setConnecting] = useState(false);
   const [sending, setSending] = useState(false);
@@ -65,10 +68,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
-  const vault = usePolling(readVault, POLL_MS, `vault:${refreshKey}`);
+  const loadVault = useMemo(() => () => readVault(fund), [fund]);
+  const vault = usePolling(loadVault, POLL_MS, fund.key, refreshKey);
   const address = signer?.address;
-  const loadAccount = useMemo(() => (address ? () => readAccount(address) : undefined), [address]);
-  const account = usePolling(loadAccount, POLL_MS, `account:${address ?? ""}:${refreshKey}`);
+  const loadAccount = useMemo(() => (address ? () => readAccount(fund, address) : undefined), [fund, address]);
+  const account = usePolling(loadAccount, POLL_MS, `${fund.key}:${address ?? ""}`, refreshKey);
 
   const pushToast = useCallback((toast: Omit<Toast, "id">): number => {
     const id = nextToastId++;
@@ -132,7 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         text: signer.kind === "wallet" ? `${label}: confirm in your wallet…` : `${label}: sending…`,
       });
       try {
-        const sent = await signAndSend(await build(contracts(signer)));
+        const sent = await signAndSend(await build(contracts(fund, signer)));
         setTxs(rememberTx(signer.address, { label, hash: sent.hash, at: Date.now() }));
         updateToast(toast, { kind: "success", text: label, hash: sent.hash });
         refresh();
@@ -144,10 +148,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSending(false);
       }
     },
-    [signer, pushToast, updateToast, showError, refresh],
+    [fund, signer, pushToast, updateToast, showError, refresh],
   );
 
   const value: AppState = {
+    fund,
     signer,
     connecting,
     connectDemo,

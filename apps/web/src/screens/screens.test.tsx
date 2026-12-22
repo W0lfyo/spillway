@@ -4,6 +4,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEON, DOVN, type Fund } from "../funds.ts";
 import type { AppState } from "../state/app.tsx";
 import type { Activity } from "../stellar/activity.ts";
 import type { AccountState, VaultState } from "../stellar/reads.ts";
@@ -11,7 +12,8 @@ import { ExitScreen } from "./ExitScreen.tsx";
 import { HolderSetup } from "./HolderSetup.tsx";
 import { HomeScreen } from "./HomeScreen.tsx";
 import { LiquidityScreen } from "./LiquidityScreen.tsx";
-import { Redemptions, VaultScreen } from "./VaultScreen.tsx";
+import { Redemptions } from "./Redemptions.tsx";
+import { VaultScreen } from "./VaultScreen.tsx";
 
 const ONE = 10_000_000n;
 const ADDRESS = "GASCIPQMDLKQG33LNC5V476NLENS3NBSPCXCM5CWYT2VN4UYGWUUALR5";
@@ -43,13 +45,12 @@ const VAULT: VaultState = {
   referenceNav: { price: 10_007_241n, timestamp: NOW - 600 },
   openRedemptions: [],
   gateRemaining: 3_897n * ONE,
-  deskReserve: 1_000_000n * ONE,
 };
 
 const HOLDER: AccountState = {
   exists: true,
-  verified: true,
-  usd: 0n,
+  approved: true,
+  cash: 0n,
   fundShares: 9_992n * ONE,
   lpShares: 0n,
   lpValue: 0n,
@@ -58,20 +59,37 @@ const HOLDER: AccountState = {
   withdrawals: [],
 };
 
+/** The same situations for the fund on Spiko's bytecode: 5 decimals, NAV 1.020167. */
+const SHARE = 100_000n;
+const DEON_VAULT: VaultState = {
+  ...VAULT,
+  totalAssets: 250_005n * ONE,
+  freeLiquidity: 244_904n * ONE,
+  cash: 244_904n * ONE,
+  fundExposure: 5_000n * SHARE,
+  exposureValue: 5_100n * ONE,
+  fundShares: 5_000n * SHARE,
+  nav: { price: 10_201_670n, timestamp: NOW - 6 * 3_600 },
+  previousNav: undefined,
+  referenceNav: { price: 10_201_670n, timestamp: NOW - 6 * 3_600 },
+};
+const DEON_HOLDER: AccountState = { ...HOLDER, fundShares: 10_000n * SHARE };
+
 let state: AppState;
 
 vi.mock("../state/app.tsx", () => ({ useApp: () => state }));
 
 /** Sets the app state: a connected account when `account` is given. */
-function show(account?: AccountState): void {
+function show(account?: AccountState, fund: Fund = DOVN): void {
   const done = () => Promise.resolve();
   state = {
+    fund,
     signer: account ? ({ kind: "demo", address: ADDRESS } as AppState["signer"]) : undefined,
     connecting: false,
     connectDemo: done,
     connectWallet: done,
     disconnect: done,
-    vault: { data: VAULT, loading: false },
+    vault: { data: fund === DEON ? DEON_VAULT : VAULT, loading: false },
     account: { data: account, loading: false },
     refresh: () => undefined,
     txs: [],
@@ -106,6 +124,13 @@ describe("HomeScreen", () => {
     expect(page).toContain("1.0007");
     expect(page).toMatch(/redemption desk Simulated by our contracts/);
   });
+  it("names eurSAFO's NAV and what is simulated around it", () => {
+    show(undefined, DEON);
+    const page = text(renderToStaticMarkup(<HomeScreen />));
+    expect(page).toContain("eurSAFO's official NAV (live) 1.0201");
+    expect(page).toMatch(/Issuer: approvals, burns and payments Simulated by our contract/);
+    expect(page).not.toContain("tUSD");
+  });
   it("shows dashes, not zeros, while the vault is loading", () => {
     state.vault = { loading: true };
     expect(text(renderToStaticMarkup(<HomeScreen />))).toMatch(/Vault total assets \(live\) – tUSD/);
@@ -119,9 +144,9 @@ describe("ExitScreen", () => {
     expect(page).not.toContain("Sell to Spillway");
   });
   it("tells an account without KYC why it cannot sell", () => {
-    show({ ...HOLDER, verified: false, fundShares: 0n });
+    show({ ...HOLDER, approved: false, fundShares: 0n });
     const html = renderToStaticMarkup(<ExitScreen />);
-    expect(text(html)).toContain("has not passed the fund's KYC");
+    expect(text(html)).toContain("has not approved this account as a holder");
     expect(text(html)).toContain("Verify me (testnet only)");
     expect(html).toMatch(/<button class="btn full" disabled="">Sell to Spillway/);
   });
@@ -134,11 +159,30 @@ describe("ExitScreen", () => {
   });
 });
 
+describe("ExitScreen for the fund on Spiko's bytecode", () => {
+  it("names the permission manager and the two official NAV sources", () => {
+    show(DEON_HOLDER, DEON);
+    const page = text(renderToStaticMarkup(<ExitScreen />));
+    expect(page).toContain("Balance 10,000.00");
+    expect(page).toContain("Approved in the fund's permission manager (role WLISTED)");
+    expect(page).toMatch(/Spiko's own NAV, from its feed on Arbitrum One: copied to testnet .* ago \( ?limit 7\.0 days, weekends not counted\)/);
+    expect(page).toContain("Chainlink's NAV on Ethereum agrees: 0.000% apart (limit 0.10%)");
+    expect(page).not.toMatch(/dOVN|tUSD/);
+  });
+  it("offers a newcomer the shares in one transaction", () => {
+    show({ ...DEON_HOLDER, approved: false, fundShares: 0n }, DEON);
+    const page = text(renderToStaticMarkup(<ExitScreen />));
+    expect(page).toContain("Not approved yet in the fund's permission manager");
+    expect(page).toContain("Get 10,000 dEON (1 transaction)");
+    expect(page).not.toContain("Verify me");
+  });
+});
+
 describe("HolderSetup", () => {
   it("ticks each step once it is done", () => {
-    show({ ...HOLDER, verified: false, fundShares: 0n });
+    show({ ...HOLDER, approved: false, fundShares: 0n });
     expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["…", "…", "…"]);
-    show({ ...HOLDER, fundShares: 0n, usd: 10_000n * ONE });
+    show({ ...HOLDER, fundShares: 0n, cash: 10_000n * ONE });
     expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["✓", "✓", "…"]);
   });
   it("keeps the faucet step ticked after the subscription spent the tUSD", () => {
@@ -174,13 +218,41 @@ describe("VaultScreen", () => {
   });
   it("offers the keeper calls that are possible", () => {
     show(HOLDER);
-    expect(text(renderToStaticMarkup(<Redemptions v={VAULT} />))).toContain("Run keeper (1 call)");
+    expect(text(renderToStaticMarkup(<Redemptions v={VAULT} />))).toContain("Run the redemption calls (1 transaction)");
   });
   it("explains a used-up daily gate instead of showing a dead button", () => {
     show(HOLDER);
     const page = text(renderToStaticMarkup(<Redemptions v={{ ...VAULT, gateRemaining: 0n }} />));
     expect(page).toContain("reopens at 00:00 UTC");
-    expect(page).not.toContain("Run keeper");
+    expect(page).not.toContain("Run the redemption");
+  });
+  it("lets a visitor finish the redemption of the fund on Spiko's bytecode, step by step", () => {
+    show(DEON_HOLDER, DEON);
+    const at = (v: Partial<VaultState>) => {
+      const html = renderToStaticMarkup(<Redemptions v={{ ...DEON_VAULT, ...v }} />);
+      return { page: text(html), step: /aria-current="step"><b>(\d)/.exec(html)?.[1] };
+    };
+    const sent = { id: 7n, shares: 5_000n * SHARE, requestedAt: NOW - 18, readyAt: NOW + 42, paid: false };
+    const toSend = at({});
+    expect(toSend.step).toBe("1");
+    expect(toSend.page).toContain("Finish the redemption (3 transactions)");
+    const maturing = at({ fundShares: 0n, openRedemptions: [sent] });
+    expect(maturing.step).toBe("2");
+    expect(maturing.page).toContain("Request #7: 5,000.00 dEON due in 42 s");
+    expect(maturing.page).toContain("Finish the redemption (2 transactions)");
+    const paid = at({ fundShares: 0n, openRedemptions: [{ ...sent, readyAt: NOW - 1, paid: true }] });
+    expect(paid.step).toBe("3");
+    expect(paid.page).toContain("Finish the redemption (1 transaction)");
+    const done = at({ fundShares: 0n });
+    expect(done.step).toBeUndefined();
+    expect(done.page).toContain("the vault holds only cash");
+  });
+  it("does not promise a visitor what only the keeper's NAV can unlock", () => {
+    show(HOLDER);
+    const open = [{ id: 3n, shares: 100n * ONE, requestedAt: NOW - 18, readyAt: NOW + 42 }];
+    const page = text(renderToStaticMarkup(<Redemptions v={{ ...VAULT, fundShares: 0n, openRedemptions: open }} />));
+    expect(page).toContain("in 42 s, at the next NAV the keeper publishes");
+    expect(page).not.toContain("Run the redemption calls");
   });
   it("shows the last redemption the issuer paid", () => {
     const last: Activity = {

@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { FundSwitch } from "./components/FundSwitch.tsx";
 import { Header } from "./components/Header.tsx";
 import { Toasts } from "./components/ui.tsx";
 import { REPO_URL } from "./config.ts";
@@ -6,23 +8,22 @@ import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { LiquidityScreen } from "./screens/LiquidityScreen.tsx";
 import { VaultScreen } from "./screens/VaultScreen.tsx";
 import { AppProvider } from "./state/app.tsx";
-import { useRoute } from "./state/route.ts";
+import { useLocation } from "./state/route.ts";
 
 export function App() {
-  const route = useRoute();
+  const { route, fund } = useLocation();
   return (
-    <AppProvider>
+    <AppProvider fund={fund}>
       <Header route={route} />
       <main>
-        <div className="banner">
-          Testnet demo. The Spillway vault is the product and runs for real on Stellar testnet. The fund (dOVN), its KYC
-          registry, its NAV feeds, its redemption desk and the tUSD stablecoin are simulated by our own contracts, because no
-          tokenized money-market fund exists on testnet.
-        </div>
-        {route === "home" && <HomeScreen />}
-        {route === "exit" && <ExitScreen />}
-        {route === "lp" && <LiquidityScreen />}
-        {route === "vault" && <VaultScreen />}
+        <FundSwitch route={route} />
+        {/* A new fund starts every screen afresh: no amount or quote is carried over. */}
+        <Fragment key={fund.key}>
+          {route === "home" && <HomeScreen />}
+          {route === "exit" && <ExitScreen />}
+          {route === "lp" && <LiquidityScreen />}
+          {route === "vault" && <VaultScreen />}
+        </Fragment>
         <footer className="bottom">
           Spillway · built for Stellar Hacks: Full Orbit ·{" "}
           <a href={REPO_URL} target="_blank" rel="noreferrer">

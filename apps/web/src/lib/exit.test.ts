@@ -1,22 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { DEON, DOVN } from "../funds.ts";
 import { exitProblem, minimumPayout } from "./exit.ts";
 
 const ONE = 10_000_000n;
-const valid = { shares: 100n * ONE, balance: 500n * ONE, verified: true, gross: 100n * ONE, capacity: 1_000n * ONE };
+const valid = { shares: 100n * ONE, balance: 500n * ONE, approved: true, gross: 100n * ONE, capacity: 1_000n * ONE };
 
 describe("exitProblem", () => {
   it("accepts a sale within the balance and the caps", () => {
-    expect(exitProblem(valid)).toBeUndefined();
-    expect(exitProblem({ ...valid, shares: valid.balance, gross: valid.capacity })).toBeUndefined();
+    expect(exitProblem(DOVN, valid)).toBeUndefined();
+    expect(exitProblem(DOVN, { ...valid, shares: valid.balance, gross: valid.capacity })).toBeUndefined();
   });
   it("names the first reason the vault would refuse", () => {
-    expect(exitProblem({ ...valid, verified: false })).toMatch(/KYC/);
-    expect(exitProblem({ ...valid, shares: valid.balance + 1n })).toBe("You hold only 500.00 dOVN.");
-    expect(exitProblem({ ...valid, gross: valid.capacity + 1n })).toMatch(/1,000\.00 tUSD/);
+    expect(exitProblem(DOVN, { ...valid, approved: false })).toMatch(/not approved this account/);
+    expect(exitProblem(DOVN, { ...valid, shares: valid.balance + 1n })).toBe("You hold only 500.00 dOVN.");
+    expect(exitProblem(DOVN, { ...valid, gross: valid.capacity + 1n })).toMatch(/1,000\.00 tUSD/);
+  });
+  it("counts in the fund's own decimals", () => {
+    expect(exitProblem(DEON, { shares: 2n, balance: 100_000n, approved: true })).toBeUndefined();
+    expect(exitProblem(DEON, { shares: 100_001n, balance: 100_000n, approved: true })).toBe("You hold only 1.00 dEON.");
   });
   it("stays silent while the amount is empty or data is loading", () => {
-    expect(exitProblem({ balance: 0n, verified: true })).toBeUndefined();
-    expect(exitProblem({ shares: ONE })).toBeUndefined();
+    expect(exitProblem(DOVN, { balance: 0n, approved: true })).toBeUndefined();
+    expect(exitProblem(DOVN, { shares: ONE })).toBeUndefined();
   });
 });
 

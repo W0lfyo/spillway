@@ -1,26 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { type Fund, type FundKey, fundByKey, FUNDS } from "../funds.ts";
+import { rememberedFund, rememberFund } from "../lib/storage.ts";
 
 export type Route = "home" | "exit" | "lp" | "vault";
 
 const ROUTES: readonly Route[] = ["home", "exit", "lp", "vault"];
 
-function current(): Route {
-  const name = window.location.hash.replace(/^#\/?/, "");
-  return (ROUTES as readonly string[]).includes(name) ? (name as Route) : "home";
+export interface Location {
+  route: Route;
+  /** The fund named in the address, if any. */
+  fund?: FundKey;
 }
 
-/** The screen named by the URL hash (`#/exit`, `#/lp`, `#/vault`), so links work on static hosting. */
-export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(current);
+/** Reads a hash such as `#/exit?fund=dovn`. */
+export function parseHash(hash: string): Location {
+  const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  const route = ROUTES.find((name) => name === path) ?? "home";
+  return { route, fund: fundByKey(new URLSearchParams(query).get("fund"))?.key };
+}
+
+/** The address of a screen for a fund, so a shared link opens the same one. */
+export const href = (route: Route, fund: FundKey): string => `#/${route === "home" ? "" : route}?fund=${fund}`;
+
+/**
+ * The screen and the fund named by the URL hash, so links work on static
+ * hosting. Without a fund in the address: the last one chosen in this
+ * browser, then the first of `FUNDS`.
+ */
+export function useLocation(): { route: Route; fund: Fund } {
+  const [location, setLocation] = useState(() => parseHash(window.location.hash));
   useEffect(() => {
-    const onChange = (): void => {
-      setRoute(current());
-      window.scrollTo(0, 0);
-    };
+    const onChange = (): void =>
+      setLocation((previous) => {
+        const next = parseHash(window.location.hash);
+        if (next.route !== previous.route) window.scrollTo(0, 0);
+        return next;
+      });
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  return route;
+  useEffect(() => {
+    if (location.fund) rememberFund(location.fund);
+  }, [location.fund]);
+  return useMemo(() => {
+    const fund = fundByKey(location.fund) ?? fundByKey(rememberedFund()) ?? FUNDS[0];
+    if (!fund) throw new Error("no fund configured");
+    return { route: location.route, fund };
+  }, [location]);
 }
-
-export const href = (route: Route): string => (route === "home" ? "#/" : `#/${route}`);

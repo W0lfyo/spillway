@@ -1,8 +1,16 @@
 /**
- * What this browser remembers between visits: the LP withdrawal requests it
- * made (so it can show and claim them) and its recent transactions.
- * Everything is per account and testnet-only.
+ * What this browser remembers between visits: the fund last chosen and, per
+ * account, the LP withdrawal requests it made (so it can show and claim them)
+ * and its recent transactions. Everything is testnet-only.
  */
+import type { FundKey } from "../funds.ts";
+
+const FUND_KEY = "spillway:fund";
+
+/** The fund last chosen in this browser. */
+export const rememberedFund = (): string | null => localStorage.getItem(FUND_KEY);
+
+export const rememberFund = (fund: FundKey): void => localStorage.setItem(FUND_KEY, fund);
 
 const prefix = (address: string): string => `spillway:testnet:${address}`;
 
@@ -15,20 +23,24 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-/** Ids of the LP withdrawal requests `address` made from this browser. */
-export function knownWithdrawals(address: string): bigint[] {
-  return readJson<string[]>(`${prefix(address)}:withdrawals`, []).map((id) => BigInt(id));
+/** Request ids are per vault. The dOVN key names no fund: it is older than the second fund. */
+const withdrawalsKey = (address: string, fund: FundKey): string =>
+  `${prefix(address)}${fund === "dovn" ? "" : `:${fund}`}:withdrawals`;
+
+/** Ids of the LP withdrawal requests `address` made from this browser in the vault of `fund`. */
+export function knownWithdrawals(address: string, fund: FundKey): bigint[] {
+  return readJson<string[]>(withdrawalsKey(address, fund), []).map((id) => BigInt(id));
 }
 
-export function rememberWithdrawal(address: string, id: bigint): void {
-  const ids = new Set(knownWithdrawals(address).map(String));
+export function rememberWithdrawal(address: string, fund: FundKey, id: bigint): void {
+  const ids = new Set(knownWithdrawals(address, fund).map(String));
   ids.add(id.toString());
-  localStorage.setItem(`${prefix(address)}:withdrawals`, JSON.stringify([...ids]));
+  localStorage.setItem(withdrawalsKey(address, fund), JSON.stringify([...ids]));
 }
 
-export function forgetWithdrawal(address: string, id: bigint): void {
-  const ids = knownWithdrawals(address).filter((known) => known !== id);
-  localStorage.setItem(`${prefix(address)}:withdrawals`, JSON.stringify(ids.map(String)));
+export function forgetWithdrawal(address: string, fund: FundKey, id: bigint): void {
+  const ids = knownWithdrawals(address, fund).filter((known) => known !== id);
+  localStorage.setItem(withdrawalsKey(address, fund), JSON.stringify(ids.map(String)));
 }
 
 export interface TxRecord {

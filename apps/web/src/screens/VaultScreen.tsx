@@ -1,29 +1,26 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Amount, Sim, Stat, TxLink } from "../components/ui.tsx";
-import { type ContractKey, CONTRACTS, explorer } from "../config.ts";
-import { formatAmount, formatBps, formatDuration, gapBps, ratioBps, shortAddress } from "../lib/format.ts";
-import { keeperCalls, redemptionStatus } from "../lib/redemptions.ts";
+import { explorer } from "../config.ts";
+import { cashText, type ContractKind, sharesText } from "../funds.ts";
+import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from "../lib/format.ts";
+import { guardReadings, type Reading } from "../lib/guards.ts";
 import { useApp } from "../state/app.tsx";
 import { type Polled, usePolling } from "../state/usePolling.ts";
-import { type Activity, ActivityFeed, type VaultActivity } from "../stellar/activity.ts";
+import { ActivityFeed, type VaultActivity } from "../stellar/activity.ts";
 import type { VaultState } from "../stellar/reads.ts";
+import { Redemptions } from "./Redemptions.tsx";
 
-const CONTRACT_LABELS: { key: ContractKey; name: string; simulated: boolean }[] = [
-  { key: "vault", name: "Spillway vault", simulated: false },
-  { key: "fund", name: "Fund share token (dOVN)", simulated: true },
-  { key: "kyc", name: "KYC registry", simulated: true },
-  { key: "compliance", name: "Compliance", simulated: true },
-  { key: "oracle", name: "NAV oracle (the fund's own feed)", simulated: true },
-  { key: "reference", name: "Second NAV feed (reference)", simulated: true },
-  { key: "desk", name: "Redemption desk", simulated: true },
-  { key: "usd", name: "tUSD stablecoin", simulated: true },
-];
+const KIND_TAGS: Record<ContractKind, ReactNode> = {
+  product: <span className="good small">the product</span>,
+  "real-code": <Sim>real code, simulated fund</Sim>,
+  simulated: <Sim />,
+};
 
 export function VaultScreen() {
-  const { vault } = useApp();
-  const feed = useMemo(() => new ActivityFeed(), []);
+  const { fund, vault } = useApp();
+  const feed = useMemo(() => new ActivityFeed(fund), [fund]);
   const load = useMemo(() => () => feed.load(), [feed]);
-  const activity = usePolling(load, 20_000, "activity");
+  const activity = usePolling(load, 20_000, `activity:${fund.key}`);
   const v = vault.data;
   const cash = v?.cash ?? 0n;
   const exposure = v?.exposureValue ?? 0n;
@@ -36,22 +33,22 @@ export function VaultScreen() {
       </h2>
       {vault.error !== undefined && !v && <div className="error-box">Cannot read the vault right now. Testnet RPC may be busy.</div>}
       <div className="grid g4" style={{ margin: "16px 0" }}>
-        <Stat label="Total assets" value={<Amount value={v?.totalAssets} digits={0} />} sub="tUSD, owned by LPs" />
+        <Stat label="Total assets" value={<Amount value={v?.totalAssets} digits={0} />} sub={`${fund.cash}, owned by LPs`} />
         <Stat label="Free liquidity" value={<Amount value={v?.freeLiquidity} digits={0} />} sub="ready for exits and withdrawals" />
         <Stat
           label="Fund shares at NAV"
           value={<Amount value={v?.exposureValue} digits={0} />}
-          sub={`tUSD: ${v?.fundExposure !== undefined ? formatAmount(v.fundExposure, 7, 0) : "–"} dOVN held or at the issuer's desk`}
+          sub={`${fund.cash}: ${sharesText(fund, v?.fundExposure, 0)} held or at the issuer`}
         />
-        <Stat label="Withdrawal queue" value={<Amount value={v?.queueDebt} digits={0} />} sub="tUSD owed to queued LPs" />
+        <Stat label="Withdrawal queue" value={<Amount value={v?.queueDebt} digits={0} />} sub={`${fund.cash} owed to queued LPs`} />
       </div>
       <div className="bar" style={{ height: 14, marginBottom: 6 }}>
         <i style={{ width: `${cashPct}%`, background: "var(--accent)" }} />
         <i style={{ width: `${whole > 0n ? 100 - cashPct : 0}%`, background: "var(--accent2)" }} />
       </div>
       <div className="mut small" style={{ marginBottom: 20 }}>
-        <span className="good">■</span> cash {formatAmount(cash, 7, 0)} tUSD · <span style={{ color: "var(--accent2)" }}>■</span> fund shares
-        at NAV {formatAmount(exposure, 7, 0)} tUSD
+        <span className="good">■</span> cash {cashText(fund, cash, 0)} · <span style={{ color: "var(--accent2)" }}>■</span> fund shares
+        at NAV {cashText(fund, exposure, 0)}
       </div>
       <div className="grid g2">
         <GuardStatus v={v} />
@@ -62,14 +59,14 @@ export function VaultScreen() {
         <h2>Contracts on testnet</h2>
         <table>
           <tbody>
-            {CONTRACT_LABELS.map(({ key, name, simulated }) => (
-              <tr key={key}>
+            {fund.contracts.map(({ name, id, kind }) => (
+              <tr key={id}>
                 <td>
-                  {name} {simulated ? <Sim /> : <span className="good small">the product</span>}
+                  {name} {KIND_TAGS[kind]}
                 </td>
                 <td>
-                  <a className="mono" href={explorer.contract(CONTRACTS[key])} target="_blank" rel="noreferrer">
-                    {CONTRACTS[key].slice(0, 6)}…{CONTRACTS[key].slice(-6)} ↗
+                  <a className="mono" href={explorer.contract(id)} target="_blank" rel="noreferrer">
+                    {id.slice(0, 6)}…{id.slice(-6)} ↗
                   </a>
                 </td>
               </tr>
@@ -82,138 +79,66 @@ export function VaultScreen() {
 }
 
 function GuardStatus({ v }: { v?: VaultState }) {
+  const { fund } = useApp();
   const params = v?.params;
-  const age = v?.nav ? v.now - v.nav.timestamp : undefined;
-  const maxAge = params ? Number(params.max_nav_age) : undefined;
-  const move = v?.nav && v.previousNav ? gapBps(v.nav.price, v.previousNav.price) : undefined;
+  const { navAge, navMove, referenceAge, navGap } = guardReadings(fund, v);
+  const mark = ({ ok }: Reading): string | undefined => (ok === undefined ? undefined : ok ? "good" : "bad");
   const reference = v?.referenceNav;
-  const refAge = v && reference ? v.now - reference.timestamp : undefined;
-  const gap = v?.nav && reference ? gapBps(v.nav.price, reference.price) : undefined;
   return (
     <div className="card">
       <h2>Guard status</h2>
       <div className="row">
-        <span>NAV</span>
-        <span>{v?.nav ? `${formatAmount(v.nav.price, 7, 7)} tUSD per dOVN` : "–"}</span>
+        <span>{fund.kind === "spiko" ? "NAV, from Spiko's feed" : "NAV"}</span>
+        <span>{v?.nav ? `${formatAmount(v.nav.price, 7, 7)} ${fund.cash} per ${fund.share}` : "–"}</span>
       </div>
       <div className="row">
-        <span>NAV freshness</span>
-        <span className={age !== undefined && maxAge !== undefined && age > maxAge ? "bad" : "good"}>
-          {age !== undefined ? formatDuration(age) : "–"} (max {maxAge !== undefined ? formatDuration(maxAge) : "–"})
+        <span>NAV freshness {fund.navAgeSkipsWeekends && <span className="mut small">(weekends not counted)</span>}</span>
+        <span className={mark(navAge)}>
+          {navAge.value !== undefined ? formatDuration(navAge.value) : "–"} (max {navAge.limit !== undefined ? formatDuration(navAge.limit) : "–"})
         </span>
       </div>
       <div className="row">
         <span>NAV move vs previous</span>
-        <span className={move !== undefined && params && move > params.max_nav_jump_bps ? "bad" : "good"}>
-          {move !== undefined ? formatBps(move, 3) : "–"} (max {params ? formatBps(params.max_nav_jump_bps) : "–"})
+        <span className={mark(navMove)}>
+          {navMove.value !== undefined ? formatBps(navMove.value, 3) : "–"} (max {navMove.limit !== undefined ? formatBps(navMove.limit) : "–"})
         </span>
       </div>
       <div className="row">
         <span>
-          Second NAV source <Sim />
+          {fund.kind === "spiko" ? "Second NAV, from Chainlink's feed" : <>Second NAV source <Sim /></>}
         </span>
-        <span className={refAge !== undefined && maxAge !== undefined && refAge > maxAge ? "bad" : undefined}>
+        <span className={referenceAge.ok === false ? "bad" : undefined}>
           {v?.referenceFeed === null
             ? "none set"
             : reference
-              ? `${formatAmount(reference.price, 7, 7)} (${refAge !== undefined ? formatDuration(refAge) : "–"} old)`
+              ? `${formatAmount(reference.price, 7, 7)} (${referenceAge.value !== undefined ? formatDuration(referenceAge.value) : "–"} old)`
               : "–"}
         </span>
       </div>
       <div className="row">
         <span>Gap between the two NAVs</span>
-        <span className={gap !== undefined && params && gap > params.max_nav_divergence_bps ? "bad" : "good"}>
-          {gap !== undefined ? formatBps(gap, 3) : "–"} (max {params ? formatBps(params.max_nav_divergence_bps) : "–"})
+        <span className={mark(navGap)}>
+          {navGap.value !== undefined ? formatBps(navGap.value, 3) : "–"} (max {navGap.limit !== undefined ? formatBps(navGap.limit) : "–"})
         </span>
       </div>
       <div className="row">
         <span>Exit fee</span>
         <span>{params ? formatBps(params.fee_bps) : "–"}</span>
       </div>
-      <div className="row">
-        <span>
-          Issuer's daily gate left <span className="mut small">(10% of the fund a day, for all redeemers)</span>
-        </span>
-        <span>{v?.gateRemaining !== undefined ? `${formatAmount(v.gateRemaining, 7, 0)} dOVN` : "–"}</span>
-      </div>
+      {fund.kind === "sep57" && (
+        <div className="row">
+          <span>
+            Issuer's daily gate left <span className="mut small">(10% of the fund a day, for all redeemers)</span>
+          </span>
+          <span>{sharesText(fund, v?.gateRemaining, 0)}</span>
+        </div>
+      )}
       <div className="row">
         <span>Pause</span>
-        <span className={v?.paused ? "bad" : "good"}>{v?.paused === undefined ? "–" : v.paused ? "Paused" : "Not paused"}</span>
+        <span className={v?.paused === undefined ? undefined : v.paused ? "bad" : "good"}>
+          {v?.paused === undefined ? "–" : v.paused ? "Paused" : "Not paused"}
+        </span>
       </div>
-    </div>
-  );
-}
-
-export function Redemptions({ v, last }: { v?: VaultState; last?: Activity }) {
-  const { signer, send, sending } = useApp();
-  const [running, setRunning] = useState(false);
-  const calls = v ? keeperCalls(v) : undefined;
-  const count = calls ? calls.settle.length + (calls.submit ? 1 : 0) : 0;
-
-  const runKeeper = async (): Promise<void> => {
-    if (!calls) return;
-    setRunning(true);
-    try {
-      for (const r of calls.settle) {
-        await send(`Settle redemption #${r.id}`, (c) => c.vault.settle({ id: r.id }));
-      }
-      if (calls.submit) await send("Send the vault's dOVN to the desk", (c) => c.vault.submit_redemptions());
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  return (
-    <div className="card">
-      <h2>Redemptions at the issuer</h2>
-      <div className="row">
-        <span className="mut">dOVN in the vault, not sent yet</span>
-        <span>{v?.fundShares !== undefined ? formatAmount(v.fundShares) : "–"}</span>
-      </div>
-      {v?.openRedemptions.length === 0 && (
-        <div className="row">
-          <span className="mut">Open desk requests</span>
-          <span>none</span>
-        </div>
-      )}
-      {v?.openRedemptions.map((r) => (
-        <div className="row" key={r.id.toString()}>
-          <span>
-            Request #{r.id.toString()}: {formatAmount(r.shares)} dOVN
-          </span>
-          <span className="small">
-            {redemptionStatus(r, v) === "ready"
-              ? "ready to settle"
-              : redemptionStatus(r, v) === "waits-for-nav"
-                ? "waits for the next NAV"
-                : r.readyAt !== undefined
-                  ? `matures in ${formatDuration(r.readyAt - v.now)}`
-                  : "–"}
-          </span>
-        </div>
-      ))}
-      {last && (
-        <div className="row">
-          <span className="mut">Last redemption paid</span>
-          <span className="small">
-            {last.detail}, {new Date(last.at).toLocaleDateString()} <TxLink hash={last.txHash} />
-          </span>
-        </div>
-      )}
-      <div className="note">
-        Anyone can send the vault's shares to the desk and collect what it pays: these calls need no special right. A keeper job on
-        GitHub Actions does both and publishes the two simulated NAVs, on a schedule GitHub may delay or skip.
-      </div>
-      {calls?.idle === undefined ? (
-        <p>
-          <button className="btn ghost" disabled={!signer || sending || running || count === 0} onClick={() => void runKeeper()}>
-            {running ? "Working…" : `Run keeper (${count} call${count === 1 ? "" : "s"})`}
-          </button>
-          {!signer && <span className="mut small"> Connect to run it.</span>}
-        </p>
-      ) : (
-        <div className="note">{calls.idle}</div>
-      )}
     </div>
   );
 }
@@ -224,7 +149,7 @@ function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <h2>
-        Recent activity <span className="mut small">· vault events from testnet RPC, last 7 days</span>
+        Recent activity <span className="mut small">· events from testnet RPC, last 7 days</span>
       </h2>
       {activity.loading && <p className="mut">Reading events…</p>}
       {!activity.loading && activity.error !== undefined && items.length === 0 && (

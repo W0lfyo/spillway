@@ -1,50 +1,56 @@
-/** Plain-language lines for the vault's contract events, for the activity table. */
-import type { spillwayVault } from "@spillway/contracts";
-import { formatAmount } from "./format.ts";
+/** Plain-language lines for the vault's and the simulated issuer's events, for the activity table. */
+import type { mockOperator, spillwayVault } from "@spillway/contracts";
+import { cashText, type Fund, sharesText } from "../funds.ts";
 
 export interface ActivityLine {
   /** What happened, for example "Instant exit". */
   label: string;
   /** The account that acted, when the event names one. */
   account?: string;
-  /** Who acted when the event names no account: the admin, the guardian, or a keeper (anyone). */
-  role?: "admin" | "guardian" | "keeper";
+  /** Who acted when the event names no account: the admin, the guardian, the simulated issuer, or a keeper (anyone). */
+  role?: "admin" | "guardian" | "issuer" | "keeper";
   /** Amounts, for example "3,000.00 dOVN → 2,995.99 tUSD". */
   detail: string;
 }
 
-const tusd = (value?: bigint): string => (value === undefined ? "–" : `${formatAmount(value)} tUSD`);
-const dovn = (value?: bigint): string => (value === undefined ? "–" : `${formatAmount(value)} dOVN`);
-
 /**
- * The activity line of a vault event, or undefined for events the table
- * does not show (token transfers and approvals, role changes).
+ * The activity line of an event of `fund`'s vault or simulated issuer, or
+ * undefined for events the table does not show (token transfers and
+ * approvals, role changes, new holders).
  */
-export function describeEvent(event: spillwayVault.ContractEvent): ActivityLine | undefined {
+export function describeEvent(fund: Fund, event: spillwayVault.ContractEvent | mockOperator.ContractEvent): ActivityLine | undefined {
+  const cash = (value?: bigint): string => cashText(fund, value);
+  const shares = (value?: bigint): string => sharesText(fund, value);
   switch (event.name) {
     case "Deposit":
-      return { label: "LP deposit", account: event.data.receiver, detail: tusd(event.data.assets) };
+      return { label: "LP deposit", account: event.data.receiver, detail: cash(event.data.assets) };
     case "Withdraw":
-      return { label: "LP withdrawal", account: event.data.owner, detail: tusd(event.data.assets) };
+      return { label: "LP withdrawal", account: event.data.owner, detail: cash(event.data.assets) };
     case "WithdrawRequested":
-      return { label: `LP withdrawal queued (#${event.data.id})`, account: event.data.owner, detail: tusd(event.data.assets) };
+      return { label: `LP withdrawal queued (#${event.data.id})`, account: event.data.owner, detail: cash(event.data.assets) };
     case "WithdrawClaimed":
-      return { label: `Queued withdrawal paid (#${event.data.id})`, account: event.data.receiver, detail: tusd(event.data.assets) };
+      return { label: `Queued withdrawal paid (#${event.data.id})`, account: event.data.receiver, detail: cash(event.data.assets) };
     case "InstantExit": {
       const subAccount = event.data.muxed_id;
       return {
         label: subAccount === undefined || subAccount === null ? "Instant exit" : `Instant exit for sub-account ${subAccount.toString()}`,
         account: event.data.holder,
-        detail: `${dovn(event.data.shares)} → ${tusd(event.data.payout)} (fee ${tusd(event.data.fee)})`,
+        detail: `${shares(event.data.shares)} → ${cash(event.data.payout)} (fee ${cash(event.data.fee)})`,
       };
     }
     case "RedemptionSubmitted":
-      return { label: `Sent to the issuer's desk (#${event.data.id})`, role: "keeper", detail: dovn(event.data.shares) };
+      return { label: `Sent to the issuer (#${event.data.id})`, role: "keeper", detail: shares(event.data.shares) };
+    case "RedemptionPaid":
+      return {
+        label: `Burned and paid by the simulated issuer (#${event.data.id})`,
+        role: "issuer",
+        detail: `${shares(event.data.shares)} → ${cash(event.data.amount)}`,
+      };
     case "RedemptionSettled":
       return {
-        label: `Redemption settled (#${event.data.id})`,
+        label: `Redemption collected (#${event.data.id})`,
         role: "keeper",
-        detail: `${dovn(event.data.shares)} → ${tusd(event.data.payout)}`,
+        detail: `${shares(event.data.shares)} → ${cash(event.data.payout)}`,
       };
     case "ParamsUpdated":
       return { label: "Risk parameters changed", role: "admin", detail: "–" };

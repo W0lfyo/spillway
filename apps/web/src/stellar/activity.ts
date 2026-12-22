@@ -1,12 +1,15 @@
 /**
- * The vault's recent contract events, read with RPC `getEvents`.
+ * The recent events of a fund's vault (and of its simulated issuer, when a
+ * contract plays it), read with RPC `getEvents`.
  *
  * The RPC keeps about 7 days of ledgers and scans at most 10,000 ledgers
  * per request, so the first read pages through the whole window (about 13
  * requests); later reads start from the cursor the previous read returned.
  */
+import { mockOperator } from "@spillway/contracts";
 import type { rpc } from "@stellar/stellar-sdk";
-import { CONTRACTS } from "../config.ts";
+import { NETWORK } from "../config.ts";
+import type { Fund } from "../funds.ts";
 import { type ActivityLine, describeEvent } from "../lib/activity.ts";
 import { reader, server } from "./clients.ts";
 
@@ -21,7 +24,7 @@ export interface Activity extends ActivityLine {
 export interface VaultActivity {
   /** The latest events, newest first. */
   items: Activity[];
-  /** The latest redemption the issuer's desk paid, even when `items` no longer has it. */
+  /** The latest redemption the issuer paid, even when `items` no longer has it. */
   lastSettlement?: Activity;
 }
 
@@ -31,21 +34,31 @@ const KEEP = 30;
 const MAX_PAGES = 16;
 const PAGE_LIMIT = 100;
 
-const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [CONTRACTS.vault] }];
-
 /** The ledger a `getEvents` cursor points at (event ids are `ledger << 32 | ...`). */
 export function cursorLedger(cursor: string): number {
   const head = cursor.split("-")[0] ?? "0";
   return Number(BigInt(head) >> 32n);
 }
 
-/** Reads new vault events on every call and keeps the latest {@link KEEP}. */
+/** Reads new events on every call and keeps the latest {@link KEEP}. */
 export class ActivityFeed {
+  private readonly filters: rpc.Api.EventFilter[];
+  private readonly issuer?: { id: string; client: mockOperator.Client };
   private cursor?: string;
   private items: Activity[] = [];
   private lastSettlement?: Activity;
 
+  constructor(private readonly fund: Fund) {
+    if (fund.kind === "spiko") {
+      const id = fund.ids.operator;
+      const client = new mockOperator.Client({ contractId: id, rpcUrl: NETWORK.rpcUrl, networkPassphrase: NETWORK.passphrase });
+      this.issuer = { id, client };
+    }
+    this.filters = [{ type: "contract", contractIds: [fund.ids.vault, ...(this.issuer ? [this.issuer.id] : [])] }];
+  }
+
   async load(): Promise<VaultActivity> {
+    const { filters } = this;
     let request: rpc.Api.GetEventsRequest;
     if (this.cursor === undefined) {
       const health = await server.getHealth();
@@ -64,6 +77,12 @@ export class ActivityFeed {
     return { items: this.items, lastSettlement: this.lastSettlement };
   }
 
+  private parse(event: rpc.Api.EventResponse) {
+    return event.contractId?.contractId() === this.issuer?.id
+      ? this.issuer?.client.parseEvent(event.topic, event.value)
+      : reader(this.fund).vault.parseEvent(event.topic, event.value);
+  }
+
   private add(events: rpc.Api.EventResponse[]): void {
     const fresh: Activity[] = [];
     for (const event of events) {
@@ -71,8 +90,8 @@ export class ActivityFeed {
       let line: ActivityLine | undefined;
       let settlement = false;
       try {
-        const parsed = reader.vault.parseEvent(event.topic, event.value);
-        line = parsed ? describeEvent(parsed) : undefined;
+        const parsed = this.parse(event);
+        line = parsed ? describeEvent(this.fund, parsed) : undefined;
         settlement = parsed?.name === "RedemptionSettled";
       } catch {
         line = undefined;

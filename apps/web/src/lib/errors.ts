@@ -12,7 +12,7 @@ export class ContractError extends Error {
 const CONTRACT_MESSAGES: Record<string, string> = {
   // Spillway vault
   InvalidAmount: "Enter an amount above zero.",
-  NotEligible: "This account is not on the fund's KYC allowlist, so the vault cannot buy its shares.",
+  NotEligible: "The fund's issuer has not approved this account as a holder, so the vault cannot buy its shares.",
   NoNav: "The fund has no NAV yet.",
   NavStale: "The fund's NAV is too old. Exits pause until the issuer publishes a new one (on testnet, the scheduled keeper does it).",
   NavJump: "The NAV moved more than the vault allows since the previous one, so exits are paused.",
@@ -27,8 +27,8 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   InsufficientShares: "You do not hold that many shares.",
   ZeroShares: "That amount is too small to buy one share unit.",
   ZeroAssets: "Those shares are worth nothing at the current price.",
-  NothingToSubmit: "There are no fund shares to send to the desk, or its daily gate is used up.",
-  TooManyOpenRedemptions: "Too many redemptions are open at the desk. Settle some first.",
+  NothingToSubmit: "There are no fund shares to send to the issuer, or its daily gate is used up.",
+  TooManyOpenRedemptions: "Too many redemptions are open at the issuer. Collect some first.",
   RedemptionTooSmall: "Too few fund shares to send while another redemption is open. They go with the next one.",
   VaultNotAuthorized: "The fund's issuer has not approved the vault, or has frozen it, so it cannot buy or redeem shares.",
   InvalidParameter: "A parameter is out of the allowed range.",
@@ -42,12 +42,13 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   VaultExceededMaxDeposit: "This is above what the vault accepts right now.",
   VaultExceededMaxWithdraw: "This is above what you can withdraw instantly. Use the queue instead.",
   VaultExceededMaxRedeem: "This is above what you can withdraw instantly. Use the queue instead.",
-  // Simulated desk and fund
+  // Simulated issuers: the SEP-57 fund's desk, and the operator of the fund on Spiko's bytecode
   GateExceeded: "The fund's daily redemption gate is used up.",
   NotReady: "The redemption is not mature yet.",
   NavNotUpdated: "The redemption waits for the next NAV.",
   InsufficientReserve: "The simulated fund cannot pay this redemption yet.",
   AmountTooSmall: "That amount is too small to buy one fund share unit.",
+  AlreadyPaid: "The issuer already paid this redemption: it only has to be collected.",
   // Faucet and tokens
   InsufficientBalance: "Your balance is too low.",
 };

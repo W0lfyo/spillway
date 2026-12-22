@@ -13,7 +13,7 @@ const TABS: { route: Route; label: string }[] = [
 ];
 
 export function Header({ route }: { route: Route }) {
-  const { signer, account, connecting, connectDemo, connectWallet, disconnect } = useApp();
+  const { fund, signer, account, connecting, connectDemo, connectWallet, disconnect } = useApp();
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -26,13 +26,13 @@ export function Header({ route }: { route: Route }) {
 
   return (
     <header className="top">
-      <a className="logo" href={href("home")}>
+      <a className="logo" href={href("home", fund.key)}>
         <Logo />
         Spillway
       </a>
       <nav className="tabs-main">
         {TABS.map((tab) => (
-          <a key={tab.route} href={href(tab.route)} className={route === tab.route ? "on" : undefined}>
+          <a key={tab.route} href={href(tab.route, fund.key)} className={route === tab.route ? "on" : undefined}>
             {tab.label}
           </a>
         ))}
@@ -74,12 +74,12 @@ export function Header({ route }: { route: Route }) {
               </a>
             </div>
             <div className="row">
-              <span className="mut">tUSD</span>
-              <Amount value={account.data?.usd} />
+              <span className="mut">{fund.cash}</span>
+              <Amount value={account.data?.cash} />
             </div>
             <div className="row">
-              <span className="mut">dOVN (fund shares)</span>
-              <Amount value={account.data?.fundShares} />
+              <span className="mut">{fund.share} (fund shares)</span>
+              <Amount value={account.data?.fundShares} decimals={fund.shareDecimals} />
             </div>
             <div className="row">
               <span className="mut">spLP (vault shares)</span>
