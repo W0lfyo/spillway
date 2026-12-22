@@ -6,7 +6,7 @@
 
 Regulated money-market funds exist on Stellar in two forms:
 
-1. **SEP-57 tokens:** Wasm contracts such as OpenZeppelin RWA tokens (Spiko's funds are tokens of this kind). The token names an identity verifier that decides who may hold it. This is what Spillway supported so far (`mock-fund`, `dOVN`).
+1. **Contract tokens:** Wasm contracts. The standard form is SEP-57, as in OpenZeppelin RWA tokens: the token names an identity verifier that decides who may hold it. This is what Spillway supported so far (`mock-fund`, `dOVN`). Spiko's eurSAFO is a contract token too, but not this one: it has its own permission manager and `redeem` function (read from its mainnet contract, `CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP`, 2026-12-22), so it would need an adapter.
 2. **Classic Stellar assets:** the issuer account sets `AUTH_REQUIRED`, `AUTH_REVOCABLE` and `AUTH_CLAWBACK_ENABLED`, and approves each holder's trustline after KYC. Franklin Templeton's BENJI works this way (about $442M on Stellar, [RedStone, October 2026](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)). Contracts reach such an asset through its built-in Stellar Asset Contract (SAC), which has no identity verifier: its `authorized(id)` reports the issuer's approval.
 
 A second problem comes with classic stablecoins (USDC on Stellar is one). A Stellar account (`G…`) can receive an issued asset only through a trustline, and a Soroban transaction holds a single operation. Before Protocol 26, a holder without a stablecoin trustline needed a separate `ChangeTrust` transaction before an exit could pay them. [CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md) added `trust(addr)` to the SAC: a contract can open the trustline during its own call, with the account's authorization. It does nothing for a contract address or when the trustline exists ([SAC docs](https://developers.stellar.org/docs/tokens/stellar-asset-contract#creating-trustlines-from-a-contract)).
@@ -31,7 +31,7 @@ A second problem comes with classic stablecoins (USDC on Stellar is one). A Stel
 ### Deployment (keeps the live dOVN stack untouched)
 
 1. **The live dOVN vault and desk are never redeployed.** Their code changed (only additions), but the deploy salt includes the Wasm hash, so a new build would give new contract IDs. The release builds those contracts run stay committed for that stack (`deployments/wasm/v1/`, built from commit `7f2505e`), and `npm run deploy` keeps using them for it. `npm run demo` deploys the current builds, so the SEP-57 path of the current code runs on testnet too.
-2. **The classic stack is deployed next to it**, from the current builds, and reuses the two NAV feeds (the keeper publishes the `dGOV` NAV as well, with the same key).
+2. **The classic stack is deployed next to it**, from the builds of that day (kept in `deployments/wasm/v2` since [decision 0010](0010-fee-release-redemption-size-weekends.md)), and reuses the two NAV feeds (the keeper publishes the `dGOV` NAV as well, with the same key).
 3. **A separate demo:** `npm run demo:classic`. The scenario of `npm run demo` is unchanged.
 4. **Issuer keys are derived, then useless.** The scripts derive each issuer account's key from the deployer's key, so an interrupted deployment can be resumed with no other secret to store. Once the asset contract has its new admin, the issuer sets its master key weight to 0: it can never sign again. A later build of the desk or faucet therefore needs new assets.
 

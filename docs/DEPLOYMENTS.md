@@ -4,7 +4,7 @@ Every contract ID and transaction hash below comes from our own runs. Explorer: 
 
 The fund, its KYC registry and compliance, its two NAV feeds, its redemption desk and the tUSD stablecoin are **simulated** by our own contracts, and so are the classic assets dGOV and ctUSD (no tokenized money-market fund exists on testnet). `spillway-vault` is the product.
 
-The dOVN vault and desk of the long-lived deployment run the builds kept in [`deployments/wasm/v1`](../deployments/wasm/v1) (commit `7f2505e`), and so do the demo runs of steps 8 and 9 below. All other Wasm files are the release builds committed in [`deployments/wasm`](../deployments/wasm) (built with `stellar contract build`, Stellar CLI 30.0.1, `soroban-sdk` 30.0.0, OpenZeppelin `stellar-contracts` at commit `a3725b8`). The Wasm hash on chain is the SHA-256 of the committed file.
+The dOVN vault and desk of the long-lived deployment run the builds kept in [`deployments/wasm/v1`](../deployments/wasm/v1) (commit `7f2505e`), and so do the demo runs of steps 8 and 9 below. The classic-asset vault and desk, and the demo runs of step 8c, run those of [`deployments/wasm/v2`](../deployments/wasm/v2) (commit `d79e936`). The demo runs of step 9b run the current build of the vault ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)). All other Wasm files are the release builds committed in [`deployments/wasm`](../deployments/wasm) (built with `stellar contract build`, Stellar CLI 30.0.1, `soroban-sdk` 30.0.0, OpenZeppelin `stellar-contracts` at commit `a3725b8`). The Wasm hash on chain is the SHA-256 of the committed file.
 
 ## Testnet: long-lived deployment (step 5, 2026-12-15; new vault and reference NAV feed in step 8, 2026-12-21)
 
@@ -121,9 +121,28 @@ From https://w0lfyo.github.io/spillway/ with a fresh demo account, on the long-l
 | Subscribe 10,000 tUSD at the desk | [`0484774b…`](https://stellar.expert/explorer/testnet/tx/0484774bf58e47088b814fd82d965aa513e28bd384b1ba07e3f9cc3787bb7212) |
 | Instant exit: 3,000 dOVN | [`7d53faac…`](https://stellar.expert/explorer/testnet/tx/7d53faac041081df525f6f8b23df0b0c34200331a2940ac892f1c58a215cc09b) |
 
+### Full redemption cycles on the live vault (step 9b, 2026-12-22)
+
+The desk's daily gate (10% of the fund's supply, counted from 00:00 UTC) was used up on 2026-12-21, so 3,700 dOVN waited in the vault. When the gate reset, they were sent with the web app's "Run keeper" button, from the demo account of our own test session (`GCBIEYWT5KRPVEOR47HIGNQM45T7DM7R3I6RHVBCOWESHDUQ7I7IWLS2`), which has no role on any contract: anyone may do this. The keeper then collected the money:
+
+| Step | Transaction |
+|---|---|
+| web app, demo account: vault.submit_redemptions (#2), 3,700 dOVN | [`d3e6e777…`](https://stellar.expert/explorer/testnet/tx/d3e6e7778e3437eb66bbd7c44b66dfbb76fd1fc2a43e65b8e8b33ab15b43e99e) |
+| keeper: vault.settle(#2), 3,702.8290200 tUSD received | [`2ad86263…`](https://stellar.expert/explorer/testnet/tx/2ad86263a31674790a45bf24dcf5c516949c98460bcbcc87b74bee1b120c942a) |
+
+Since step 9b one keeper run does the whole cycle. Checked with an exit made in the web app:
+
+| Step | Transaction |
+|---|---|
+| web app: a demo account sells 150 dOVN (instant_exit) | [`2381c0d2…`](https://stellar.expert/explorer/testnet/tx/2381c0d26abda63baf24f3f6fa2bd05ebe6adf21ccb9c3623f1d7f6fded63a1f) |
+| keeper: vault.submit_redemptions (#3) | [`06cfd7ff…`](https://stellar.expert/explorer/testnet/tx/06cfd7ff7b0523f19a72e723aceac98f56b8409e8a79603975f259f1bbad27a2) |
+| keeper, one minute later: oracle.publish_accrued (NAV 1.0007653) | [`1c90bc1d…`](https://stellar.expert/explorer/testnet/tx/1c90bc1de4b7e81c997e59c3b28d8a383cd08f63ddd01b3c3e2cd4e993f267a8) |
+| keeper: reference.publish_accrued (NAV 1.0007248) | [`813fdda0…`](https://stellar.expert/explorer/testnet/tx/813fdda0ea4c715e559b28c36ff50f71d8dff729392a3b6c6d7f7d0041f00fef) |
+| keeper: vault.settle(#3), 150.1147950 tUSD received | [`ce82f726…`](https://stellar.expert/explorer/testnet/tx/ce82f726980e5fe9d7c2db29f7aefb8ee42752ab1f92787e54d17080928a578b) |
+
 ## Testnet: long-lived classic-asset deployment (step 8c, 2026-12-22)
 
-Made by the same `npm run deploy`, next to the deployment above, and recorded in the `classic` section of [`deployments/testnet.json`](../deployments/testnet.json). It runs the current builds of [`deployments/wasm`](../deployments/wasm), has the same admin and settings, and uses the same two NAV feeds. The keeper serves it; the web app does not use it. The run sent nothing to the dOVN vault and desk ("already deployed").
+Made by the same `npm run deploy`, next to the deployment above, and recorded in the `classic` section of [`deployments/testnet.json`](../deployments/testnet.json). It runs the builds of that day (the vault and desk are kept in [`deployments/wasm/v2`](../deployments/wasm/v2)), has the same admin and settings, and uses the same two NAV feeds. The keeper serves it; the web app does not use it. The run sent nothing to the dOVN vault and desk ("already deployed").
 
 - `dGOV` (fund share, simulated) issuer: `GBU5WSW2HDDUGDR7AY3E6KWPGGEBTWENKNOTZ5W7EZQ2LIVHKE5KVUIH`, flags `AUTH_REQUIRED`, `AUTH_REVOCABLE`, `AUTH_CLAWBACK_ENABLED`.
 - `ctUSD` (stablecoin, simulated) issuer: `GDGVJ4LM66JSQTDTH6O3RIRT3I5C6OT6SVFXTOZMQ2JGEP73FUUCEG6G`.
@@ -173,6 +192,108 @@ The Wasm of the desk, vault and faucet was uploaded by demo runs just before: `r
 | keeper: oracle.publish_accrued(dGOV, 4% a year) | [`f774b7ac…`](https://stellar.expert/explorer/testnet/tx/f774b7acf4bb98cb8562f1bf8a21803843b22130a5ad45af73b999bd03c5285a) |
 | keeper: reference.publish_accrued(dGOV, 4% a year) | [`b6c54285…`](https://stellar.expert/explorer/testnet/tx/b6c54285ee7fa3057ff57f6637000e3c54cfa17a9cbd29ca8a3dcfce9849fe97) |
 | keeper: vault.settle(#1) | [`8f342a26…`](https://stellar.expert/explorer/testnet/tx/8f342a26902709ca43773c0d007f4231d86f12e9e724cab8386698121c310f70) |
+
+## Testnet: both demos with the current vault build (step 9b, 2026-12-22)
+
+Both run at the same time, exit code 0. Vault Wasm `86b0f3814999935a840137df38ccbcc6898874a0b8d9ccb79ecde6f8be486f42`. Each run has its own accounts, and a separate account for the simulated fund administrator, who runs the second NAV feed. Each sends one exit that was signed while still valid and that the vault must refuse once sent: a failed transaction, with the vault's error code in its diagnostic events.
+
+### `npm run demo`: 29 transactions in 226 s
+
+Refused on chain: [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27e6cf93e8a1efc28afef7187c3052708413b30b6b5d26f5ade0a5b0e20d03c), `NavDivergence` (#23), the two NAV feeds being 0.5% apart.
+
+| Contract | ID |
+|---|---|
+| `mock-kyc` | [`CCUDYT5PK4KZTL4I34GBTINDASVWO2W2DOW3EY6QNUDIILYI4K26EZ5L`](https://stellar.expert/explorer/testnet/contract/CCUDYT5PK4KZTL4I34GBTINDASVWO2W2DOW3EY6QNUDIILYI4K26EZ5L) |
+| `mock-compliance` | [`CC55RI36GH3UFZHMJPQKVXJBRVRV4WHS4VGZFZPIZ7CVYAP25KFRPEZP`](https://stellar.expert/explorer/testnet/contract/CC55RI36GH3UFZHMJPQKVXJBRVRV4WHS4VGZFZPIZ7CVYAP25KFRPEZP) |
+| `mock-fund` | [`CCXOF2XSAA427VDTSL7CVKURNVWLBWAFCZNQMYDVQJC335653V2UBZ2B`](https://stellar.expert/explorer/testnet/contract/CCXOF2XSAA427VDTSL7CVKURNVWLBWAFCZNQMYDVQJC335653V2UBZ2B) |
+| `nav-oracle` | [`CDSRVWWKL5SOXUBQ2LFKT4JYAKBUDDFS274FIG66UVIJBSKJE6LXPYNV`](https://stellar.expert/explorer/testnet/contract/CDSRVWWKL5SOXUBQ2LFKT4JYAKBUDDFS274FIG66UVIJBSKJE6LXPYNV) |
+| `nav-reference` | [`CDDRCDD62CKUYNQEBQZVK6NHIDL3AHXOX2YSUH5Y72AUWXJKPDYKZ5C6`](https://stellar.expert/explorer/testnet/contract/CDDRCDD62CKUYNQEBQZVK6NHIDL3AHXOX2YSUH5Y72AUWXJKPDYKZ5C6) |
+| `test-usd` | [`CDQPPJ5WKQM45TM3ZSV7HGNPYBJCNZNDU7AHSH6NDQJCGTFLXK7AHCRO`](https://stellar.expert/explorer/testnet/contract/CDQPPJ5WKQM45TM3ZSV7HGNPYBJCNZNDU7AHSH6NDQJCGTFLXK7AHCRO) |
+| `redemption-desk` | [`CCW5EXN52WPE7TQWVXY4VRGCBDSRW2E6HVSAI3GSDEFZXHNPKRCL56XV`](https://stellar.expert/explorer/testnet/contract/CCW5EXN52WPE7TQWVXY4VRGCBDSRW2E6HVSAI3GSDEFZXHNPKRCL56XV) |
+| `spillway-vault` | [`CCBEJ2JRGXEHND6PURYAAHQOPGONQINUGQM664WGYNTS22Z2ZB2FFECM`](https://stellar.expert/explorer/testnet/contract/CCBEJ2JRGXEHND6PURYAAHQOPGONQINUGQM664WGYNTS22Z2ZB2FFECM) |
+
+| Step | Transaction |
+|---|---|
+| deploy mock-kyc | [`14e791d2…`](https://stellar.expert/explorer/testnet/tx/14e791d224cad5f2323f7e61872f452ee4df7741682db49a259c47ba518b994d) |
+| deploy mock-compliance | [`e3e4f94c…`](https://stellar.expert/explorer/testnet/tx/e3e4f94c5ef117a32667f5bd90cb262fe824579e8b6ee2d476f8335ddf8827bc) |
+| deploy mock-fund | [`2eec923a…`](https://stellar.expert/explorer/testnet/tx/2eec923a24c3d56ef93ead7b0d294189c0213d41f90518ac956d63e33ed9a9b6) |
+| deploy nav-oracle | [`50077393…`](https://stellar.expert/explorer/testnet/tx/500773938938705fc0be7675d1746513a3c0397ea5fe3dc8d8fa0a666695d403) |
+| deploy nav-reference | [`c8055cd2…`](https://stellar.expert/explorer/testnet/tx/c8055cd22e43c350d2cc38474e1a0a754588b3e208ff66dd6ef59932fb834d5c) |
+| deploy test-usd | [`4e0673b0…`](https://stellar.expert/explorer/testnet/tx/4e0673b0719353273687cf9fc02c2eca0f053080118a2e9c35fbc4dbaa08a843) |
+| deploy redemption-desk | [`d2cc2842…`](https://stellar.expert/explorer/testnet/tx/d2cc2842af5b5d65b9187860f2402163ebda23a07e854f9b70163f6e4c96d0e8) |
+| deploy spillway-vault | [`3732925e…`](https://stellar.expert/explorer/testnet/tx/3732925e840ab49b602eb6e48a7d58f02b32eb6bc00454aecc439a32ffe61e5c) |
+| compliance.bind_token(fund) | [`3b0c687b…`](https://stellar.expert/explorer/testnet/tx/3b0c687bfbacb87ab9910227a1162d530f28697a7424616afcceeafe32483223) |
+| kyc.set_verified(desk) | [`169a1160…`](https://stellar.expert/explorer/testnet/tx/169a1160110bffa03fd22f9e68f557e357672e38c294d360c89f7b0e207e600d) |
+| kyc.set_verified(vault) | [`7ce292f0…`](https://stellar.expert/explorer/testnet/tx/7ce292f09a27cf816677a29fa4f468cb5b975df765a6e8137ef645fbc56c118c) |
+| fund.grant_role(desk, manager) | [`3581c006…`](https://stellar.expert/explorer/testnet/tx/3581c0061ae5bbca53d9c2f8e453339762719dc8e090319d58322e98e6c7eb15) |
+| oracle.publish(NAV 1.0000000) | [`4461858d…`](https://stellar.expert/explorer/testnet/tx/4461858de498c1f0240b58674214faf8f73cbf26d3d0cfd83ea9e9f270eee61e) |
+| reference.publish(NAV 1.0000000) | [`e48e091d…`](https://stellar.expert/explorer/testnet/tx/e48e091d7d592f5ebd3268ac66aaf6ab57614858d98cf9a2e87fc5eadebe2776) |
+| vault.set_reference_feed(reference) | [`fb9042cf…`](https://stellar.expert/explorer/testnet/tx/fb9042cf6764a406732b009cea3764f7c99edabe0a9a6618542b7e7a1c465802) |
+| issuer approves the holder's KYC | [`b34b2791…`](https://stellar.expert/explorer/testnet/tx/b34b279143d78f2c858ba4af8f8bef254401f753a4bb08e2ecae647adfe89c09) |
+| holder takes 100,000 tUSD from the faucet | [`a301fe28…`](https://stellar.expert/explorer/testnet/tx/a301fe28a67ffcb1e01e1ec9ebff995979b0bf41b81f29b326026070a31f1320) |
+| holder subscribes 100,000 tUSD at the fund's desk | [`c65eb0ee…`](https://stellar.expert/explorer/testnet/tx/c65eb0eed6950dcfdf503ecd11b6ce662f8dd42bd122fd644669367caaa02780) |
+| LP takes 20,000 tUSD from the faucet | [`224b6006…`](https://stellar.expert/explorer/testnet/tx/224b6006c9750abcd054eadc37adfebac885e2b25d24d028852c48b91965e157) |
+| LP deposits 20,000 tUSD into the vault | [`9aed72c8…`](https://stellar.expert/explorer/testnet/tx/9aed72c88dd7cc0b591763db2ff921508e5ac893c205a1667812fccd4184c3e1) |
+| second source publishes a NAV 0.5% lower (a simulated fault) | [`74223700…`](https://stellar.expert/explorer/testnet/tx/74223700f9a92f6b3616f9bd3580fe2e120ff4f39a51b86d2723d47624f5e3e1) |
+| holder's exit, sent now: refused on chain | [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27e6cf93e8a1efc28afef7187c3052708413b30b6b5d26f5ade0a5b0e20d03c) |
+| second source publishes the right NAV again | [`c2fb9cb7…`](https://stellar.expert/explorer/testnet/tx/c2fb9cb7fb22c373546ea28ba705df4a582cc5adb6ec77abe7d9fd6ec9a940c6) |
+| holder sells 5,000 dOVN to the vault (instant_exit) | [`611e11d3…`](https://stellar.expert/explorer/testnet/tx/611e11d3e484a5d20d48dfc87c2b375d31cb47474a22fa3c42163733d79f064d) |
+| holder sells 1,000 dOVN for its client #1042 (instant_exit to a muxed address) | [`71ae4f1a…`](https://stellar.expert/explorer/testnet/tx/71ae4f1a4e99e63d42c753b30be84a52cb4cf268a77656cc3f159f9ad08a4dc3) |
+| keeper sends the vault's dOVN to the desk (submit_redemptions) | [`815cacc8…`](https://stellar.expert/explorer/testnet/tx/815cacc824ba28302c3ebd84fcd68cdae5aa39194af4b1c1531bcd5ca27b2afe) |
+| issuer publishes the next NAV (4% a year, accrued) | [`5a27dce4…`](https://stellar.expert/explorer/testnet/tx/5a27dce4a08a3849d46b12dae163b3f1506ec722ddd11baffaf14b5aad439044) |
+| keeper collects the redemption (settle) | [`20871d5a…`](https://stellar.expert/explorer/testnet/tx/20871d5a48fa6474949f9bc2b7241e4d2ede4c6d64bb515d7d2735e3d0f5eed9) |
+| LP redeems all its spLP | [`bf62d193…`](https://stellar.expert/explorer/testnet/tx/bf62d1933cba0ce23b1d40a06e4e47c9f6a8cbca2e4421c64e14b775cff1c1a5) |
+
+### `npm run demo:classic`: 34 transactions in 248 s
+
+Refused on chain: [`1525c19b…`](https://stellar.expert/explorer/testnet/tx/1525c19b4cd191e6a15a5b46621bcc37baf946a79d6969827eef78adb6aca0e5), `NotEligible` (#2), the issuer having frozen Bob one ledger earlier. Refused in simulation: a transfer to Bob, whose trustline the issuer had not approved (`#11`).
+
+| Contract | ID |
+|---|---|
+| `dGOV (SAC)` | [`CB27JNQ64MBOH2M2R5EP57NGYJR5FIZZAPM4B7MLVSI7XETGWKBXEYOL`](https://stellar.expert/explorer/testnet/contract/CB27JNQ64MBOH2M2R5EP57NGYJR5FIZZAPM4B7MLVSI7XETGWKBXEYOL) |
+| `ctUSD (SAC)` | [`CARJOMDTAI5ID4FCMH2IXZCGRHXOJRE2JDRMF6YIZH6L2Y5HJOY6PE2Z`](https://stellar.expert/explorer/testnet/contract/CARJOMDTAI5ID4FCMH2IXZCGRHXOJRE2JDRMF6YIZH6L2Y5HJOY6PE2Z) |
+| `nav-oracle` | [`CAASENVLPSVMYI2WUFU43M4VTIGIBJSPJL674XP4HRIKRFWQ4NCZIUCS`](https://stellar.expert/explorer/testnet/contract/CAASENVLPSVMYI2WUFU43M4VTIGIBJSPJL674XP4HRIKRFWQ4NCZIUCS) |
+| `nav-reference` | [`CCJZ6NKKO34XRHAQXFTWPLMVUC4UUVCBWHQPWJSUW22ZCI2JHDBS7SIS`](https://stellar.expert/explorer/testnet/contract/CCJZ6NKKO34XRHAQXFTWPLMVUC4UUVCBWHQPWJSUW22ZCI2JHDBS7SIS) |
+| `sac-faucet` | [`CDYBFQJ2KJDAPYQXXBFTIETIGKXAH3A4ON6H6W2FPVSS63RPW3BQVKQX`](https://stellar.expert/explorer/testnet/contract/CDYBFQJ2KJDAPYQXXBFTIETIGKXAH3A4ON6H6W2FPVSS63RPW3BQVKQX) |
+| `redemption-desk` | [`CDA64LGPZF3LVGSP7F7N4HQP27CQHVIBSH654MAEUVJQK36QF5V5OEIY`](https://stellar.expert/explorer/testnet/contract/CDA64LGPZF3LVGSP7F7N4HQP27CQHVIBSH654MAEUVJQK36QF5V5OEIY) |
+| `spillway-vault` | [`CDIWVTDYCBCTNFMPPO6SUDWTFZYKBRQCR3A2XLUVUSCZUFRYJM3WM46A`](https://stellar.expert/explorer/testnet/contract/CDIWVTDYCBCTNFMPPO6SUDWTFZYKBRQCR3A2XLUVUSCZUFRYJM3WM46A) |
+
+| Step | Transaction |
+|---|---|
+| upload spillway_vault.wasm | [`6761c974…`](https://stellar.expert/explorer/testnet/tx/6761c9746c19ec67b411d001f1363f5a726755fedbb77f6302ecdea979c748a0) |
+| dGOV issuer sets AUTH_REQUIRED, AUTH_REVOCABLE and AUTH_CLAWBACK_ENABLED | [`ccc2cee6…`](https://stellar.expert/explorer/testnet/tx/ccc2cee61fcb9b7aa42c48ae194e7d240c57dbef10382233e4f53e05e8be06bc) |
+| deploy the dGOV Stellar Asset Contract | [`b9fa57c9…`](https://stellar.expert/explorer/testnet/tx/b9fa57c9d0280fbab93a0d84424ea26ccbc03a0db4afdba72f4fbd3de71b0ef2) |
+| deploy the ctUSD Stellar Asset Contract | [`d9084654…`](https://stellar.expert/explorer/testnet/tx/d90846543be7b40253ac21e20362a3483726509ed19eb32f33400b9be3d93a13) |
+| deploy nav-oracle | [`c8934905…`](https://stellar.expert/explorer/testnet/tx/c8934905fca1bdd368296950bbd99ea77e38aa8f5bad5faa7c4422b616d29207) |
+| deploy nav-reference | [`ce565079…`](https://stellar.expert/explorer/testnet/tx/ce5650797d4a512c36504827ff53c2ec151694804f3c480cfc9c7393ae9f098e) |
+| deploy sac-faucet | [`044cb42f…`](https://stellar.expert/explorer/testnet/tx/044cb42f9df254656cd8d9c7bdf74660005254f8c3cb91f9feb41d94333a35eb) |
+| deploy redemption-desk | [`29ef3cad…`](https://stellar.expert/explorer/testnet/tx/29ef3cadc779e23957b7e2f604a1aaa160206be43c47b68bc73f81d42252c25c) |
+| deploy spillway-vault | [`b0992ee7…`](https://stellar.expert/explorer/testnet/tx/b0992ee70d5cfa2620ca5eaa1aa67b655956cda85333aaf47c942181f5483bc5) |
+| dGOV issuer makes the redemption desk the asset's admin | [`924a21bc…`](https://stellar.expert/explorer/testnet/tx/924a21bc625c65051c5741b8807fa052aaf31bac36bfc16399f1b1744d84eb3c) |
+| dGOV issuer locks its account (master key weight 0) | [`85ccfea2…`](https://stellar.expert/explorer/testnet/tx/85ccfea29d791c48fec6db3e2443ca2dbc1281e396cff95f74e0bd1f26ca2658) |
+| ctUSD issuer makes the faucet the asset's admin | [`7099778e…`](https://stellar.expert/explorer/testnet/tx/7099778efbe785b6108b8440f542a24d037a28a0eed377df993b89157fa3b0a2) |
+| ctUSD issuer locks its account (master key weight 0) | [`54715330…`](https://stellar.expert/explorer/testnet/tx/54715330c99936fb1a3d456e981e4630ae5ea1ba927389d0e7941132c3e7de92) |
+| desk.set_holder_authorized(desk) | [`f0792245…`](https://stellar.expert/explorer/testnet/tx/f07922452856f92840fdb638e74214403914851878e1246b713c2bfd31728172) |
+| desk.set_holder_authorized(vault) | [`ffd801a6…`](https://stellar.expert/explorer/testnet/tx/ffd801a64697d6849e600a1e3346dc2336ea42b831144f8a8cf8b3b959cd700b) |
+| oracle.publish(NAV 1.0000000) | [`2fb03646…`](https://stellar.expert/explorer/testnet/tx/2fb0364614fbaf1588ccce2d6d7fd7824907c5e5b8e3a59665b3d4afc8a9c51e) |
+| reference.publish(NAV 1.0000000) | [`9fbecd90…`](https://stellar.expert/explorer/testnet/tx/9fbecd90ed32c1017c28c639435447ed6277951c29e867b88f4d314915c57447) |
+| vault.set_reference_feed(reference) | [`f6fcb325…`](https://stellar.expert/explorer/testnet/tx/f6fcb325066b1a79dc962ac674e65085793c72779047a2cc6f7bf1f27f43092f) |
+| desk.set_self_authorize_enabled(true) | [`f0fb5afd…`](https://stellar.expert/explorer/testnet/tx/f0fb5afd6de3870e3e767f777df0226de2d750bc7aa78d84fd0ab4ca6e1af356) |
+| Alice takes 100,000 ctUSD from the faucet (which opens her trustline) | [`b2d14378…`](https://stellar.expert/explorer/testnet/tx/b2d14378748091e3f16ff6c46f22589934cc27181eb99ac1791a0f3072ad2fb4) |
+| Alice is approved as a dGOV holder (simulated KYC) | [`9e05dbbd…`](https://stellar.expert/explorer/testnet/tx/9e05dbbd516272fd4d8ea615e007bf1dd5618d69c08ce239688a2acbb88c37d1) |
+| Alice subscribes 100,000 ctUSD at the fund's desk | [`727bab4e…`](https://stellar.expert/explorer/testnet/tx/727bab4eccc31301d8fa301408472d72bf42283e3dc764b8fd76801836aa47fd) |
+| Bob opens a dGOV trustline (not approved yet) | [`5856310e…`](https://stellar.expert/explorer/testnet/tx/5856310e48d7b9621fbd6d3b044fbf669c25da0dc1fb43bfb8dd1136b9e821f1) |
+| Bob is approved as a dGOV holder (simulated KYC) | [`b1b84920…`](https://stellar.expert/explorer/testnet/tx/b1b849206fe27965f17b7ae93c6f9537dc92a96f317ab678c4bf9c26139cd703) |
+| Alice transfers 6,000.00 dGOV to Bob | [`e81468d6…`](https://stellar.expert/explorer/testnet/tx/e81468d6d3d765b36d713213c5faa385a4bea3014f65081c63852f2a2e308f9c) |
+| LP takes 21,000 ctUSD from the faucet | [`391c207e…`](https://stellar.expert/explorer/testnet/tx/391c207ea71c901056309b64d0f3f18cd7b168883b22fd7a7d62de8f5bee2803) |
+| LP deposits 20,000 ctUSD into the vault | [`4de5e6d2…`](https://stellar.expert/explorer/testnet/tx/4de5e6d2ff267d45fd98b205b344c3cd53844048553b4603894d689201ccd678) |
+| Bob sells 5,000 dGOV to the vault (instant_exit, opens his ctUSD trustline) | [`304ba314…`](https://stellar.expert/explorer/testnet/tx/304ba3141f7012c0bbaa406c52f254c6a375e58fb50c7a2c88a9ffdf25be0bcd) |
+| the issuer freezes Bob (desk.set_holder_authorized false) | [`0aeaeb71…`](https://stellar.expert/explorer/testnet/tx/0aeaeb71d782bb344f60081c0e801d179c0516cd39a8c96768cc4e5189aa62d5) |
+| Bob's exit, sent now: refused on chain | [`1525c19b…`](https://stellar.expert/explorer/testnet/tx/1525c19b4cd191e6a15a5b46621bcc37baf946a79d6969827eef78adb6aca0e5) |
+| keeper sends the vault's dGOV to the desk (submit_redemptions) | [`27db9838…`](https://stellar.expert/explorer/testnet/tx/27db9838e3967091c972376ee2063ac2409430702926cbcdd8299d09ba5941d9) |
+| issuer publishes the next NAV (4% a year, accrued) | [`3534abb0…`](https://stellar.expert/explorer/testnet/tx/3534abb0141485917bbad666efcaeace643a5978a68043aa8167e54b78f0eeea) |
+| keeper collects the redemption (settle) | [`c68b02e5…`](https://stellar.expert/explorer/testnet/tx/c68b02e5c92a4f5ff9d93933a069d099c9fe99679ef67461d5f6699310fbbb96) |
+| LP redeems all its spLP | [`c057f964…`](https://stellar.expert/explorer/testnet/tx/c057f964dc7c5c63eb50f9574e05023d1d1d6ab8c982d60790312d2ada74f882) |
 
 ## Testnet: `npm run demo:classic` (step 8c, 2026-12-22)
 

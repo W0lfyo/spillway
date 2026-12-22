@@ -4,225 +4,136 @@
 
 **Instant exits for gated tokenized funds on Stellar.**
 
-Spillway is a liquidity vault for tokenized money-market funds whose shares only allowlisted wallets may hold. An eligible holder sells fund shares to the vault and gets stablecoins in one transaction, at the fund's NAV minus a small fee. The vault is itself an approved holder: it redeems the shares with the issuer on the fund's normal T+1 schedule, and its liquidity providers earn the fee plus the fund's yield in the meantime.
+Only approved wallets may hold the shares of a tokenized money-market fund, so they cannot be sold on a market: the way out is the issuer's redemption, paid the next business day. Spillway is a vault the issuer approves as one more holder. It buys the shares at once, at the fund's NAV minus 0.20%, then redeems them with the issuer on the fund's normal schedule. The people who fund the vault earn the fee, plus the fund's yield while the shares wait.
 
-> **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). No tokenized money-market fund exists on testnet, so the fund, its KYC registry, its NAV feeds and its redemption desk are **simulated by our own contracts**. The vault is the product. See [What's real vs simulated](#whats-real-vs-simulated).
+> **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). The vault is the product. No tokenized money-market fund exists on testnet, so the funds, their KYC, their NAV feeds, their redemption desks and the stablecoins are **simulated by our own contracts**: see [What's real vs simulated](#whats-real-vs-simulated).
 
-**Try it in the browser: https://w0lfyo.github.io/spillway/** (Stellar testnet; start with a demo account, no wallet needed, or connect a testnet wallet).
+**Try it: https://w0lfyo.github.io/spillway/** (choose "demo account": no wallet needed). Or run the whole story on testnet with one command, no secret and no Rust:
+
+```sh
+git clone https://github.com/W0lfyo/spillway.git && cd spillway
+npm install
+npm run demo            # contract-token fund, about 4 minutes, 29 transactions
+npm run demo:classic    # classic-asset fund, about 4 minutes, 34 transactions
+```
+
+Requires Node.js 22.12 or later. Each demo creates its own accounts and contracts and prints an explorer link per transaction. One transaction in each fails on purpose: it shows the vault refusing an exit on chain. If testnet no longer has one of the Wasm files, the demo uploads it first (one more transaction per file).
 
 | Instant exit | Vault dashboard |
 |---|---|
 | [![Instant exit screen: amount to sell, estimated payout, eligibility and guard checks](docs/screenshots/exit.jpg)](https://w0lfyo.github.io/spillway/#/exit) | [![Vault dashboard: total assets, free liquidity, guard status, redemptions at the issuer](docs/screenshots/vault.jpg)](https://w0lfyo.github.io/spillway/#/vault) |
 
-Home page: [`docs/screenshots/home.png`](docs/screenshots/home.png). Screenshots taken on 2026-12-21 from the web app, reading the long-lived testnet deployment.
-
-## Who it is for
-
-- **Fund holders** who need stablecoins now, not after the issuer's T+1 redemption on the next business day.
-- **Liquidity providers** who want a stablecoin yield backed by short-term fund shares: exit fees, plus the fund's own yield while the shares wait for redemption.
-- **Issuers** who want their holders to have a fast exit without opening the allowlist to a public market: the vault is one more approved holder, and the shares still leave through the issuer's own redemption.
-
 ## The problem
 
-[RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of RWA value on Stellar (about $2.94B of $3.56B) has no on-chain market**: a $100K sell into USDC finds no buyer. Most of it sits in tokenized money-market funds such as the Spiko SAFO family and Franklin BENJI. Only allowlisted wallets may hold their shares, and the only way out is the issuer's redemption: daily at NAV, settled T+1, and for SAFO with a gate of 10% of net assets per day. RedStone lists exits and liquidity for gated collateral among the missing pieces.
+[RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B), pays out the next business day, and may defer redemptions above 10% of the fund per day.
 
-## What's new
+- **Holders** who need cash today have no buyer.
+- **Liquidity providers** cannot earn anything from that need.
+- **Issuers** would like faster exits without opening their allowlist to a public market.
 
-- **An exit market for gated funds on Stellar.** On other chains, [Ondo Nexus](https://ondo.finance/nexus) redeems tokenized funds into stablecoins from a liquidity buffer, and [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane) quotes them by request-for-quote while curators redeem with the issuer. We found no equivalent on Stellar.
-- **Open and on-chain end to end.** Spillway prices exits at the fund's own NAV feed behind on-chain guards, not a dealer's quote. Anyone can provide the liquidity (an ERC-4626 vault) and earns the exit fee plus the fund's yield; anyone can act as keeper and move the shares through the issuer's redemption.
-- **Compliance stays with the issuer.** The vault asks the fund itself whether the seller is eligible, and it is itself an approved holder: the shares never leave the allowlist, and the issuer changes nothing in its token.
-- **Both kinds of regulated fund on Stellar, one vault.** A fund share is either a SEP-57 contract token (the OpenZeppelin RWA token interface) with an identity verifier, or a classic Stellar asset whose issuer approves each trustline (`AUTH_REQUIRED`, as Franklin BENJI does), reached through its Stellar Asset Contract. The vault reads which one it is from the token's address and applies that fund's own rule ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)).
-- **An exit into a stablecoin the holder has never held, in one transaction.** A Stellar account needs a trustline to receive a classic stablecoin such as USDC. The vault opens it inside the exit, under the holder's single signature, with the asset contract's `trust` function ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)): see [`e18184d0…`](https://stellar.expert/explorer/testnet/tx/e18184d0627ee7af8bc1cfcd81ef5834ead2fff90af0f86f70c614adbcb60bf0), where one transaction takes the shares, creates the trustline and pays 4,990 ctUSD into it.
-- **Built on what Stellar shipped in 2026.** Protocol 30 (November 2026) extends muxed addresses to contracts ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)). The vault takes the holder as a `MuxedAddress`, so a custodian, whether an account (`M…`) or a contract (`W…`), receives an exit on a client sub-account; both cases are tested. The contracts use `soroban-sdk` 30 and OpenZeppelin Stellar Contracts (RWA token, fungible vault, access control, pausable).
+What the fee has to pay for, and how much exit volume an LP needs, is worked out in [`docs/ECONOMICS.md`](docs/ECONOMICS.md). No issuer, holder or LP has committed to using Spillway yet.
 
 ## How it works
 
 ```
-                 fund shares (dOVN)                     fund shares
-  holder ───────────────────────────►  Spillway  ──────────────────────►  issuer's
-         ◄───────────────────────────    vault   ◄──────────────────────  redemption desk
-           stablecoin now: NAV − 0.20%     ▲  │      stablecoin at T+1, at the next NAV
-                                           │  │
-                              stablecoin   │  │  spLP vault shares
-                                          LPs (value: cash + fund shares × NAV − queued withdrawals)
+              fund shares                          fund shares
+  holder ────────────────────────►  Spillway  ───────────────────►  issuer's
+         ◄────────────────────────    vault   ◄───────────────────  redemption desk
+          stablecoin now: NAV − 0.20%  ▲  │     stablecoin at T+1, at the next NAV
+                                       │  ▼
+                                       LPs: deposit stablecoin, hold vault shares (spLP)
 ```
 
-1. **Instant exit** (`quote_exit`, `instant_exit`). The vault checks, in order: the holder's signature; the holder's eligibility through **the fund's own rule**, which is the identity verifier of a SEP-57 (OpenZeppelin RWA) token, or the issuer's trustline authorization for a classic asset; the NAV guards (published at most `max_nav_age` ago, 26 h by default and 7 days on the long-lived testnet deployment, see [below](#whats-real-vs-simulated); at most 0.5% from the previous NAV, and at most 0.10% from a fresh second NAV feed, meant to come from another party; simulated on testnet); the holder's minimum payout; free liquidity; caps per exit, per holder per day and per vault per day. It pays the NAV value minus a 0.20% fee, and opens the holder's trustline first when the stablecoin is a classic asset the holder has never held.
-   **Custodians** holding shares for many clients in one omnibus account pass a muxed address (`M…` for an account, `W…` for a contract, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)) as the holder: the payout goes to the custodian's own account, and the stablecoin transfer event and the vault's `InstantExit` event carry the client's sub-account ID. KYC, caps and the signature stay those of the custodian's account.
-2. **Redemption** (`submit_redemptions`, `settle`). Anyone can act as keeper: send the vault's fund shares to the issuer's desk within its daily gate, then collect the stablecoin once the redemption has settled.
-3. **Liquidity providers** (OpenZeppelin `FungibleVault`, ERC-4626). `deposit` and `redeem` price the `spLP` shares on cash + fund shares × NAV − queued withdrawals. When the cash is at the desk, `request_withdraw` fixes the amount owed and `claim` pays it, first in, first out (an ERC-7540-style queue).
-4. **Safety.** A `guardian` can pause deposits and exits, never LP withdrawals or claims. Admin parameters have hard bounds. Every state change emits an event, and errors are typed. The vault's own rounding always favours the vault; the issuer desk's rounding can cost LPs at most 10⁻⁷ tUSD per redemption ([known limits](docs/SECURITY.md#known-limits)).
+1. **Exit** (`instant_exit`). In one transaction the vault checks that the fund itself accepts the holder, that the NAV is fresh, has not jumped and agrees with a second feed, that the exit is within the caps and the free cash, and pays.
+2. **Redemption** (`submit_redemptions`, `settle`). Anyone can send the vault's shares to the issuer's desk and collect the money. Nobody needs a special right, and the money can only go back to the vault.
+3. **Liquidity** (`deposit`, `redeem`, `request_withdraw`, `claim`). An ERC-4626 vault (OpenZeppelin). When its cash is at the desk, LPs queue: the amount is fixed at the request and paid first in, first out.
 
-Architecture and diagrams: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Security model: [`docs/SECURITY.md`](docs/SECURITY.md). Design decisions: [0001 OpenZeppelin version](docs/decisions/0001-openzeppelin-version.md), [0002 demo stablecoin](docs/decisions/0002-demo-stablecoin.md), [0003 simulated fund](docs/decisions/0003-simulated-fund-environment.md), [0004 vault accounting](docs/decisions/0004-vault-accounting.md), [0005 testnet deployment and demo](docs/decisions/0005-testnet-deploy-and-demo.md), [0006 web app and keeper](docs/decisions/0006-web-app-and-keeper.md), [0007 custodial payouts and a second NAV source](docs/decisions/0007-custodial-payouts-and-second-nav-source.md), [0008 NAV age limit of the live deployment](docs/decisions/0008-live-nav-age.md), [0009 classic regulated assets](docs/decisions/0009-classic-regulated-assets.md).
+A guardian can pause deposits and exits, never withdrawals. The admin can only move parameters within fixed bounds and cannot take funds. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [design decisions](docs/decisions).
 
-## How to run (one command)
+## What is different
 
-Requirements: **Node.js 22.12 or later** and an internet connection. No Rust toolchain, no wallet, no secret.
+Others work on the same need. On Stellar, [Octarine](https://communityfund.stellar.org/submissions/recbRpXosPJ3lhhgr) ([contracts](https://github.com/mystic-finance/Stellar-RFQ), testnet, October 2026) is the closest: curated pools buy RWA tokens at an oracle price minus a daily rate, and the pool's manager books the redemption. [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar) is a Stellar vault kit with request-and-claim withdrawals. Elsewhere, [Upshift Clear](https://www.theblock.co/post/401285/upshift-rolls-out-new-vault-platform-providing-bridging-capital-for-instant-rwa-redemptions), [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/) front the cash through dedicated vaults, quotes, auctions between approved buyers, or a buffer.
 
-```sh
-git clone https://github.com/W0lfyo/spillway.git
-cd spillway
-npm install
-npm run demo
-```
+What Spillway does that we did not find described in their public documents (read in December 2026):
 
-In about 4 minutes and 28 testnet transactions, the demo:
+- **The fund decides who may sell.** The vault asks the fund's own on-chain rule at every exit, so a holder the issuer freezes can no longer exit. There is no second allowlist to keep in step.
+- **Both forms of regulated fund on Stellar, one contract.** A contract token with an identity verifier (SEP-57), or a classic asset whose issuer approves each trustline. The vault detects which from the token's address ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)).
+- **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
+- **Exits for a custodian's client.** The holder can be a muxed address, for an account (`M…`) or, since Protocol 30, a contract (`W…`, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)): the payment and the event carry the client's ID.
+- **No operator to wait for.** Anyone can provide the liquidity, and anyone can run the redemption.
 
-1. creates four throwaway accounts with Friendbot: a simulated fund issuer, a liquidity provider, a fund holder and a keeper;
-2. deploys its own simulated fund, its two NAV feeds and a Spillway vault (from the Wasm already on testnet, or from [`deployments/wasm`](deployments/wasm) if testnet no longer has it);
-3. has the holder pass the simulated KYC and buy 100,000 fund shares, then shows that the fund's token refuses a transfer to a buyer without KYC;
-4. has the LP deposit 20,000 tUSD;
-5. makes the second NAV feed publish a price 0.5% off, shows that the vault then refuses to price any exit, and restores it;
-6. has the holder sell 5,000 shares to the vault and receive 4,990 tUSD at once, then sell 1,000 more on behalf of a client, paid to a muxed address with the client's sub-account ID;
-7. sends the shares to the issuer's desk, waits for the settlement delay (T+1, compressed to 60 seconds on testnet), publishes the next NAV and settles;
-8. has the LP withdraw everything, with a profit equal to the exit fees plus the fund's yield.
+## On-chain evidence
 
-**Second demo, for a classic-asset fund** (same requirements, about 4 minutes, 31 transactions):
+Both demos, run on 2026-12-22. All contracts and transactions: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
 
-```sh
-npm run demo:classic
-```
+| What it shows | Transaction |
+|---|---|
+| Holder sells 5,000 dOVN and receives 4,990 tUSD | [`611e11d3…`](https://stellar.expert/explorer/testnet/tx/611e11d3e484a5d20d48dfc87c2b375d31cb47474a22fa3c42163733d79f064d) |
+| Exit **refused**: the two NAV feeds are 0.5% apart (`NavDivergence`, #23) | [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27e6cf93e8a1efc28afef7187c3052708413b30b6b5d26f5ade0a5b0e20d03c) |
+| Exit paid to a custodian's client #1042 (muxed address) | [`71ae4f1a…`](https://stellar.expert/explorer/testnet/tx/71ae4f1a4e99e63d42c753b30be84a52cb4cf268a77656cc3f159f9ad08a4dc3) |
+| The vault redeems with the issuer: 6,000.0006 tUSD for 6,000 dOVN | [`20871d5a…`](https://stellar.expert/explorer/testnet/tx/20871d5a48fa6474949f9bc2b7241e4d2ede4c6d64bb515d7d2735e3d0f5eed9) |
+| LP deposited 20,000 tUSD and withdraws 20,012.0006 | [`bf62d193…`](https://stellar.expert/explorer/testnet/tx/bf62d1933cba0ce23b1d40a06e4e47c9f6a8cbca2e4421c64e14b775cff1c1a5) |
+| Classic asset: one transaction takes 5,000 dGOV, **opens the ctUSD trustline** and pays 4,990 into it | [`304ba314…`](https://stellar.expert/explorer/testnet/tx/304ba3141f7012c0bbaa406c52f254c6a375e58fb50c7a2c88a9ffdf25be0bcd) |
+| Classic asset: exit **refused**, the issuer froze the holder (`NotEligible`, #2) | [`1525c19b…`](https://stellar.expert/explorer/testnet/tx/1525c19b4cd191e6a15a5b46621bcc37baf946a79d6969827eef78adb6aca0e5) |
 
-It issues a regulated classic asset (`dGOV`, simulated) and a classic stablecoin (`ctUSD`, simulated), deploys the same vault contract for them, and shows: the asset refusing a holder its issuer has not approved; an approved holder with no `ctUSD` trustline exiting in one transaction that opens it; the issuer freezing that holder, whose next exit the vault refuses; then the redemption, the settlement and the LP's withdrawal with a profit.
-
-Every transaction is printed with a [stellar.expert](https://stellar.expert/explorer/testnet) link. Add `-- --markdown` to either demo for a Markdown table of the transactions. If Friendbot or the public RPC is briefly unavailable, run it again; to use another RPC, copy `.env.example` to `.env`.
-
-## On-chain evidence (testnet)
-
-Full lists of contract IDs and transaction hashes: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
-
-**Long-lived deployment** (`npm run deploy`, recorded in [`deployments/testnet.json`](deployments/testnet.json); the web app and the keeper use it):
+**Long-lived contracts**, used by the web app and by a scheduled keeper:
 
 | Contract | ID |
 |---|---|
-| `spillway-vault` | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) |
-| `mock-fund` (dOVN, simulated) | [`CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ`](https://stellar.expert/explorer/testnet/contract/CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ) |
-| `mock-kyc` (simulated) | [`CD64DS7PHJKQS4PS5FV5CW2LZGNM3PVQYBUX6UBFVL5472V35DNRYKZB`](https://stellar.expert/explorer/testnet/contract/CD64DS7PHJKQS4PS5FV5CW2LZGNM3PVQYBUX6UBFVL5472V35DNRYKZB) |
-| `mock-compliance` (simulated) | [`CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2`](https://stellar.expert/explorer/testnet/contract/CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2) |
-| `nav-oracle`, the fund's NAV feed (simulated) | [`CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G`](https://stellar.expert/explorer/testnet/contract/CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G) |
-| `nav-oracle`, the reference NAV feed (simulated) | [`CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63`](https://stellar.expert/explorer/testnet/contract/CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63) |
-| `redemption-desk` (simulated) | [`CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE`](https://stellar.expert/explorer/testnet/contract/CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE) |
-| `test-usd` (tUSD, simulated) | [`CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX`](https://stellar.expert/explorer/testnet/contract/CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX) |
+| `spillway-vault` for dOVN (the web app's) | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) |
+| `spillway-vault` for dGOV (classic asset) | [`CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU`](https://stellar.expert/explorer/testnet/contract/CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU) |
 
-**Classic-asset deployment**, made next to it by the same `npm run deploy` (2026-12-22) and served by the same keeper. It shares the two NAV feeds above. The web app does not use it.
+The dOVN vault has gone through full cycles with the simulated issuer, for example 3,700 dOVN redeemed for 3,702.83 tUSD ([`2ad86263…`](https://stellar.expert/explorer/testnet/tx/2ad86263a31674790a45bf24dcf5c516949c98460bcbcc87b74bee1b120c942a)).
 
-| Contract | ID |
-|---|---|
-| `spillway-vault` | [`CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU`](https://stellar.expert/explorer/testnet/contract/CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU) |
-| dGOV, the fund share (Stellar Asset Contract, simulated) | [`CD34KOCIOEJFSJJJNNWJNBW73IYPWHIVMFFBOEP7LDO7FIUX6OORDVAF`](https://stellar.expert/explorer/testnet/contract/CD34KOCIOEJFSJJJNNWJNBW73IYPWHIVMFFBOEP7LDO7FIUX6OORDVAF) |
-| ctUSD, the stablecoin (Stellar Asset Contract, simulated) | [`CALS6LKDRYL43M3AD47ZMZBCHVPOKILIB3HHVMQROMS6RH3QEX2X77EA`](https://stellar.expert/explorer/testnet/contract/CALS6LKDRYL43M3AD47ZMZBCHVPOKILIB3HHVMQROMS6RH3QEX2X77EA) |
-| `redemption-desk` (simulated) | [`CB7B4Z6T2HQ7HEZJ3N24ZQYLIYXNU4QVJUDW55CZVGXD6EKTKNDDGZKI`](https://stellar.expert/explorer/testnet/contract/CB7B4Z6T2HQ7HEZJ3N24ZQYLIYXNU4QVJUDW55CZVGXD6EKTKNDDGZKI) |
-| `sac-faucet` (simulated) | [`CCYVIPBRNHJCMZBMCMBH4MWVNIM7DZTQ6YW5UEIVGXN5P5NCSF6N4YZR`](https://stellar.expert/explorer/testnet/contract/CCYVIPBRNHJCMZBMCMBH4MWVNIM7DZTQ6YW5UEIVGXN5P5NCSF6N4YZR) |
-
-**A classic-asset demo run** (2026-12-22), key transactions:
-
-| Step | Transaction |
-|---|---|
-| dGOV issuer sets `AUTH_REQUIRED`, `AUTH_REVOCABLE` and `AUTH_CLAWBACK_ENABLED` | [`90915a9e…`](https://stellar.expert/explorer/testnet/tx/90915a9e4429f5118ec4a344d472c9526b10e3a95dbff97760932380df712cd9) |
-| Bob sells 5,000 dGOV: his ctUSD trustline is created and receives 4,990 ctUSD (`instant_exit`) | [`e18184d0…`](https://stellar.expert/explorer/testnet/tx/e18184d0627ee7af8bc1cfcd81ef5834ead2fff90af0f86f70c614adbcb60bf0) |
-| The issuer freezes Bob: his next exit is then refused with `NotEligible` (#2) | [`77fe590b…`](https://stellar.expert/explorer/testnet/tx/77fe590b78d7fa2a58b65a834c5eff9a06b7eb299393e8312e15258a434f019d) |
-| Keeper collects the redemption (`settle`) | [`3af3a36e…`](https://stellar.expert/explorer/testnet/tx/3af3a36efd1e0aa542ce06123b18b0703b4ff2cab262a9edb3e0c37800c5dc4f) |
-| LP withdraws with a profit (`redeem`) | [`4486d814…`](https://stellar.expert/explorer/testnet/tx/4486d81426563387c26d732864903df01bad000a182a5ae0761f452bb97f699f) |
-
-**A run of the main demo** (2026-12-21), key transactions:
-
-| Step | Transaction |
-|---|---|
-| LP deposits 20,000 tUSD | [`d41975f4…`](https://stellar.expert/explorer/testnet/tx/d41975f4673c01322bb4c5c81c24f86a5eb8abf0dbeb85c321c422ad6b449491) |
-| Second NAV feed publishes a NAV 0.5% off: exits are then refused with `NavDivergence` (#23) | [`5b2a97d7…`](https://stellar.expert/explorer/testnet/tx/5b2a97d7943847a2ee0266f68acb5d2faaac73d8d5777864f419e57ef7917b81) |
-| Holder sells 5,000 dOVN, receives 4,990 tUSD (`instant_exit`) | [`d008fdb6…`](https://stellar.expert/explorer/testnet/tx/d008fdb63f0ea3d0c8cb8849d3179908b020b1b9ad18fb02d1f32dec2e6746e3) |
-| Holder sells 1,000 dOVN for client #1042: 998 tUSD to its muxed address, events carry `muxed_id: 1042` | [`b53d7402…`](https://stellar.expert/explorer/testnet/tx/b53d74024e878ecaec32cec6f9e31625de5d0631b6999ce242dff00dbbd7b757) |
-| Keeper sends the shares to the desk (`submit_redemptions`) | [`964436cd…`](https://stellar.expert/explorer/testnet/tx/964436cd7b78373d9e960456aed50137c2a12eb3e2bda91e932afba581be153b) |
-| Keeper collects 6,000.0006 tUSD (`settle`) | [`e4817a95…`](https://stellar.expert/explorer/testnet/tx/e4817a95312714af6a30d5a199f06ab63582e8283c15204e4353ccb5ffeef2e7) |
-| LP withdraws 20,012.0005999 tUSD (`redeem`) | [`ff12954c…`](https://stellar.expert/explorer/testnet/tx/ff12954cd853533fa96142efe61a88ec83e4693bd413c2b23f5ee6746365ae82) |
-
-Runs of both demos from a fresh `git clone` in an empty folder (2026-12-22, 28 transactions in 219 s and 31 in 238 s) and earlier runs are listed in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
+**Which build runs where.** The demos and the tests run the current code. The two long-lived vaults keep the builds they were deployed with ([`wasm/v1`](deployments/wasm/v1), [`wasm/v2`](deployments/wasm/v2)), so that their addresses and history stay. Those builds do not have the three improvements of [decision 0010](docs/decisions/0010-fee-release-redemption-size-weekends.md): exit fees released to LPs over time, protection of the redemption slots against dust, and a NAV age that ignores weekends.
 
 ## What's real vs simulated
 
 | Part | Status | Notes |
 |---|---|---|
-| Spillway vault ([`contracts/spillway-vault`](contracts/spillway-vault)) | **Real**: the product | Deployed on testnet. Works with a SEP-57 fund token and its identity verifier, or a classic asset through its Stellar Asset Contract; with a NAV feed with a SEP-40 `lastprice` and a desk with the same interface. |
-| Fund share token, dOVN ([`mock-fund`](contracts/mock-fund)) | Simulated | A real OpenZeppelin RWA token (SEP-57), but no real fund behind it. Stands in for funds such as Spiko SAFO. |
-| Classic fund share, dGOV | Simulated | A real classic Stellar asset with the three issuer flags, but no real fund behind it. Stands in for funds such as Franklin BENJI; Spillway is not connected to BENJI. Any account can approve itself as a holder (`self_authorize`, testnet only). |
-| KYC registry ([`mock-kyc`](contracts/mock-kyc)) | Simulated | An allowlist the issuer sets. Its `self_verify` (any account adds itself) is a testnet-only shortcut, on in the long-lived deployment and off in the demo. |
-| Compliance ([`mock-compliance`](contracts/mock-compliance)) | Simulated | OpenZeppelin compliance contract with no module. |
-| Fund NAV feed ([`nav-oracle`](contracts/nav-oracle)) | Simulated | NAV published by the simulated issuer, read through a SEP-40-style interface. The demo grows it at 4% a year. |
-| Reference NAV feed (a second [`nav-oracle`](contracts/nav-oracle)) | Simulated | The second source the vault checks the fund's NAV against. The divergence guard is real; the independence is not: on testnet the same keeper key publishes both feeds, where a real deployment would use another party (an administrator or a price oracle). |
-| Redemption desk ([`redemption-desk`](contracts/redemption-desk)) | Simulated | Settlement after a delay at the next NAV, with a gate of 10% of the fund supply per day, as in Spiko's prospectus. No business days or cut-off times. |
-| Stablecoins, tUSD ([`test-usd`](contracts/test-usd)) and ctUSD ([`sac-faucet`](contracts/sac-faucet)) | Simulated | Faucet tokens with no value: tUSD is a contract token, ctUSD a classic asset like USDC on Stellar. The vault takes any SEP-41 token except XLM. |
-| T+1 settlement | Compressed | 60 seconds on testnet so the demo can show it; the Rust tests use one day. |
-| Web app ([`apps/web`](apps/web)) | **Real**, on testnet | Instant exit (optionally to a client sub-account), LP deposit and withdrawal, vault dashboard with recent activity read from contract events, permissionless keeper calls. Sign with a demo account (throwaway testnet key in the browser) or a wallet through Stellar Wallets Kit. Live at https://w0lfyo.github.io/spillway/ (GitHub Pages); locally `npm run dev -w @spillway/web`. |
-| Tests and CI | **Real** | Unit, integration and property tests, fuzzing, lint and builds on every push: see [Build and test](#build-and-test). Threat model and known limits: [`docs/SECURITY.md`](docs/SECURITY.md). |
-| Audit | None | OpenZeppelin Stellar Contracts are pinned to an unreleased commit (`a3725b8`, the first on `soroban-sdk` 30); OpenZeppelin's audits cover released versions. |
+| Vault ([`spillway-vault`](contracts/spillway-vault)) | **Real** | The product, on testnet. Not audited. |
+| Web app ([`apps/web`](apps/web)), demos, keeper, tests, CI | **Real** | On testnet. The app covers the dOVN vault only. |
+| dOVN fund share ([`mock-fund`](contracts/mock-fund)), KYC ([`mock-kyc`](contracts/mock-kyc)), compliance ([`mock-compliance`](contracts/mock-compliance)) | Simulated | A real OpenZeppelin RWA token with no fund behind it. On the long-lived deployment anyone can pass the KYC (`self_verify`, testnet only). |
+| dGOV fund share | Simulated | A real classic asset with the three flags of a regulated issuer (approve, freeze, claw back), and no fund behind it. |
+| NAV feeds (two [`nav-oracle`](contracts/nav-oracle)) | Simulated | They grow at 4% a year. In the demos each feed has its own key; on the long-lived deployment one keeper key publishes both, so the check is real but the two sources are not independent. |
+| Redemption desk ([`redemption-desk`](contracts/redemption-desk)) | Simulated | Pays at the next NAV, at most 10% of the fund per day. T+1 is shortened to 60 seconds; no business days or cut-off times. |
+| Stablecoins tUSD ([`test-usd`](contracts/test-usd)) and ctUSD ([`sac-faucet`](contracts/sac-faucet)) | Simulated | Faucet tokens. ctUSD is a classic asset, as USDC is on Stellar. |
 
-The long-lived deployment's two NAVs are published by a keeper key that holds the `publisher` role of both feeds and nothing else (`npm run keeper`, scheduled every 30 minutes by [`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)). GitHub may delay or skip scheduled runs, so this deployment accepts NAVs up to 7 days old (`max_nav_age`, the contract's upper bound) instead of the 26-hour default that the tests and the demo use ([decision 0008](docs/decisions/0008-live-nav-age.md)): its exits stop only if the keeper has not run for 7 days. `npm run demo` is not affected (it deploys its own stack and publishes its own NAVs).
+The keeper runs on GitHub Actions, which often starts scheduled jobs late or skips them. The long-lived vaults therefore accept a NAV up to 7 days old instead of 26 hours ([decision 0008](docs/decisions/0008-live-nav-age.md)), and anyone can run the same redemption calls from the app's dashboard.
 
-## From testnet to mainnet
+## What a real deployment needs
 
-What a real deployment would still need, beyond this hackathon:
+Spillway is not connected to any real fund, and today's largest ones could not be plugged in as they are:
 
-- **An issuer partner** that puts the vault on its fund's allowlist (for a classic asset such as Franklin BENJI: authorizes the vault's balance) and gives it access to the redemption desk (or an equivalent interface in front of its transfer agent).
-- **Real NAV sources**: the issuer's NAV feed and a second, independent one (the fund administrator or a price oracle), instead of one keeper publishing both.
-- **USDC** (its Stellar Asset Contract) as the vault's asset instead of tUSD. The classic-asset demo already pays out in a classic stablecoin.
-- **Governance and review**: a multisig or timelocked admin, parameters set from the fund's real NAV calendar and redemption gate, and an audit (see [`docs/SECURITY.md`](docs/SECURITY.md)).
+- **Spiko's eurSAFO** is a contract token with its own permission manager and its own `redeem` function, not a SEP-57 identity verifier. It needs an adapter for eligibility and redemption.
+- **Franklin's BENJI** is a classic asset of the kind Spillway supports, but it is redeemed by KYC'd investors through Franklin's own channel, which a contract cannot use today.
+
+So the first step is an **issuer** that approves the vault as a holder and gives it a redemption path. Then: a second NAV source run by another party, USDC as the stablecoin, a multisig or timelocked admin, an audit.
 
 ## Build and test
 
-Requirements for the contracts: Rust (stable) with the `wasm32v1-none` target, and Stellar CLI 30.0.1. The TypeScript side needs Node.js 22.12 or later.
+Contracts need Rust (stable, target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md).
 
 ```sh
-cd contracts
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test                                   # 150 tests, see below (about 2 minutes)
-cd ..
-npm install
-npm run typecheck                            # strict TypeScript: scripts and generated clients
-npm run lint                                 # ESLint (typescript-eslint strict, type-aware)
-npm test                                     # web app unit tests (Vitest)
-npm run build -w @spillway/web               # web app production build
-npm run build:contracts                      # release Wasm into deployments/wasm
-npm run bindings                             # regenerate the TypeScript clients
-npm run deploy                               # long-lived testnet deployment (needs a deployer key, see .env.example)
+(cd contracts && cargo test)    # 156 tests, about 2 minutes once built
+npm test                        # keeper decisions, live vault addresses, web app logic and screens
 ```
 
-What the tests cover:
+- **Unit and integration tests**: every guard, error and role; the vault against the whole simulated environment, for both kinds of fund.
+- **Property tests and fuzzing** on one random model: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote. A new LP never gains from a deposit and withdrawal around someone else's exit.
+- **[CI](.github/workflows/ci.yml)** on every push: format, lints as errors, all tests, release build, two minutes of fuzzing, web tests and build.
 
-| Suite | Where | What |
-|---|---|---|
-| Unit tests | `src/test.rs` of `mock-fund`, `mock-kyc`, `nav-oracle`, `redemption-desk`, `sac-faucet`, `test-usd` | The simulated contracts on their own: roles, errors, events, edge cases (the vault is tested across all the contracts, next row) |
-| Integration tests | [`contracts/integration-tests/tests`](contracts/integration-tests/tests) | The vault against the whole simulated environment: LP side (`vault_lp`), instant exits and every guard (`vault_exit`), payouts to custodians' sub-accounts (`vault_custody`), the second NAV source (`vault_nav_sources`), keeper and LP queue (`vault_keeper`), the full scenario (`vault_scenario`), the fund's own lifecycle (`fund_lifecycle`); the same vault on a classic-asset fund with real accounts and trustlines (`vault_classic`) and that fund's issuer side (`classic_fund`) |
-| Property tests | [`vault_props.rs`](contracts/integration-tests/tests/vault_props.rs) on [`model.rs`](contracts/integration-tests/src/model.rs) | Random sequences of deposits, exits (some to random sub-accounts), keeper calls, days, redemptions, queued withdrawals and claims (48 cases by default, `PROPTEST_CASES` to change). After every step: the LP share price never falls (except by the issuer desk's own rounding, at most 10⁻⁷ tUSD of the vault's total per settled redemption, found by proptest), LP claims never exceed the vault's assets, every payment matches its quote; a deposit-redeem round trip never returns more than it put in; everything winds down until only share dust worth nothing remains |
-| Fuzzing | [`contracts/fuzz`](contracts/fuzz) | libFuzzer drives the same model with arbitrary inputs: `cargo +nightly fuzz run vault_ops` in `contracts/fuzz` (Linux or macOS, needs `cargo install cargo-fuzz`) |
-| Web unit tests | [`apps/web/src/lib`](apps/web/src/lib) | Amount parsing and formatting, sub-account IDs, error messages, event descriptions |
-
-[CI](.github/workflows/ci.yml) runs all of it on every push, plus a release Wasm build with the Stellar CLI and two minutes of fuzzing.
-
-`npm run deploy` is idempotent: it reuses Wasm already on testnet and contracts already deployed with the same Wasm and arguments, and skips wiring steps already done.
-
-## Repository layout
+## Repository
 
 ```
-contracts/              Rust workspace (soroban-sdk 30)
-  spillway-vault/       the product: LP vault, instant exit, keeper, LP queue
-  mock-fund/            simulated fund share token (OpenZeppelin RWA token, dOVN)
-  mock-kyc/             simulated KYC registry
-  mock-compliance/      simulated compliance contract
-  nav-oracle/           simulated NAV feed (SEP-40-style reads): the fund's feed and the reference feed
-  redemption-desk/      simulated issuer desk: subscribe, T+1 redemption, daily gate
-  test-usd/             faucet stablecoin (tUSD)
-  sac-faucet/           faucet of the classic stablecoin (ctUSD)
-  sep40/                shared SEP-40 types (library)
-  integration-tests/    shared test fixture, cross-contract scenarios, property tests
-  fuzz/                 cargo-fuzz harness (own workspace, nightly)
-packages/contracts/     TypeScript clients generated from the Wasm (npm run bindings)
-scripts/                demo.ts, demo-classic.ts, deploy.ts, keeper.ts, bindings.ts and their shared lib/
-deployments/            testnet.json (long-lived deployment) and the deployed Wasm (wasm/v1: the builds the live dOVN vault and desk run)
-apps/web/               web app (Vite, React, Stellar Wallets Kit), deployed to GitHub Pages
-docs/                   architecture, security model, decisions, deployments and tx hashes, mockups, screenshots
+contracts/     Rust workspace: spillway-vault (the product), the simulated fund, tests, fuzzing
+apps/web/      web app (Vite, React, Stellar Wallets Kit), published on GitHub Pages
+packages/      TypeScript clients generated from the contracts
+scripts/       demos, keeper, deployment
+deployments/   contract IDs (testnet.json) and the deployed Wasm
+docs/          architecture, security model, economics, decisions, deployments
 ```
 
-## License and credits
+**Words used here.** *NAV*: the value of one fund share, published by the issuer each business day. *T+1*: paid one business day later. *dOVN*, *dGOV*: the two simulated funds. *tUSD*, *ctUSD*: their test stablecoins. *spLP*: a share of the vault. *Keeper*: anyone who calls the redemption functions. *Trustline*: the entry a Stellar account needs before it can receive a classic asset.
 
-MIT, see [`LICENSE`](LICENSE). Built on [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts) (MIT), the [Stellar Rust SDK](https://github.com/stellar/rs-soroban-sdk) and the [Stellar JavaScript SDK](https://github.com/stellar/js-stellar-sdk) (Apache-2.0).
+MIT, see [`LICENSE`](LICENSE). Built on [OpenZeppelin Stellar Contracts](https://github.com/OpenZeppelin/stellar-contracts) (pinned to an unreleased commit, the first on `soroban-sdk` 30: [decision 0001](docs/decisions/0001-openzeppelin-version.md)) and the Stellar [Rust](https://github.com/stellar/rs-soroban-sdk) and [JavaScript](https://github.com/stellar/js-stellar-sdk) SDKs.

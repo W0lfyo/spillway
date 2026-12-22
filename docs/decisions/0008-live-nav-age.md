@@ -13,7 +13,7 @@ With the default `max_nav_age` of 26 hours, a day without a keeper run stops ins
 1. **The long-lived deployment accepts a NAV up to 7 days old** (604,800 s, the contract's upper bound for `max_nav_age`). `npm run deploy` sets it with the admin's `set_params` (`LIVE_VAULT_PARAMS` in [`scripts/deploy.ts`](../../scripts/deploy.ts)). The other parameters are unchanged.
 2. **Same vault.** The vault is still constructed with the default parameters, which are part of its address salt, so its contract ID did not change.
 3. **The default stays 26 hours.** The Rust tests, the property tests, the fuzzer and `npm run demo` keep it; `npm run demo` deploys its own stack and publishes its own NAVs, so it does not depend on the keeper.
-4. **The keeper schedule is unchanged** (every 30 minutes). It keeps the NAV fresh when GitHub runs it; the 7-day limit only covers the gaps.
+4. **The keeper schedule is unchanged** (every 30 minutes; every 10 minutes since 2026-12-22, because GitHub skipped most runs). It keeps the NAV fresh when GitHub runs it; the 7-day limit only covers the gaps.
 
 ## Why the looser limit is acceptable here
 

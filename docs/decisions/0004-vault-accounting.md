@@ -1,5 +1,7 @@
 # 0004: Vault accounting, exit guards and LP queue
 
+> Changed by [decision 0010](0010-fee-release-redemption-size-weekends.md) (2026-12-22): exit fees are released to the LPs over the desk's settlement delay instead of at once.
+
 - **Status:** accepted (2026-12-15)
 
 ## Context
