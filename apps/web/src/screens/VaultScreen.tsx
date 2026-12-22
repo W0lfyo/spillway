@@ -6,7 +6,7 @@ import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from 
 import { guardReadings, type Reading } from "../lib/guards.ts";
 import { useApp } from "../state/app.tsx";
 import { type Polled, usePolling } from "../state/usePolling.ts";
-import { ActivityFeed, type VaultActivity } from "../stellar/activity.ts";
+import { type Activity, ActivityFeed, type VaultActivity } from "../stellar/activity.ts";
 import type { VaultState } from "../stellar/reads.ts";
 import { Redemptions } from "./Redemptions.tsx";
 
@@ -143,8 +143,22 @@ function GuardStatus({ v }: { v?: VaultState }) {
   );
 }
 
+/** Who made the call of an event: this visitor, the account the event names, or who may make it. */
+function Caller({ item, mine }: { item: Activity; mine: boolean }) {
+  if (mine) return <b className="small">you</b>;
+  if (item.account) {
+    return (
+      <a className="mono" href={explorer.account(item.account)} target="_blank" rel="noreferrer">
+        {shortAddress(item.account)}
+      </a>
+    );
+  }
+  return <span className="mut small">{item.role === "anyone" ? "anyone may call it" : (item.role ?? "–")}</span>;
+}
+
 /** The vault's latest events from testnet RPC (about the last 7 days), with explorer links. */
-function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
+export function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
+  const { txs } = useApp();
   const items = activity.data?.items ?? [];
   return (
     <div className="card" style={{ marginTop: 16 }}>
@@ -163,7 +177,7 @@ function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
               <tr>
                 <th>When</th>
                 <th>What</th>
-                <th>Account</th>
+                <th>Who</th>
                 <th>Amounts</th>
                 <th>Tx</th>
               </tr>
@@ -176,13 +190,7 @@ function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
                   </td>
                   <td>{item.label}</td>
                   <td>
-                    {item.account ? (
-                      <a className="mono" href={explorer.account(item.account)} target="_blank" rel="noreferrer">
-                        {shortAddress(item.account)}
-                      </a>
-                    ) : (
-                      <span className="mut small">{item.role ?? "–"}</span>
-                    )}
+                    <Caller item={item} mine={txs.some((tx) => tx.hash === item.txHash)} />
                   </td>
                   <td className="small">{item.detail}</td>
                   <td>

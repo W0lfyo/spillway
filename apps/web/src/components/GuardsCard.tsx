@@ -31,7 +31,7 @@ export function GuardsCard({ vault, account }: { vault?: VaultState; account?: A
   return (
     <div className="card">
       <h2>Eligibility and guards</h2>
-      {signer && <Approval fund={fund} approved={account?.approved} />}
+      {signer && <Approval fund={fund} approved={account?.approved} holds={(account?.fundShares ?? 0n) > 0n} />}
       <Check state={ageState(navAge)}>
         {fund.kind === "spiko" ? "Spiko's own NAV, from its feed on Arbitrum One: copied to testnet" : "NAV fresh: published"} {ago(navAge)} (
         {ageLimit})
@@ -70,10 +70,10 @@ export function GuardsCard({ vault, account }: { vault?: VaultState; account?: A
   );
 }
 
-/** Whether the fund itself accepts this account as a holder. */
-function Approval({ fund, approved }: { fund: Fund; approved?: boolean }) {
+/** Whether the fund itself accepts this account as a holder. Without approval, only an account with shares to sell has a problem. */
+function Approval({ fund, approved, holds }: { fund: Fund; approved?: boolean; holds: boolean }) {
   const { signer, send, sending } = useApp();
-  const check: CheckState = approved === undefined ? "unknown" : approved ? "ok" : "bad";
+  const check: CheckState = approved ? "ok" : approved === false && holds ? "bad" : "unknown";
   let text: ReactNode;
   if (fund.kind === "spiko") {
     text = approved === false ? "Not approved yet in the fund's permission manager (role WLISTED)" : "Approved in the fund's permission manager (role WLISTED)";

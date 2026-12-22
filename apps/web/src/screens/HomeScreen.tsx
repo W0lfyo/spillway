@@ -76,7 +76,7 @@ export function HomeScreen() {
         <Stat label="Free liquidity for exits (live)" value={<Amount value={v?.freeLiquidity} digits={0} />} sub={fund.cash} />
         <Stat
           label={fund.kind === "spiko" ? "eurSAFO's official NAV (live)" : "Fund NAV (live, simulated)"}
-          value={v?.nav ? formatAmount(v.nav.price, 7, 4) : "–"}
+          value={v?.nav ? formatAmount(v.nav.price, 7, 6) : "–"}
           sub={navAge !== undefined ? `${fund.kind === "spiko" ? "copied to testnet" : "published"} ${formatDuration(navAge)} ago` : `${fund.cash} per ${fund.share}`}
         />
       </div>

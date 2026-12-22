@@ -29,18 +29,18 @@ describe("describeEvent", () => {
     });
     expect(describeEvent(DOVN, { name: "RedemptionSettled", data: { id: 1n, shares: 9_993_464_274n, payout: 10_000_011_991n } })).toMatchObject({
       label: "Redemption collected (#1)",
-      role: "keeper",
+      role: "anyone",
     });
   });
-  it("uses the symbols and decimals of the fund on Spiko's bytecode, and names its simulated issuer", () => {
+  it("uses the symbols and decimals of the fund on Spiko's bytecode, and says that anyone may call its simulated issuer", () => {
     expect(describeEvent(DEON, { name: "RedemptionSubmitted", data: { id: 4n, shares: 100_000_000n } })).toEqual({
       label: "Sent to the issuer (#4)",
-      role: "keeper",
+      role: "anyone",
       detail: "1,000.00 dEON",
     });
     expect(describeEvent(DEON, { name: "RedemptionPaid", data: { id: 4n, shares: 100_000_000n, amount: 10_201_670_000n } })).toEqual({
       label: "Burned and paid by the simulated issuer (#4)",
-      role: "issuer",
+      role: "anyone",
       detail: "1,000.00 dEON → 1,020.16 ctEUR",
     });
     expect(describeEvent(DEON, { name: "HolderJoined", data: { account: HOLDER, shares: 1n } })).toBeUndefined();

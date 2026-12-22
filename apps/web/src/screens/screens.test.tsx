@@ -13,7 +13,7 @@ import { HolderSetup } from "./HolderSetup.tsx";
 import { HomeScreen } from "./HomeScreen.tsx";
 import { LiquidityScreen } from "./LiquidityScreen.tsx";
 import { Redemptions } from "./Redemptions.tsx";
-import { VaultScreen } from "./VaultScreen.tsx";
+import { RecentActivity, VaultScreen } from "./VaultScreen.tsx";
 
 const ONE = 10_000_000n;
 const ADDRESS = "GASCIPQMDLKQG33LNC5V476NLENS3NBSPCXCM5CWYT2VN4UYGWUUALR5";
@@ -121,13 +121,13 @@ describe("HomeScreen", () => {
   it("shows live vault figures and says what is simulated", () => {
     const page = text(renderToStaticMarkup(<HomeScreen />));
     expect(page).toContain("20,007");
-    expect(page).toContain("1.0007");
+    expect(page).toContain("1.000764");
     expect(page).toMatch(/redemption desk Simulated by our contracts/);
   });
   it("names eurSAFO's NAV and what is simulated around it", () => {
     show(undefined, DEON);
     const page = text(renderToStaticMarkup(<HomeScreen />));
-    expect(page).toContain("eurSAFO's official NAV (live) 1.0201");
+    expect(page).toContain("eurSAFO's official NAV (live) 1.020167");
     expect(page).toMatch(/Issuer: approvals, burns and payments Simulated by our contract/);
     expect(page).not.toContain("tUSD");
   });
@@ -143,12 +143,23 @@ describe("ExitScreen", () => {
     expect(page).toContain("Start with a demo account");
     expect(page).not.toContain("Sell to Spillway");
   });
-  it("tells an account without KYC why it cannot sell", () => {
-    show({ ...HOLDER, approved: false, fundShares: 0n });
+  it("tells an account whose approval is gone why it cannot sell its shares", () => {
+    show({ ...HOLDER, approved: false });
     const html = renderToStaticMarkup(<ExitScreen />);
     expect(text(html)).toContain("has not approved this account as a holder");
+    expect(html).toContain('<span class="dot b">✕</span>');
     expect(text(html)).toContain("Verify me (testnet only)");
     expect(html).toMatch(/<button class="btn full" disabled="">Sell to Spillway/);
+  });
+  it("shows a new visitor the next step, not an error", () => {
+    for (const fund of [DEON, DOVN]) {
+      show({ ...HOLDER, approved: false, fundShares: 0n }, fund);
+      const html = renderToStaticMarkup(<ExitScreen />);
+      expect(text(html)).toContain("No fund shares yet?");
+      expect(html).not.toContain("error-box");
+      expect(html).not.toContain("✕");
+      expect(html).toMatch(/<button class="btn full" disabled="">Sell to Spillway/);
+    }
   });
   it("shows a holder the guards and what the vault can take", () => {
     show(HOLDER);
@@ -254,10 +265,20 @@ describe("VaultScreen", () => {
     expect(page).toContain("in 42 s, at the next NAV the keeper publishes");
     expect(page).not.toContain("Run the redemption calls");
   });
+  it("names the visitor for calls they made, and says that the others were open to anyone", () => {
+    show(HOLDER);
+    const mine = "a".repeat(64);
+    const settled = (id: string, txHash: string): Activity => ({ label: `Redemption collected (#${id})`, role: "anyone", detail: "–", id, txHash, at: NOW * 1_000 });
+    state.txs = [{ label: "Collect the money", hash: mine, at: NOW * 1_000 }];
+    const items = [settled("1", mine), settled("2", "b".repeat(64))];
+    const page = text(renderToStaticMarkup(<RecentActivity activity={{ data: { items }, loading: false }} />));
+    expect(page).toMatch(/collected \(#1\) you /);
+    expect(page).toMatch(/collected \(#2\) anyone may call it/);
+  });
   it("shows the last redemption the issuer paid", () => {
     const last: Activity = {
       label: "Redemption settled (#2)",
-      role: "keeper",
+      role: "anyone",
       detail: "3,700.00 dOVN → 3,702.82 tUSD",
       id: "1",
       txHash: "2ad86263a31674790a45bf24dcf5c516949c98460bcbcc87b74bee1b120c942a",

@@ -39,9 +39,9 @@ export function ExitScreen() {
   const newcomer = balance === 0n && lastPayout === undefined;
   const problem = exitProblem(fund, {
     shares,
-    // The onboarding card already says that there are no shares.
+    // The onboarding card above already says that a newcomer has no shares and no approval yet.
     balance: newcomer ? undefined : balance,
-    approved: me?.approved,
+    approved: newcomer ? undefined : me?.approved,
     gross: quote?.gross,
     capacity: me?.exitCapacity,
   });

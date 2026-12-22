@@ -7,8 +7,8 @@ export interface ActivityLine {
   label: string;
   /** The account that acted, when the event names one. */
   account?: string;
-  /** Who acted when the event names no account: the admin, the guardian, the simulated issuer, or a keeper (anyone). */
-  role?: "admin" | "guardian" | "issuer" | "keeper";
+  /** Who may act when the event names no account: the admin, the guardian, or anyone (the redemption calls are open to all). */
+  role?: "admin" | "guardian" | "anyone";
   /** Amounts, for example "3,000.00 dOVN → 2,995.99 tUSD". */
   detail: string;
 }
@@ -39,17 +39,17 @@ export function describeEvent(fund: Fund, event: spillwayVault.ContractEvent | m
       };
     }
     case "RedemptionSubmitted":
-      return { label: `Sent to the issuer (#${event.data.id})`, role: "keeper", detail: shares(event.data.shares) };
+      return { label: `Sent to the issuer (#${event.data.id})`, role: "anyone", detail: shares(event.data.shares) };
     case "RedemptionPaid":
       return {
         label: `Burned and paid by the simulated issuer (#${event.data.id})`,
-        role: "issuer",
+        role: "anyone",
         detail: `${shares(event.data.shares)} → ${cash(event.data.amount)}`,
       };
     case "RedemptionSettled":
       return {
         label: `Redemption collected (#${event.data.id})`,
-        role: "keeper",
+        role: "anyone",
         detail: `${shares(event.data.shares)} → ${cash(event.data.payout)}`,
       };
     case "ParamsUpdated":
