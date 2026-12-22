@@ -8,16 +8,20 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 > **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). The vault is the product. No tokenized money-market fund exists on testnet, so the funds, their KYC, their NAV feeds, their redemption desks and the stablecoins are **simulated by our own contracts**: see [What's real vs simulated](#whats-real-vs-simulated).
 
-**Try it: https://w0lfyo.github.io/spillway/** (choose "demo account": no wallet needed). Or run the whole story on testnet with one command, no secret and no Rust:
+## How to run
+
+**In the browser:** https://w0lfyo.github.io/spillway/ (choose "demo account": no wallet needed).
+
+**One command** runs the whole story on testnet. It needs Node.js 22.12 or later; no wallet, no Rust, no secret, and no environment variable ([`.env.example`](.env.example) lists the optional ones).
 
 ```sh
 git clone https://github.com/W0lfyo/spillway.git && cd spillway
 npm install
 npm run demo            # contract-token fund, about 4 minutes, 29 transactions
-npm run demo:classic    # classic-asset fund, about 4 minutes, 34 transactions
+npm run demo:classic    # classic-asset fund, about 4 minutes, 33 transactions
 ```
 
-Requires Node.js 22.12 or later. Each demo creates its own accounts and contracts and prints an explorer link per transaction. One transaction in each fails on purpose: it shows the vault refusing an exit on chain. If testnet no longer has one of the Wasm files, the demo uploads it first (one more transaction per file).
+Each demo creates its own accounts and contracts and prints an explorer link per transaction. One transaction in each fails on purpose: it shows the vault refusing an exit on chain. If testnet no longer has one of the Wasm files, the demo uploads it first (one more transaction per file).
 
 | Instant exit | Vault dashboard |
 |---|---|

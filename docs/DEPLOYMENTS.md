@@ -246,6 +246,8 @@ Refused on chain: [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27
 
 ### `npm run demo:classic`: 34 transactions in 248 s
 
+33, plus the upload of the new vault Wasm, needed once.
+
 Refused on chain: [`1525c19b…`](https://stellar.expert/explorer/testnet/tx/1525c19b4cd191e6a15a5b46621bcc37baf946a79d6969827eef78adb6aca0e5), `NotEligible` (#2), the issuer having frozen Bob one ledger earlier. Refused in simulation: a transfer to Bob, whose trustline the issuer had not approved (`#11`).
 
 | Contract | ID |
@@ -294,6 +296,20 @@ Refused on chain: [`1525c19b…`](https://stellar.expert/explorer/testnet/tx/152
 | issuer publishes the next NAV (4% a year, accrued) | [`3534abb0…`](https://stellar.expert/explorer/testnet/tx/3534abb0141485917bbad666efcaeace643a5978a68043aa8167e54b78f0eeea) |
 | keeper collects the redemption (settle) | [`c68b02e5…`](https://stellar.expert/explorer/testnet/tx/c68b02e5c92a4f5ff9d93933a069d099c9fe99679ef67461d5f6699310fbbb96) |
 | LP redeems all its spLP | [`c057f964…`](https://stellar.expert/explorer/testnet/tx/c057f964dc7c5c63eb50f9574e05023d1d1d6ab8c982d60790312d2ada74f882) |
+
+### Both demos from a fresh clone
+
+Clone of commit `c57c95c` into an empty folder, `npm ci`, then both demos and `npm test` at the same time, all with exit code 0. Key transactions:
+
+`npm run demo` (29 transactions in 225 s), vault [`CD4BFN7HJAGPH3ZNIJL6DP3SIEXQPSWGTKNI5R6XOXL5R5GY4LB6KMAL`](https://stellar.expert/explorer/testnet/contract/CD4BFN7HJAGPH3ZNIJL6DP3SIEXQPSWGTKNI5R6XOXL5R5GY4LB6KMAL)
+
+| Step | Transaction |
+|---|---|
+
+`npm run demo:classic` (33 transactions in 240 s), vault [`CDCQCABCP36YZ7DD2JI3DVNJZC6F35CRL3C74TL4W4XZNUAGANWFLXFI`](https://stellar.expert/explorer/testnet/contract/CDCQCABCP36YZ7DD2JI3DVNJZC6F35CRL3C74TL4W4XZNUAGANWFLXFI)
+
+| Step | Transaction |
+|---|---|
 
 ## Testnet: `npm run demo:classic` (step 8c, 2026-12-22)
 

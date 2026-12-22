@@ -14,7 +14,7 @@ Run steps and conventions for this repository.
 npm install
 npm run demo              # about 4 minutes, 29 testnet transactions (1 refused on purpose)
 npm run demo -- --markdown  # same, plus a Markdown table of the transactions
-npm run demo:classic      # classic-asset fund, about 4 minutes, 34 testnet transactions (1 refused on purpose)
+npm run demo:classic      # classic-asset fund, about 4 minutes, 33 testnet transactions (1 refused on purpose)
 ```
 
 The demo creates Friendbot-funded throwaway accounts, deploys its own contracts from the Wasm hashes in `deployments/wasm` (uploading a file if testnet does not have it, one more transaction each), and runs: holder KYC and subscription, LP deposit, an exit the network refuses while the two NAV feeds disagree (`NavDivergence`, a failed transaction), a holder instant exit, an instant exit paid to a muxed address with a sub-account ID, `submit_redemptions`, a 60-second settlement delay, `publish_accrued`, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
