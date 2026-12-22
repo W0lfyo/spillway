@@ -5,9 +5,10 @@
  * Every Spiko fund on Stellar sends its redemptions to one contract, which
  * emits an event when a holder hands shares over and another when the issuer
  * burns them. This script reads the events a public RPC still has (7 days),
- * adds them up by fund and by day, looks at what the accounts that redeemed
- * hold of their own, and prints the result. What the numbers show, and what
- * they do not: `docs/DEMAND.md`.
+ * adds them up by fund and by day, finds the withdrawals that had been paid
+ * at once before (when, at what price), looks at what the accounts that
+ * redeemed hold of their own, and prints the result. What the numbers show,
+ * and what they do not: `docs/DEMAND.md`.
  *
  * Usage: npm run demand [-- --json <file>]
  */
@@ -24,7 +25,10 @@ import {
   flowOf,
   type HolderAccount,
   holderMeans,
+  instantServiceUse,
   type RedemptionEvent,
+  sameDayEntries,
+  type ShareMove,
 } from "./lib/demand.ts";
 import { say } from "./lib/demo.ts";
 import { errorText } from "./lib/errors.ts";
@@ -38,6 +42,7 @@ import {
   mainnet,
   mainnetExplorer,
   readPublishedNav,
+  SPIKO_INSTANT_HUB,
   SPIKO_INSTANT_LIMIT,
   SPIKO_REDEMPTION,
 } from "./lib/spiko.ts";
@@ -48,6 +53,14 @@ const SHARE_DECIMALS = 5;
 const WINDOW_MARGIN = 60;
 /** Ledger entries a public RPC returns per request. */
 const ENTRIES_PER_REQUEST = 200;
+/** The period is read in this many parts at the same time. */
+const PARTS = 4;
+/** Contracts a public RPC accepts in one event filter. */
+const CONTRACTS_PER_FILTER = 5;
+/** Transfers below one share are not counted as withdrawals. */
+const SMALLEST_WITHDRAWAL = 10n ** BigInt(SHARE_DECIMALS);
+/** Below 1,000 shares, one unit of rounding hides the price of a withdrawal. */
+const SMALLEST_PRICED = 1_000n * SMALLEST_WITHDRAWAL;
 /** The vault size used for the break-even comparison, in euros. */
 const EXAMPLE_VAULT = 10_000_000;
 
@@ -67,20 +80,53 @@ function decode(event: rpc.Api.EventResponse): RedemptionEvent | undefined {
   return { stage, token, holder, shares, salt, closedAt: event.ledgerClosedAt, txHash: event.txHash };
 }
 
-/** Reads every event of the redemption contract the RPC still has. */
-async function readEvents(): Promise<{ events: RedemptionEvent[]; from: number; to: number }> {
+/** Decodes a transfer, an issue or a burn of fund shares, or returns undefined for another kind of event. */
+function decodeMove(event: rpc.Api.EventResponse): (ShareMove & { token: string }) | undefined {
+  const [kind, first, second] = event.topic.map((topic) => scValToNative(topic) as unknown) as [string, string, string?];
+  if (kind !== "transfer" && kind !== "mint" && kind !== "burn") return undefined;
+  // A transfer to a muxed address carries a map instead of the amount alone.
+  const value = scValToNative(event.value) as bigint | { amount: bigint };
+  return {
+    kind,
+    token: event.contractId?.toString() ?? "",
+    from: kind === "mint" ? "" : first,
+    to: kind === "mint" ? first : kind === "burn" ? "" : (second ?? ""),
+    shares: typeof value === "bigint" ? value : value.amount,
+    closedAt: event.ledgerClosedAt,
+    txHash: event.txHash,
+  };
+}
+
+/** The ledgers the RPC still has events for. */
+async function readWindow(): Promise<{ from: number; to: number }> {
   const { oldestLedger, latestLedger } = await mainnet.getHealth();
-  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [SPIKO_REDEMPTION] }];
-  const from = oldestLedger + WINDOW_MARGIN;
-  const events: RedemptionEvent[] = [];
-  let page = await mainnet.getEvents({ startLedger: from, filters, limit: 1_000 });
-  for (;;) {
-    events.push(...page.events.map(decode).filter((event) => event !== undefined));
-    // A cursor starts with the ledger it stopped at, in the high 32 bits.
-    const reached = Number(BigInt(page.cursor.split("-")[0] ?? "0") >> 32n);
-    if (reached >= latestLedger) return { events, from, to: latestLedger };
-    page = await mainnet.getEvents({ cursor: page.cursor, filters, limit: 1_000 });
+  return { from: oldestLedger + WINDOW_MARGIN, to: latestLedger };
+}
+
+/** Reads every event of `contractIds` between two ledgers, in order, and decodes the ones `read` knows. */
+async function readEvents<T>(
+  contractIds: readonly string[],
+  { from, to }: { from: number; to: number },
+  read: (event: rpc.Api.EventResponse) => T | undefined,
+): Promise<T[]> {
+  const filters: rpc.Api.EventFilter[] = [];
+  for (let i = 0; i < contractIds.length; i += CONTRACTS_PER_FILTER) {
+    filters.push({ type: "contract", contractIds: contractIds.slice(i, i + CONTRACTS_PER_FILTER) });
   }
+  const size = Math.ceil((to + 1 - from) / PARTS);
+  const readPart = async (start: number, end: number): Promise<T[]> => {
+    const events: T[] = [];
+    let page = await mainnet.getEvents({ startLedger: start, endLedger: end, filters, limit: 1_000 });
+    for (;;) {
+      events.push(...page.events.filter((event) => event.ledger < end).map(read).filter((event) => event !== undefined));
+      // A cursor starts with the ledger it stopped at, in the high 32 bits.
+      const reached = Number(BigInt(page.cursor.split("-")[0] ?? "0") >> 32n);
+      if (reached >= end - 1) return events;
+      page = await mainnet.getEvents({ cursor: page.cursor, filters, limit: 1_000 });
+    }
+  };
+  const starts = Array.from({ length: PARTS }, (_, i) => from + i * size).filter((start) => start <= to);
+  return (await Promise.all(starts.map((start) => readPart(start, Math.min(start + size, to + 1))))).flat();
 }
 
 /** Reads the accounts among `holders`, without the ones that no longer exist. */
@@ -126,8 +172,8 @@ const percent = (part: bigint, whole: bigint) => (whole === 0n ? 0 : Number((par
 async function main(): Promise<void> {
   say(heading("Redemptions of Spiko's tokenized funds on Stellar MAINNET (read-only)"));
   say(`  redemption contract ${mainnetExplorer.contract(SPIKO_REDEMPTION)}`);
-  const { events, from, to } = await readEvents();
-  const redemptions = executedRedemptions(events);
+  const { from, to } = await readWindow();
+  const redemptions = executedRedemptions(await readEvents([SPIKO_REDEMPTION], { from, to }, decode));
   const first = await mainnet.getLedgers({ startLedger: from, pagination: { limit: 1 } });
   const start = new Date(Number(first.ledgers[0]?.ledgerCloseTime ?? 0) * 1_000).toISOString();
   const end = new Date(first.latestLedgerCloseTime * 1_000).toISOString();
@@ -145,7 +191,10 @@ async function main(): Promise<void> {
 
   say(heading("By fund (shares are not added up across funds: their currencies differ)"));
   const byFund = flowBy(redemptions, (r) => r.token);
-  const funds = await Promise.all([...byFund].map(async ([id, flow]) => ({ ...(await readFund(id)), flow })));
+  const [funds, moves] = await Promise.all([
+    Promise.all([...byFund].map(async ([id, flow]) => ({ ...(await readFund(id)), flow }))),
+    readEvents([...byFund.keys()], { from, to }, decodeMove),
+  ]);
   funds.sort((a, b) => b.flow.redemptions - a.flow.redemptions);
   for (const { symbol, supply, flow } of funds) {
     say(
@@ -176,6 +225,34 @@ async function main(): Promise<void> {
     });
     say(`  business days seen in full: ${daily.map((day) => `${day.date.slice(5)} ${million(day.euros)}`).join(", ")}`);
     say(`  average ${million(average)} a day: a ${million(EXAMPLE_VAULT)} Spillway vault breaks even for its LPs with ${(share * 100).toFixed(1)}% of it`);
+  }
+
+  say(heading("Withdrawals paid at once, then redeemed (our reading of the transfers, see docs/DEMAND.md)"));
+  const service = funds.map(({ contractId, symbol }) => ({
+    symbol,
+    use: instantServiceUse(
+      moves.filter((move) => move.token === contractId),
+      { redemption: SPIKO_REDEMPTION, hub: SPIKO_INSTANT_HUB },
+      { smallest: SMALLEST_WITHDRAWAL, smallestPriced: SMALLEST_PRICED },
+    ),
+  }));
+  for (const { symbol, use } of service) {
+    say(`  ${symbol.padEnd(9)} ${String(use.paidAtOnce).padStart(5)} of ${String(use.redemptions).padStart(5)} redemptions had been paid at once`);
+  }
+  const eurUse = service.find(({ symbol }) => symbol === eur.symbol)?.use;
+  if (eurUse && eurUse.started > 0) {
+    const inEurosNumber = (value: number) => amount(BigInt(Math.round((value / 10 ** SHARE_DECIMALS) * navValue)), 0, 0);
+    const { startedAt, keptBps: kept, hoursCarried } = eurUse;
+    const outside = startedAt.weekend + startedAt["evening or night"];
+    say(`  eurSAFO: ${amount(BigInt(eurUse.started), 0, 0)} started, ${million(inEuros(eurUse.startedShares))}; half are under €${inEurosNumber(eurUse.medianShares)}, the largest is €${inEurosNumber(eurUse.largestShares)}`);
+    say(`  ${((100 * outside) / eurUse.started).toFixed(0)}% started outside office hours in Paris, ${startedAt.weekend} of them at the weekend`);
+    say(`  somebody carried the wait for ${hoursCarried.median.toFixed(1)} h (median), ${hoursCarried.p90.toFixed(1)} h for one in ten`);
+    say(`  the service kept ${kept.median.toFixed(2)} basis points (median), ${kept.average.toFixed(2)} on average; Spillway's fee is ${DEFAULT_VAULT_PARAMS.fee_bps}`);
+  }
+  const entries = sameDayEntries(moves.filter((move) => move.token === EURSAFO), days, SPIKO_REDEMPTION);
+  if (entries.length > 0) {
+    const sum = (key: "covered" | "redeemed") => entries.reduce((sumOf, day) => sumOf + day[key], 0n);
+    say(`  shares issued the same day cover ${percent(sum("covered"), sum("redeemed")).toFixed(0)}% of eurSAFO's redemptions (${entries.length} whole business days)`);
   }
 
   say(heading("The accounts that redeemed, now"));
@@ -209,6 +286,8 @@ async function main(): Promise<void> {
       medianShares: flow.medianShares,
       top10Shares: flow.top10Shares,
     })),
+    paidAtOnce: Object.fromEntries(service.map(({ symbol, use }) => [symbol, use])),
+    eurSafoSameDayEntries: entries,
     eurSafoNav: { value: navValue, source: EURSAFO_NAV.spiko, updatedAt: new Date(nav.updatedAt * 1_000).toISOString() },
     lastExecution: latest && { transaction: latest.txHash, closedAt: latest.closedAt },
   };

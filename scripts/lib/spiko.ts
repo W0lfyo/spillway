@@ -24,6 +24,12 @@ export const mainnetExplorer = {
 /** The contract every Spiko fund on Stellar sends its redemptions to. */
 export const SPIKO_REDEMPTION = "CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV66ZNSFEDBS";
 
+/**
+ * The account that receives what is left of each instant withdrawal once it
+ * is redeemed. Our reading of the transfers: Spiko does not document it.
+ */
+export const SPIKO_INSTANT_HUB = "GDIOD5AQAAJOPWFZFPFYLS5YTGSPNF7COOXRWDLCB7MKRWQSI26TWTXZ";
+
 /** eurSAFO, the Spiko Amundi Overnight Swap Fund in euros: the largest fund on Stellar. */
 export const EURSAFO = "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP";
 

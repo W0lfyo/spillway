@@ -1,0 +1,388 @@
+{
+  "source": "getEvents of https://mainnet.sorobanrpc.com",
+  "contract": "CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV66ZNSFEDBS",
+  "ledgers": {
+    "from": 66011748,
+    "to": 66132647
+  },
+  "period": {
+    "from": "2026-12-15T15:54:01.000Z",
+    "to": "2026-12-22T15:50:40.000Z"
+  },
+  "redemptions": 2625,
+  "accounts": 1884,
+  "accountsNow": {
+    "accounts": 1884,
+    "withoutXlm": 1818,
+    "sponsored": 1820,
+    "withoutTrustline": 1884
+  },
+  "days": [
+    {
+      "date": "2026-12-15",
+      "redemptions": 431
+    },
+    {
+      "date": "2026-12-16",
+      "redemptions": 524
+    },
+    {
+      "date": "2026-12-17",
+      "redemptions": 454
+    },
+    {
+      "date": "2026-12-18",
+      "redemptions": 408
+    },
+    {
+      "date": "2026-12-19",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-20",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-21",
+      "redemptions": 752
+    },
+    {
+      "date": "2026-12-22",
+      "redemptions": 56
+    }
+  ],
+  "funds": [
+    {
+      "contract": "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP",
+      "symbol": "eurSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (EUR)",
+      "supply": "180635942997079",
+      "redemptions": 2174,
+      "accounts": 1558,
+      "shares": "14182864348915",
+      "medianShares": "392092667",
+      "top10Shares": "8265126253927"
+    },
+    {
+      "contract": "CBGV2QFQBBGEQRUKUMCPO3SZOHDDYO6SCP5CH6TW7EALKVHCXTMWDDOF",
+      "symbol": "EUTBL",
+      "name": "Spiko EU T-Bills Money Market Fund",
+      "supply": "21374525451822",
+      "redemptions": 304,
+      "accounts": 235,
+      "shares": "1358413429630",
+      "medianShares": "563306760",
+      "top10Shares": "644722626425"
+    },
+    {
+      "contract": "CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX",
+      "symbol": "SAFO",
+      "name": "Spiko Amundi Overnight Swap Fund",
+      "supply": "15131094411833",
+      "redemptions": 80,
+      "accounts": 68,
+      "shares": "185316739744",
+      "medianShares": "484225389",
+      "top10Shares": "129285947412"
+    },
+    {
+      "contract": "CARUUX2FZNPH6DGJOEUFSIUQWYHNL5AVDV7PMVSHWL7OBYIBFC76F4TO",
+      "symbol": "USTBL",
+      "name": "Spiko US T-Bills Money Market Fund",
+      "supply": "3373631411271",
+      "redemptions": 26,
+      "accounts": 22,
+      "shares": "229349077786",
+      "medianShares": "581083999",
+      "top10Shares": "223554428377"
+    },
+    {
+      "contract": "CAGYRRKPFSWKM6SJOE4QAAVYMOSHMDS5WOQ4T5A2E6XNCU7LZZKUNQKP",
+      "symbol": "gbpSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (GBP)",
+      "supply": "2918174933830",
+      "redemptions": 25,
+      "accounts": 22,
+      "shares": "77845597145",
+      "medianShares": "678448407",
+      "top10Shares": "72642999403"
+    },
+    {
+      "contract": "CDT3KU6TQZNOHKNOHNAFFDQZDURVC3MSTL4ML7TUTZGNOPBZCLABP4FR",
+      "symbol": "UKTBL",
+      "name": "Spiko UK T-Bills Money Market Fund",
+      "supply": "698208226692",
+      "redemptions": 13,
+      "accounts": 12,
+      "shares": "70121650150",
+      "medianShares": "602196860",
+      "top10Shares": "70037225002"
+    },
+    {
+      "contract": "CAJD2IBSP7VO2VYJQUYJSOGPJINTUYV7MQITINXVPTIH3CCLCUENNMW4",
+      "symbol": "chfSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (CHF)",
+      "supply": "515460819291",
+      "redemptions": 2,
+      "accounts": 2,
+      "shares": "1758798547",
+      "medianShares": "299838087",
+      "top10Shares": "1758798547"
+    },
+    {
+      "contract": "CDWOB6T7SVSMMQN5V3P2OPTBAXOP7DAZHGVW3PYTZIKHVFKN6TBSXR6A",
+      "symbol": "eurSPKCC",
+      "name": "Spiko Digital Assets Cash and Carry Fund (EUR hedged)",
+      "supply": "314137870764",
+      "redemptions": 1,
+      "accounts": 1,
+      "shares": "996217362",
+      "medianShares": "996217362",
+      "top10Shares": "996217362"
+    }
+  ],
+  "paidAtOnce": {
+    "eurSAFO": {
+      "redemptions": 2174,
+      "paidAtOnce": 1382,
+      "redeemedShares": "14182864348915",
+      "paidAtOnceShares": "3024661337551",
+      "accounts": 1022,
+      "started": 1848,
+      "startedShares": "4136047800141",
+      "medianShares": 330862163,
+      "largestShares": 49034895192,
+      "startedAt": {
+        "weekend": 262,
+        "evening or night": 565,
+        "office hours": 1021
+      },
+      "keptBps": {
+        "median": 0.7842445613541527,
+        "average": 1.374152576488216,
+        "p90": 3.206581116171215
+      },
+      "hoursCarried": {
+        "median": 14.221666666666666,
+        "p90": 58.368611111111115
+      }
+    },
+    "EUTBL": {
+      "redemptions": 304,
+      "paidAtOnce": 182,
+      "redeemedShares": "1358413429630",
+      "paidAtOnceShares": "547809585798",
+      "accounts": 137,
+      "started": 193,
+      "startedShares": "563256542139",
+      "medianShares": 375420118,
+      "largestShares": 46924431956,
+      "startedAt": {
+        "weekend": 30,
+        "evening or night": 54,
+        "office hours": 109
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0.2511136781215891,
+        "p90": 0.6569852261319524
+      },
+      "hoursCarried": {
+        "median": 15.185,
+        "p90": 46.02527777777778
+      }
+    },
+    "SAFO": {
+      "redemptions": 80,
+      "paidAtOnce": 1,
+      "redeemedShares": "185316739744",
+      "paidAtOnceShares": "520917",
+      "accounts": 1,
+      "started": 2,
+      "startedShares": "339521369",
+      "medianShares": 339000452,
+      "largestShares": 339000452,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 2,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 146.07333333333332,
+        "p90": 146.07333333333332
+      }
+    },
+    "USTBL": {
+      "redemptions": 26,
+      "paidAtOnce": 0,
+      "redeemedShares": "229349077786",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 0,
+      "startedShares": "0",
+      "medianShares": 0,
+      "largestShares": 0,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "gbpSAFO": {
+      "redemptions": 25,
+      "paidAtOnce": 0,
+      "redeemedShares": "77845597145",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 2,
+      "startedShares": "72012224",
+      "medianShares": 67963824,
+      "largestShares": 67963824,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 2,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "UKTBL": {
+      "redemptions": 13,
+      "paidAtOnce": 0,
+      "redeemedShares": "70121650150",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 0,
+      "startedShares": "0",
+      "medianShares": 0,
+      "largestShares": 0,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "chfSAFO": {
+      "redemptions": 2,
+      "paidAtOnce": 0,
+      "redeemedShares": "1758798547",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 1,
+      "startedShares": "4300377795",
+      "medianShares": 4300377795,
+      "largestShares": 4300377795,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 1
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "eurSPKCC": {
+      "redemptions": 1,
+      "paidAtOnce": 0,
+      "redeemedShares": "996217362",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 0,
+      "startedShares": "0",
+      "medianShares": 0,
+      "largestShares": 0,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    }
+  },
+  "eurSafoSameDayEntries": [
+    {
+      "date": "2026-12-16",
+      "entered": "3224127154169",
+      "redeemed": "2789315866824",
+      "covered": "2789315866824"
+    },
+    {
+      "date": "2026-12-17",
+      "entered": "2138699767759",
+      "redeemed": "1106462418524",
+      "covered": "1106462418524"
+    },
+    {
+      "date": "2026-12-18",
+      "entered": "1885606455961",
+      "redeemed": "2817031981290",
+      "covered": "1885606455961"
+    },
+    {
+      "date": "2026-12-21",
+      "entered": "5865794117330",
+      "redeemed": "5703640607784",
+      "covered": "5703640607784"
+    }
+  ],
+  "eurSafoNav": {
+    "value": 1.020167,
+    "source": {
+      "name": "Spiko feed on Arbitrum One",
+      "rpcUrls": [
+        "https://arb1.arbitrum.io/rpc",
+        "https://arbitrum-one-rpc.publicnode.com"
+      ],
+      "address": "0x385d443ffa5b6fb462b988d023a5dc3b37ef1644"
+    },
+    "updatedAt": "2026-12-21T19:42:12.000Z"
+  },
+  "lastExecution": {
+    "transaction": "81ad57c0a44490cecb0913c2cafef34227edfc8856a4b55fcfec4bca803db7d4",
+    "closedAt": "2026-12-22T10:47:37Z"
+  }
+}

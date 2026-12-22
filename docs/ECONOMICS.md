@@ -8,7 +8,29 @@ Settings used: exit fee 0.20%, fund yield 2.8% a year (what eurSAFO's official N
 
 Selling 100,000 of fund shares costs 200. That is what the shares earn in 26 days at 2.8% (0.20 / 2.8 × 365).
 
-So an exit makes sense when the cash is needed **today**: a margin call, a payment before a weekend, an opportunity that will not wait. Someone who can wait one business day should redeem with the issuer, for free. So should an eurSAFO holder who needs up to €500,000 in a bank account: Spiko pays that [at once and free of charge](https://docs.spiko.io/documentation/account_management/deposits_withdrawals). What this leaves for a vault is measured in [DEMAND.md](DEMAND.md#what-the-issuers-free-service-leaves). The fee is worth more when the issuer's gate defers redemptions, which Spiko's prospectus allows above 25% of net assets for the SAFO funds and 10% for the T-bill funds ([prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf)).
+**For one night, 0.20% is expensive.** Overdrafts cost French companies 5.07% a year on average ([Banque de France, July 2026](https://www.banque-france.fr/fr/statistiques/credit/financement-des-entreprises-2026-09)). On €1M, one night of overdraft at that rate is about €140; selling to Spillway is €2,000. A company that has a credit line should use it.
+
+What others charge for a fast exit, as published or read in their code in December 2026:
+
+| Service | Price, in basis points (0.01%) |
+|---|---|
+| Spiko's instant withdrawal, up to €500,000 a day, euros only | 0.78 (median, [measured on mainnet](DEMAND.md#where-an-instant-exit-is-offered-most-redemptions-use-it)) |
+| Fission, for a Treasury fund, a high-yield fund, a credit fund | about 2, 34 and 570 ([estimates of September 2026](https://ncfacanada.org/fission-10m-tokenized-fund-liquidity/)) |
+| Hashnote USYC | [3](https://usyc.docs.hashnote.com/llms-full.txt) |
+| [Curb](https://github.com/0xdopewilly/curb) (Stellar testnet) | 4 to 34, rising with the use of its pool |
+| OpenEden TBILL | [5](https://docs.openeden.com/tbill/faq) |
+| Upshift RWA Clear | [5 to 500, set per asset](https://docs.upshift.finance/product-types/upshift-rwa-clear/pricing-and-fees) |
+| **Spillway** | **20** (a parameter, 0 to 200) |
+
+So at 0.20% Spillway is at the high end for a money-market fund. The fee is a parameter, and a busy vault can live on much less: see [below](#a-lower-fee-needs-a-busier-vault).
+
+### When not to use Spillway
+
+- You can wait one business day: redeem with the issuer, for free.
+- You hold a euro fund and need up to €500,000 in a bank account: Spiko pays that [at once and free of charge](https://docs.spiko.io/documentation/account_management/deposits_withdrawals).
+- You have an overdraft or a credit line, and need the money for a few nights only: up to about two weeks, it costs less.
+
+What is left: large amounts, funds in dollars, pounds and francs, and holders who need a **stablecoin** on Stellar at a time when the issuer is closed. How much that is: [DEMAND.md](DEMAND.md#what-the-issuers-free-service-leaves). The fee is worth more when the issuer defers redemptions, which Spiko's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) allows above 25% of net assets for the SAFO funds and 10% for the T-bill funds.
 
 ## For the LP
 
@@ -25,6 +47,20 @@ LP return per year ≈ u × 250 × 0.20%  +  u × 2.8%
 | 25% | 12.5% | 0.7% | 13.2% |
 
 Below about 5% of use, an LP would do better by holding the fund directly, if the LP is eligible for it. Each unit of cash must serve about **13 exits a year** to break even. A vault of €10M therefore needs about €133M of exits a year, €0.53M per business day. In the week of 15 to 21 December 2026, eurSAFO holders redeemed about €28.9M per business day, so the vault would need 1.8% of it, or 3.1% of the part above €500,000 per account and per day; the figure moves with the week ([DEMAND.md](DEMAND.md)). Whether those holders would pay 0.20% to be paid at once is not known: it is the first thing to check with an issuer.
+
+### A lower fee needs a busier vault
+
+The same formula, solved for the use at which an LP earns as much as by holding the fund:
+
+| Exit fee | Vault in use to break even | Exits per business day for a vault of €10M |
+|---|---|---|
+| 0.01% | 53% | €5.3M |
+| 0.02% | 36% | €3.6M |
+| 0.04% | 22% | €2.2M |
+| 0.05% | 18% | €1.8M |
+| **0.20%** | **5.3%** | **€0.53M** |
+
+eurSAFO holders redeemed €28.9M per business day in the week measured, so a vault of €10M at 0.05% would need 6% of it. The rate starts high because a new vault is empty most of the time; with regular volume, a fee of 0.02% to 0.05% would be both sustainable and close to the market.
 
 Exit fees are released to the LPs over the redemption delay ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)), so they go to the LPs whose money carries the shares, not to one who arrives just before a large exit.
 
@@ -55,4 +91,4 @@ The vault buys at the last NAV minus 0.20%, and is paid at the NAV of the day it
 
 ## What is left out on purpose
 
-The fee is flat. A fee that rises when cash is scarce, or with the days until the issuer pays (a weekend costs the vault three days, not one), would match the cost better. Idle cash could also earn a yield in a lending market. Neither is built.
+The fee is flat. A fee per night until the issuer pays (a weekend is three nights, not one), plus a small fixed part, would match the cost better; [Octarine](https://github.com/mystic-finance/Stellar-RFQ) prices that way on Stellar testnet. Idle cash could also earn a yield in a lending market. Neither is built.

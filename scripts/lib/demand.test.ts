@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aboveDailyLimit, breakEvenShare, businessDays, daysBetween, executedRedemptions, flowBy, flowOf, holderMeans, type RedemptionEvent } from "./demand.ts";
+import {
+  aboveDailyLimit,
+  breakEvenShare,
+  businessDays,
+  daysBetween,
+  executedRedemptions,
+  flowBy,
+  flowOf,
+  holderMeans,
+  instantServiceUse,
+  instantWithdrawals,
+  keptBps,
+  parisTime,
+  quantile,
+  type RedemptionEvent,
+  sameDayEntries,
+  type ShareMove,
+} from "./demand.ts";
 import { abiWords, parseLatestRound, scaleNav } from "./spiko.ts";
 
 function event(stage: RedemptionEvent["stage"], holder: string, shares: bigint, salt: string, day = "18"): RedemptionEvent {
@@ -68,6 +85,111 @@ test("the volume above a daily limit is counted per account and per day", () => 
   ];
   assert.deepEqual(aboveDailyLimit(redemptions, 100n), { accounts: 2, shares: 280n, above: 80n });
   assert.deepEqual(aboveDailyLimit([], 100n), { accounts: 0, shares: 0n, above: 0n });
+});
+
+const ADDRESSES = { redemption: "REDEMPTION", hub: "HUB" };
+
+function move(from: string, to: string, shares: bigint, closedAt: string, kind: ShareMove["kind"] = "transfer"): ShareMove {
+  return { kind, from, to, shares, closedAt, txHash: `${from}-${to}-${closedAt}` };
+}
+
+test("a withdrawal paid at once is a transfer to an account that later redeems the same amount, less at most 0.1%", () => {
+  const moves = [
+    // Saturday: the holder is paid. Monday: the account in between redeems, and sends the rest to the hub.
+    move("HOLDER", "T1", 100_050n, "2026-12-19T10:58:00Z"),
+    move("T1", "REDEMPTION", 100_000n, "2026-12-21T19:59:00Z"),
+    move("T1", "HUB", 50n, "2026-12-21T19:59:00Z"),
+    // Redeemed too little: something else.
+    move("HOLDER", "T2", 100_000n, "2026-12-19T11:00:00Z"),
+    move("T2", "REDEMPTION", 99_000n, "2026-12-21T19:59:00Z"),
+    // Redeemed before it received anything.
+    move("T3", "REDEMPTION", 500n, "2026-12-18T18:00:00Z"),
+    move("HOLDER", "T3", 500n, "2026-12-19T11:00:00Z"),
+    // An account that burns shares itself, and a transfer below the smallest amount.
+    move("HOLDER", "BRIDGE", 700n, "2026-12-19T11:00:00Z"),
+    move("BRIDGE", "", 700n, "2026-12-19T11:00:05Z", "burn"),
+    move("HOLDER", "T4", 9n, "2026-12-19T11:00:00Z"),
+  ];
+  const { started, redeemed } = instantWithdrawals(moves, ADDRESSES, 10n);
+  assert.deepEqual(started.map(({ to }) => to), ["T1", "T2", "T3"]);
+  assert.deepEqual(redeemed, [
+    { account: "T1", startedAt: "2026-12-19T10:58:00Z", redeemedAt: "2026-12-21T19:59:00Z", received: 100_050n, redeemed: 100_000n },
+  ]);
+});
+
+test("each redemption is matched to one withdrawal only", () => {
+  const moves = [
+    move("A", "T", 100n, "2026-12-16T10:00:00Z"),
+    move("B", "T", 100n, "2026-12-16T11:00:00Z"),
+    move("T", "REDEMPTION", 100n, "2026-12-16T18:00:00Z"),
+  ];
+  assert.equal(instantWithdrawals(moves, ADDRESSES, 1n).redeemed.length, 1);
+  assert.equal(instantWithdrawals([...moves, move("T", "REDEMPTION", 100n, "2026-12-16T18:00:01Z")], ADDRESSES, 1n).redeemed.length, 2);
+});
+
+test("a fund's instant withdrawals are summed up: how many, when, for how long and at what price", () => {
+  const use = instantServiceUse(
+    [
+      move("A", "T1", 1_000_100n, "2026-12-19T11:00:00Z"),
+      move("T1", "REDEMPTION", 1_000_000n, "2026-12-21T17:00:00Z"),
+      move("B", "T2", 400n, "2026-12-21T09:00:00Z"),
+      move("C", "REDEMPTION", 3_000_000n, "2026-12-21T17:00:00Z"),
+    ],
+    ADDRESSES,
+    { smallest: 100n, smallestPriced: 1_000n },
+  );
+  assert.deepEqual(
+    { ...use, keptBps: undefined },
+    {
+      redemptions: 2,
+      paidAtOnce: 1,
+      redeemedShares: 4_000_000n,
+      paidAtOnceShares: 1_000_000n,
+      accounts: 1,
+      started: 2,
+      startedShares: 1_000_500n,
+      medianShares: 1_000_100,
+      largestShares: 1_000_100,
+      startedAt: { weekend: 1, "evening or night": 0, "office hours": 1 },
+      keptBps: undefined,
+      hoursCarried: { median: 54, p90: 54 },
+    },
+  );
+  // 100 kept on 1,000,000: one basis point.
+  assert.ok(Math.abs(use.keptBps.median - 1) < 1e-9 && Math.abs(use.keptBps.average - 1) < 1e-9);
+});
+
+test("the price leaves tiny withdrawals out of the median, and is 0 without any", () => {
+  const paid = (received: bigint, redeemed: bigint) => ({ account: "T", startedAt: "", redeemedAt: "", received, redeemed });
+  assert.equal(keptBps([paid(10n, 9n), paid(20_000n, 20_000n)], 100n).median, 0);
+  assert.deepEqual(keptBps([], 0n), { median: 0, average: 0, p90: 0 });
+  assert.equal(quantile([3, 1, 2], 0.5), 2);
+  assert.equal(quantile([3, 1, 2], 1), 3);
+});
+
+test("office hours are those of Paris, in winter and in summer", () => {
+  assert.equal(parisTime("2026-12-19T10:58:00Z"), "weekend");
+  assert.equal(parisTime("2026-12-20T23:30:00Z"), "evening or night"); // Monday 0:30
+  assert.equal(parisTime("2026-12-21T07:59:00Z"), "evening or night"); // 8:59
+  assert.equal(parisTime("2026-12-21T08:00:00Z"), "office hours"); // 9:00
+  assert.equal(parisTime("2026-12-21T17:00:00Z"), "evening or night"); // 18:00
+  assert.equal(parisTime("2026-07-01T15:59:00Z"), "office hours"); // 17:59
+  assert.equal(parisTime("2026-07-01T16:00:00Z"), "evening or night"); // 18:00
+});
+
+test("same-day entries cover at most a day's redemptions, on whole business days", () => {
+  const days = daysBetween("2026-12-17T00:00:00Z", "2026-12-21T12:00:00Z");
+  const moves = [
+    move("", "A", 30n, "2026-12-17T10:00:00Z", "mint"),
+    move("B", "REDEMPTION", 100n, "2026-12-17T18:00:00Z"),
+    move("", "A", 500n, "2026-12-18T10:00:00Z", "mint"),
+    move("B", "REDEMPTION", 200n, "2026-12-18T18:00:00Z"),
+    move("B", "REDEMPTION", 900n, "2026-12-21T11:00:00Z"), // a day seen in part
+  ];
+  assert.deepEqual(sameDayEntries(moves, days, "REDEMPTION"), [
+    { date: "2026-12-17", entered: 30n, redeemed: 100n, covered: 30n },
+    { date: "2026-12-18", entered: 500n, redeemed: 200n, covered: 200n },
+  ]);
 });
 
 test("accounts without XLM, sponsored or without a trustline are counted", () => {
