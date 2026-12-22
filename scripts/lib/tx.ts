@@ -2,7 +2,7 @@
  * Sends transactions and keeps a journal of every hash, so each script can
  * print an explorer link per transaction and a summary at the end.
  */
-import { type FeeBumpTransaction, Transaction, TransactionBuilder, xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
+import { BASE_FEE, type FeeBumpTransaction, Operation, rpc, Transaction, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
 import type { Actor } from "./accounts.ts";
 import { errorText } from "./errors.ts";
@@ -10,8 +10,6 @@ import { explorer, NETWORK, server } from "./network.ts";
 
 /** Highest inclusion fee per operation, in stroops: above the minimum in case testnet is busy. */
 export const CLASSIC_FEE = "10000";
-/** The largest fee a transaction can carry itself, in stroops. */
-const MAX_TRANSACTION_FEE = 2n ** 32n - 1n;
 
 export interface TxRecord {
   label: string;
@@ -173,7 +171,7 @@ export async function sendFootprint(
   maxFee: bigint,
 ): Promise<TxRecord | bigint> {
   const { built, simulation } = await simulate(source, operation, footprint);
-  const fee = BigInt(simulation.minResourceFee);
+  const fee = server.priceOf(simulation);
   return fee > maxFee ? fee : submit(journal, label, priced(source, built, simulation));
 }
 
@@ -190,36 +188,10 @@ async function simulate(source: Actor, operation: xdr.Operation, footprint?: xdr
   return { built, simulation };
 }
 
-/**
- * The signed transaction with the resources and the fee of its simulation.
- *
- * A transaction's own fee field ends at 2^32 - 1 stroops, about 429 XLM. The
- * rent of a Wasm file can be above that when the network stores more than its
- * target size (testnet, 2026-12-22). A fee-bump transaction has no such
- * limit: the source then wraps its own transaction in one.
- */
-export function priced(
-  source: Actor,
-  built: Transaction,
-  simulation: rpc.Api.SimulateTransactionSuccessResponse,
-): Transaction | FeeBumpTransaction {
-  const resourceFee = BigInt(simulation.minResourceFee);
-  if (resourceFee + BigInt(built.fee) <= MAX_TRANSACTION_FEE) {
-    return signed(source, rpc.assembleTransaction(built, simulation).build());
-  }
-  const envelope = built.toEnvelope();
-  if (envelope.type !== "envelopeTypeTx") throw new Error("expected a current transaction envelope");
-  const { sourceAccount, fee, seqNum, cond, memo, operations } = envelope.value.tx;
-  const { ext, resources } = simulation.transactionData.build();
-  const data = xdr.TransactionExt.sorobanData(new xdr.SorobanTransactionData({ ext, resources, resourceFee }));
-  const tx = new xdr.Transaction({ sourceAccount, fee, seqNum, cond, memo, operations, ext: data });
-  const inner = new Transaction(
-    xdr.TransactionEnvelope.envelopeTypeTx(new xdr.TransactionV1Envelope({ tx, signatures: [] })),
-    NETWORK.passphrase,
-  );
-  const bump = TransactionBuilder.buildFeeBumpTransaction(source.keypair, CLASSIC_FEE, signed(source, inner), NETWORK.passphrase);
-  bump.sign(source.keypair);
-  return bump;
+/** The signed transaction with the resources of its simulation, at the price the network asks. */
+function priced(source: Actor, built: Transaction, simulation: rpc.Api.SimulateTransactionSuccessResponse): Transaction {
+  const tx = server.atRealPrice(rpc.assembleTransaction(built, simulation).build().toXdr());
+  return signed(source, new Transaction(tx, NETWORK.passphrase));
 }
 
 /**

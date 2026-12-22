@@ -36,7 +36,7 @@
  */
 import type { spillwayVault } from "@spillway/contracts";
 import { errorText } from "./lib/errors.ts";
-import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
+import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
 import { CLASSIC_CONTRACTS, CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
 import { deployClassicStack, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import {
@@ -48,7 +48,7 @@ import {
 } from "./lib/deployment.ts";
 import { heading } from "./lib/format.ts";
 import { DEPLOYER_KEY, KEEPER_KEY, loadAddress, loadKeypair } from "./lib/keys.ts";
-import { explorer, NETWORK, server } from "./lib/network.ts";
+import { explorer, keepFunded, NETWORK } from "./lib/network.ts";
 import { deployPay } from "./lib/pay.ts";
 import * as spiko from "./lib/spiko-stack.ts";
 import {
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
   console.log(heading("Spillway: long-lived testnet deployment"));
   console.log(`  deployer (admin, simulated issuer): ${deployer.address}`);
   console.log(`  keeper (NAV publisher):             ${keeper ?? "none (no keeper key found)"}`);
-  await server.getAccount(deployer.address).catch(() => friendbot(deployer.address));
+  await keepFunded(deployer.address);
 
   console.log(heading("Wasm of the main stack (pinned builds)"));
   const wasm = await ensureWasm(journal, deployer, CONTRACTS, "pinned");

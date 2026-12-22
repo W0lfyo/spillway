@@ -53,9 +53,11 @@ export function withRetries(post: Post, waitMs = 1_000): Post {
   };
 }
 
-/** A client of the RPC server at `url` with these retries. */
-export function patientServer(url: string): rpc.Server {
-  const client = new rpc.Server(url, { timeout: TIMEOUT_MS });
+/** How long the clients made here wait for one answer. */
+export const PATIENCE: rpc.Server.Options = { timeout: TIMEOUT_MS };
+
+/** Adds these retries to an RPC client. */
+export function withPatience<Client extends rpc.Server>(client: Client): Client {
   const { httpClient } = client;
   httpClient.post = withRetries(httpClient.post.bind(httpClient) as Post) as typeof httpClient.post;
   return client;

@@ -10,13 +10,24 @@ import {
   spillwayVault,
   testUsd,
 } from "@spillway/contracts";
-import { rpc } from "@stellar/stellar-sdk";
-import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
+import { PricedServer } from "@spillway/contracts/fees";
+import type { AssembledTransaction, ClientOptions } from "@stellar/stellar-sdk/contract";
 import { NETWORK } from "../config.ts";
 import type { Fund } from "../funds.ts";
-import type { Signer } from "./signer.ts";
+import { friendbot, type Signer } from "./signer.ts";
 
-export const server = new rpc.Server(NETWORK.rpcUrl);
+/** Sends transactions whatever testnet asks for them: see `@spillway/contracts/fees`. */
+export const server = new PricedServer(NETWORK.rpcUrl, { networkPassphrase: NETWORK.passphrase, fund: friendbot });
+
+/** The options of a contract client acting as `signer`, or read-only without one. */
+export const clientOptions = (contractId: string, signer?: Signer): ClientOptions => ({
+  contractId,
+  rpcUrl: NETWORK.rpcUrl,
+  server,
+  networkPassphrase: NETWORK.passphrase,
+  publicKey: signer?.address,
+  signTransaction: signer && ((tx, options) => signer.signTransaction(server.atRealPrice(tx), options)),
+});
 
 type Call<T> = Promise<AssembledTransaction<T>>;
 
@@ -65,13 +76,7 @@ export interface Sep57Issuer {
  * only, no source account needed) when `signer` is undefined.
  */
 export function contracts(fund: Fund, signer?: Signer): Contracts {
-  const at = (contractId: string) => ({
-    contractId,
-    rpcUrl: NETWORK.rpcUrl,
-    networkPassphrase: NETWORK.passphrase,
-    publicKey: signer?.address,
-    signTransaction: signer?.signTransaction,
-  });
+  const at = (contractId: string) => clientOptions(contractId, signer);
   const common = {
     vault: new spillwayVault.Client(at(fund.ids.vault)),
     // `balance(account)` and `name()` are the same calls on every token.

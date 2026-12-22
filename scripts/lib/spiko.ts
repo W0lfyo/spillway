@@ -7,13 +7,14 @@
  * (https://docs.spiko.io/documentation/tokenization/nav) and repository
  * (https://github.com/spiko-tech/stellar-contracts), then checked on chain.
  */
+import { rpc } from "@stellar/stellar-sdk";
 import { errorText } from "./errors.ts";
-import { patientServer } from "./rpc.ts";
+import { PATIENCE, withPatience } from "./rpc.ts";
 
 /** A public RPC of Stellar mainnet. It keeps the last 7 days of events. */
 export const MAINNET_RPC_URL = process.env.STELLAR_MAINNET_RPC_URL ?? "https://mainnet.sorobanrpc.com";
 
-export const mainnet = patientServer(MAINNET_RPC_URL);
+export const mainnet = withPatience(new rpc.Server(MAINNET_RPC_URL, PATIENCE));
 
 /** Explorer links for Stellar mainnet. */
 export const mainnetExplorer = {

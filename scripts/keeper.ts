@@ -28,7 +28,7 @@
  */
 import { mockOperator } from "@spillway/contracts";
 import { Err } from "@stellar/stellar-sdk/contract";
-import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
+import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
 import { connectClassic, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import { say, waitUntil } from "./lib/demo.ts";
 import { type DeploymentRecord, requireDeployment } from "./lib/deployment.ts";
@@ -36,7 +36,7 @@ import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
 import { adapterStep, isNewNav, orDoneByOthers, redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
 import { KEEPER_KEY, loadKeypair } from "./lib/keys.ts";
-import { explorer, ledgerTime, server } from "./lib/network.ts";
+import { explorer, keepFunded, ledgerTime } from "./lib/network.ts";
 import { EURSAFO_NAV, readPublishedNav } from "./lib/spiko.ts";
 import * as spiko from "./lib/spiko-stack.ts";
 import { connect, type Contracts, DEFAULT_FUND_APY_BPS, fundAsset, NAV_FEEDS } from "./lib/stack.ts";
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
   if (deployment.keeper && deployment.keeper !== keeper.address) {
     say(`  ! deployments/testnet.json names ${deployment.keeper} as keeper: publishing the NAV will be refused.`);
   }
-  await server.getAccount(keeper.address).catch(() => friendbot(keeper.address));
+  await keepFunded(keeper.address);
 
   const vaults = await servedVaults(deployment, keeper);
   const readyTimes: number[] = [];

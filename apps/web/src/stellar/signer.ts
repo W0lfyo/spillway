@@ -4,10 +4,10 @@
  * Stellar Wallets Kit (Freighter, xBull, Lobstr, Albedo, …).
  */
 import { Keypair } from "@stellar/stellar-sdk";
-import { basicNodeSigner, type ClientOptions } from "@stellar/stellar-sdk/contract";
+import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { NETWORK } from "../config.ts";
 
-export type SignTransaction = NonNullable<ClientOptions["signTransaction"]>;
+export type SignTransaction = ReturnType<typeof basicNodeSigner>["signTransaction"];
 
 export interface Signer {
   kind: "demo" | "wallet";
@@ -51,14 +51,14 @@ export function signerOf(keypair: Keypair): Signer {
   return { kind: "demo", address: keypair.publicKey(), signTransaction };
 }
 
-/** Funds `address` with testnet XLM. An account that already exists is fine. */
+/** Funds `address` with testnet XLM. An account that exists gets more when it holds less than 10,000. */
 export async function friendbot(address: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(`${NETWORK.friendbotUrl}?addr=${encodeURIComponent(address)}`);
       if (response.ok) return;
       const body = await response.text();
-      if (body.includes("createAccountAlreadyExist")) return;
+      if (body.includes("createAccountAlreadyExist") || body.includes("already funded")) return;
       throw new Error(`Friendbot answered ${response.status}`);
     } catch (error) {
       if (attempt >= 3) throw error;

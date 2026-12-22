@@ -6,10 +6,9 @@
  */
 import { fundPay, spillwayVault } from "@spillway/contracts";
 import { Asset, hash, Keypair } from "@stellar/stellar-sdk";
-import { NETWORK } from "../config.ts";
 import type { SpikoFund } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
-import { contracts, issuerOf, reader, server } from "./clients.ts";
+import { clientOptions, contracts, issuerOf, reader, server } from "./clients.ts";
 import { friendbot, signerOf } from "./signer.ts";
 import { openAccounts, sendSponsored, type SponsoredSent } from "./sponsor.ts";
 import { againIfFailed, read } from "./tx.ts";
@@ -121,14 +120,7 @@ export function payInvoice(fund: SpikoFund, { company, platform }: Company, invo
 export const invoiceReference = (number: string): Uint8Array => hash(Buffer.from(number.trim(), "utf8"));
 
 function payClient(fund: SpikoFund, payer?: Keypair): fundPay.Client {
-  const signer = payer && signerOf(payer);
-  return new fundPay.Client({
-    contractId: fund.ids.pay,
-    rpcUrl: NETWORK.rpcUrl,
-    networkPassphrase: NETWORK.passphrase,
-    publicKey: signer?.address,
-    signTransaction: signer?.signTransaction,
-  });
+  return new fundPay.Client(clientOptions(fund.ids.pay, payer && signerOf(payer)));
 }
 
 /** `fund-pay` passes the vault's errors on with the vault's codes, which its own client cannot name. */

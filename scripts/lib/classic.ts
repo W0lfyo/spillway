@@ -32,9 +32,9 @@ import {
   type MethodOptions,
 } from "@stellar/stellar-sdk/contract";
 import { navOracle, redemptionDesk, sacFaucet, spillwayVault } from "@spillway/contracts";
-import { type Actor, actorFromKeypair, friendbot } from "./accounts.ts";
+import { type Actor, actorFromKeypair } from "./accounts.ts";
 import { classicArtifact, type ClassicWasmKey } from "./artifacts.ts";
-import { NETWORK, server } from "./network.ts";
+import { friendbot, NETWORK, server } from "./network.ts";
 import {
   contractExists,
   deployContract,

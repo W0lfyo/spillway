@@ -4,7 +4,7 @@
  */
 import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner, type ClientOptions } from "@stellar/stellar-sdk/contract";
-import { NETWORK, server, sleep } from "./network.ts";
+import { friendbot, NETWORK, server } from "./network.ts";
 
 /** A named account that can sign transactions and auth entries. */
 export interface Actor {
@@ -19,12 +19,14 @@ export interface Actor {
 
 export function actorFromKeypair(name: string, keypair: Keypair): Actor {
   const address = keypair.publicKey();
-  const options = {
+  const { signTransaction, signAuthEntry } = basicNodeSigner(keypair, NETWORK.passphrase);
+  const options: Actor["options"] = {
     rpcUrl: NETWORK.rpcUrl,
     server,
     networkPassphrase: NETWORK.passphrase,
     publicKey: address,
-    ...basicNodeSigner(keypair, NETWORK.passphrase),
+    signTransaction: (tx, opts) => signTransaction(server.atRealPrice(tx), opts),
+    signAuthEntry,
   };
   return {
     name,
@@ -33,23 +35,6 @@ export function actorFromKeypair(name: string, keypair: Keypair): Actor {
     options,
     clientOptions: (contractId) => ({ ...options, contractId }),
   };
-}
-
-/** Funds `address` with testnet XLM from Friendbot, retrying on errors. */
-export async function friendbot(address: string, attempts = 4): Promise<void> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(`${NETWORK.friendbotUrl}?addr=${encodeURIComponent(address)}`);
-      if (response.ok) return;
-      const body = await response.text();
-      // An account that already exists cannot be funded again: that is fine.
-      if (body.includes("createAccountAlreadyExist")) return;
-      throw new Error(`Friendbot answered ${response.status}: ${body.slice(0, 200)}`);
-    } catch (error) {
-      if (attempt >= attempts) throw error;
-      await sleep(1_500 * attempt);
-    }
-  }
 }
 
 /** A fresh random testnet account, funded by Friendbot. */

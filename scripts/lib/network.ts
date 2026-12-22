@@ -3,8 +3,9 @@
  * overridden with an environment variable (see `.env.example`).
  */
 import "./env.ts";
+import { PricedServer } from "@spillway/contracts/fees";
 import { Networks } from "@stellar/stellar-sdk";
-import { patientServer } from "./rpc.ts";
+import { PATIENCE, withPatience } from "./rpc.ts";
 
 export const NETWORK = {
   name: "testnet",
@@ -14,7 +15,39 @@ export const NETWORK = {
   explorerUrl: process.env.STELLAR_EXPLORER_URL ?? "https://stellar.expert/explorer/testnet",
 } as const;
 
-export const server = patientServer(NETWORK.rpcUrl);
+export const server = withPatience(
+  new PricedServer(NETWORK.rpcUrl, {
+    ...PATIENCE,
+    networkPassphrase: NETWORK.passphrase,
+    fund: friendbot,
+    onPaid: (xlm) => console.log(`    ! storage on testnet is expensive now: ${xlm} XLM, paid by a throwaway account`),
+  }),
+);
+
+/**
+ * Funds `address` with testnet XLM from Friendbot, retrying on errors. An
+ * account that exists gets 10,000 XLM more when it holds less than that.
+ */
+export async function friendbot(address: string, attempts = 4): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(`${NETWORK.friendbotUrl}?addr=${encodeURIComponent(address)}`);
+      if (response.ok) return;
+      const body = await response.text();
+      if (body.includes("createAccountAlreadyExist") || body.includes("already funded")) return;
+      throw new Error(`Friendbot answered ${response.status}: ${body.slice(0, 200)}`);
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await sleep(1_500 * attempt);
+    }
+  }
+}
+
+/** Creates or refills the long-lived account `address` when it holds less than 2,000 XLM. */
+export async function keepFunded(address: string): Promise<void> {
+  const balance = await server.getAccountEntry(address).then((account) => account.balance, () => 0n);
+  if (balance < 20_000_000_000n) await friendbot(address);
+}
 
 /** Explorer links for transactions, contracts and accounts. */
 export const explorer = {
