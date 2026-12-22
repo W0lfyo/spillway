@@ -15,6 +15,7 @@ import { writeFileSync } from "node:fs";
 import { Keypair, Networks, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient } from "@stellar/stellar-sdk/contract";
 import {
+  aboveDailyLimit,
   breakEvenShare,
   businessDays,
   daysBetween,
@@ -28,14 +29,16 @@ import {
 import { say } from "./lib/demo.ts";
 import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
-import { DEFAULT_FUND_APY_BPS, DEFAULT_VAULT_PARAMS } from "./lib/stack.ts";
+import { DEFAULT_VAULT_PARAMS } from "./lib/stack.ts";
 import {
   EURSAFO,
   EURSAFO_NAV,
+  EURSAFO_YIELD,
   MAINNET_RPC_URL,
   mainnet,
   mainnetExplorer,
   readPublishedNav,
+  SPIKO_INSTANT_LIMIT,
   SPIKO_REDEMPTION,
 } from "./lib/spiko.ts";
 
@@ -161,12 +164,15 @@ async function main(): Promise<void> {
   say(`  NAV ${navValue} (${EURSAFO_NAV.spiko.name}, ${new Date(nav.updatedAt * 1_000).toISOString()}), size ${million(inEuros(eur.supply))}`);
   say(`  redeemed ${million(inEuros(eur.flow.shares))} in the whole period`);
   say(`  median redemption ${shares(eur.flow.medianShares)} shares; the 10 largest are ${percent(eur.flow.top10Shares, eur.flow.shares)}% of the total`);
+  const limit = BigInt(Math.round((SPIKO_INSTANT_LIMIT / navValue) * 10 ** SHARE_DECIMALS));
+  const large = aboveDailyLimit(redemptions.filter((r) => r.token === EURSAFO), limit);
+  say(`  above the ${amount(BigInt(SPIKO_INSTANT_LIMIT), 0, 0)} euros a day Spiko pays at once for free: ${million(inEuros(large.above))}, ${percent(large.above, eur.flow.shares)}% of the total, by ${large.accounts} accounts`);
   const daily = businessDays(redemptions, days, EURSAFO).map(({ date, flow }) => ({ date, euros: inEuros(flow.shares) }));
   if (daily.length > 0) {
     const average = daily.reduce((sum, day) => sum + day.euros, 0) / daily.length;
     const share = breakEvenShare(EXAMPLE_VAULT, average, {
       fee: DEFAULT_VAULT_PARAMS.fee_bps / 10_000,
-      fundYield: DEFAULT_FUND_APY_BPS / 10_000,
+      fundYield: EURSAFO_YIELD,
     });
     say(`  business days seen in full: ${daily.map((day) => `${day.date.slice(5)} ${million(day.euros)}`).join(", ")}`);
     say(`  average ${million(average)} a day: a ${million(EXAMPLE_VAULT)} Spillway vault breaks even for its LPs with ${(share * 100).toFixed(1)}% of it`);

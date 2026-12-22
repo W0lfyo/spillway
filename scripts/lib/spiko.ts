@@ -27,6 +27,12 @@ export const SPIKO_REDEMPTION = "CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV6
 /** eurSAFO, the Spiko Amundi Overnight Swap Fund in euros: the largest fund on Stellar. */
 export const EURSAFO = "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP";
 
+/** eurSAFO's yearly yield, from its NAV on Spiko's feed: 1.007297 on 2026-07-01, 1.020167 on 2026-12-21. */
+export const EURSAFO_YIELD = 0.028;
+
+/** What Spiko pays a client's bank account at once and free of charge, in euros a day (https://docs.spiko.io/documentation/account_management/deposits_withdrawals). */
+export const SPIKO_INSTANT_LIMIT = 500_000;
+
 /** An official NAV feed on another chain, read with `eth_call` (Chainlink's `AggregatorV3Interface`). */
 export interface NavSource {
   /** Who publishes it and where. */

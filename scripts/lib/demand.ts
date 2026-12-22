@@ -101,6 +101,20 @@ export function businessDays(redemptions: readonly RedemptionEvent[], days: read
     .map(({ date }) => ({ date, flow: flowOf(on(date).filter((r) => r.token === token)) }));
 }
 
+/** What the accounts that redeemed more than `limit` shares in a day redeemed, and how much of it is above the limit. */
+export function aboveDailyLimit(
+  redemptions: readonly RedemptionEvent[],
+  limit: bigint,
+): { accounts: number; shares: bigint; above: bigint } {
+  const perAccountDay = flowBy(redemptions, ({ holder, closedAt }) => `${holder}|${closedAt.slice(0, 10)}`);
+  const large = [...perAccountDay].filter(([, flow]) => flow.shares > limit);
+  return {
+    accounts: new Set(large.map(([key]) => key.split("|")[0])).size,
+    shares: large.reduce((sum, [, flow]) => sum + flow.shares, 0n),
+    above: large.reduce((sum, [, flow]) => sum + flow.shares - limit, 0n),
+  };
+}
+
 /** What a holder's account has of its own on Stellar. */
 export interface HolderAccount {
   /** In stroops. */

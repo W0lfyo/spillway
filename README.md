@@ -43,9 +43,9 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 
 ## The problem
 
-[RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B), pays out the next business day, and [may defer redemptions](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) above 25% of the fund.
+[RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B in October; [eurSAFO alone](docs/DEMAND.md#who-these-holders-are) was at $1.98B in December), pays out the next business day, and [may defer redemptions](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) above 25% of the fund.
 
-**The need can be measured.** In the week of 15 to 21 December 2026, Spiko's funds had 2,626 redemptions by 1,885 accounts on Stellar mainnet, none on the weekend. eurSAFO alone: €144.7M. A €10M vault would break even with 2.6% of that week's daily average. `npm run demand` reads the last seven days again from mainnet; [`docs/DEMAND.md`](docs/DEMAND.md) says what it shows and what it does not.
+**The need can be measured.** In the week of 15 to 21 December 2026, Spiko's funds had 2,626 redemptions by 1,885 accounts on Stellar mainnet, none on the weekend. eurSAFO alone: €144.7M. **€86.5M of it, 60%, was above the €500,000 a day that Spiko itself [pays at once, for free](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), into a bank account**: that part, and cash in stablecoins on Stellar, is where Spillway fits. A €10M vault would break even with 3.1% of it. `npm run demand` reads the last seven days again from mainnet; [`docs/DEMAND.md`](docs/DEMAND.md) says what it shows and what it does not.
 
 - **Holders** who need cash today have no buyer.
 - **Liquidity providers** cannot earn anything from that need.
@@ -59,7 +59,7 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 >
 > "They do not do it in an external format, they do it in-house, for their own fund." (*« Ils le font pas sur un format externe, ils le font en interne pour leur propre fonds. »*)
 
-He also warned us: according to him, Spiko advances the cash to its clients without a fee, a launch in France would need licences, and large funds are starting to build this themselves. So Spillway's place is the funds whose issuer does not advance the cash. This is one opinion, not a commitment to use Spillway.
+He also warned us that a launch in France would need licences, and that large funds are starting to build this themselves. Spiko does it with its own cash, so up to a limit; Spillway brings outside cash, for what is above the limit and for issuers that advance nothing. This is one opinion, not a commitment to use Spillway.
 
 What the fee has to pay for, and how much exit volume an LP needs, is worked out in [`docs/ECONOMICS.md`](docs/ECONOMICS.md). No issuer, holder or LP has committed to using Spillway yet.
 
@@ -159,7 +159,7 @@ So the first step is an **issuer** that accepts the vault as a holder and offers
 
 ## Build and test
 
-Contracts need Rust (stable, target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md).
+Contracts need Rust (stable, target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md). To rebuild the committed Wasm byte for byte, use `rustc` 1.100.0 on Windows, as CI does: on Linux three of the ten files differ.
 
 ```sh
 (cd contracts && cargo test)    # 184 tests, about 3 minutes once built

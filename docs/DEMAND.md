@@ -27,9 +27,19 @@ Every Spiko fund on Stellar sends its redemptions to one contract, [`CAVZK26E…
 
 ## What it means for a vault
 
-[ECONOMICS.md](ECONOMICS.md) works out that liquidity providers break even when 7.4% of the vault is used per business day. For a vault of €10M that is €0.74M of exits a day, **2.6% of what eurSAFO holders redeemed per day that week**. The vault does not need new behaviour, only a small part of redemptions that already happen.
+[ECONOMICS.md](ECONOMICS.md) works out that liquidity providers break even when 5.3% of the vault is used per business day. For a vault of €10M that is €0.53M of exits a day, **1.8% of what eurSAFO holders redeemed per day that week**. The vault does not need new behaviour, only a small part of redemptions that already happen.
 
-The figure moves with the week. `npm run demand` reads the last seven days and averages only the business days it sees from start to end: run on 22 December at 14:04 UTC, it found four of them, €31.7M a day, so 2.3%.
+The figure moves with the week. `npm run demand` reads the last seven days and averages only the business days it sees from start to end: run on 22 December at 14:04 UTC, it found four of them, €31.7M a day, so 1.7%.
+
+## What the issuer's free service leaves
+
+Spiko already pays eurSAFO holders ("Spiko Euro" in its [list of funds](https://docs.spiko.io/documentation/product_overview/smart_cash/funds/)) and EUTBL holders at once, 24/7 and free of charge, [up to €500,000 a day](https://docs.spiko.io/documentation/account_management/deposits_withdrawals). A vault that charges 0.20% cannot compete with that. Three things are outside it:
+
+- **Large amounts.** Adding up each account's redemptions per day, **€86.5M of the €144.7M, 60%, was above €500,000**, by 27 accounts. A €10M vault would break even with 3.1% of that part. It could only pay a piece of the largest ones: the biggest single redemption was about €40M.
+- **Other currencies.** The free service is for euros only, not for the dollar, pound and franc funds.
+- **Cash on Stellar.** It pays into a bank account. For stablecoins, Spiko's documentation gives [one pair, SAFO to USDC, on Ethereum](https://docs.spiko.io/documentation/tokenization/transfers).
+
+An account is not always one client, and we do not know how many of these holders wanted the money the same day.
 
 ## Who these holders are
 
@@ -52,6 +62,6 @@ On 17 November 2026 OpenZeppelin published its [audit of Spiko's `InstantRedempt
 - **How long they waited.** Holders place orders off chain. The two events are minutes apart because both belong to the issuer's daily execution. For the SAFO funds, Spiko's documentation gives a [3 pm Paris cut-off](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle/) and [access the next business day](https://docs.spiko.io/documentation/product_overview/smart_cash/funds/).
 - **That they want stablecoins.** The fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets investors choose to be paid in USDC or EURC; we do not know how many do. The accounts that redeemed have no trustline (above), so they are most likely paid in a bank account, or on another network.
 - **A normal week.** This is one week, just before Christmas. A public RPC only keeps seven days, so running the command later measures another week.
-- **That a holder has no alternative.** Spiko offers a [free instant bank withdrawal](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), up to €500,000 a day, for "Spiko Euro" and "Spiko T-Bills Euro" (EUTBL). The page does not name the SAFO funds.
+- **That a holder has no alternative.** Spiko offers a [free instant bank withdrawal](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), up to €500,000 a day, for "Spiko Euro" (eurSAFO) and "Spiko T-Bills Euro" (EUTBL). These are euro bank transfers; what they leave out is [above](#what-the-issuers-free-service-leaves).
 
 No issuer, holder or liquidity provider has committed to using Spillway yet.

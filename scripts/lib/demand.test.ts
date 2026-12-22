@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakEvenShare, businessDays, daysBetween, executedRedemptions, flowBy, flowOf, holderMeans, type RedemptionEvent } from "./demand.ts";
+import { aboveDailyLimit, breakEvenShare, businessDays, daysBetween, executedRedemptions, flowBy, flowOf, holderMeans, type RedemptionEvent } from "./demand.ts";
 import { abiWords, parseLatestRound, scaleNav } from "./spiko.ts";
 
 function event(stage: RedemptionEvent["stage"], holder: string, shares: bigint, salt: string, day = "18"): RedemptionEvent {
@@ -58,6 +58,18 @@ test("the daily average leaves out days seen in part, weekends and days without 
   ]);
 });
 
+test("the volume above a daily limit is counted per account and per day", () => {
+  const redemptions = [
+    event("EXEC", "A", 60n, "1", "17"),
+    event("EXEC", "A", 70n, "2", "17"),
+    event("EXEC", "A", 90n, "3", "18"),
+    event("EXEC", "B", 100n, "4", "18"),
+    event("EXEC", "C", 150n, "5", "18"),
+  ];
+  assert.deepEqual(aboveDailyLimit(redemptions, 100n), { accounts: 2, shares: 280n, above: 80n });
+  assert.deepEqual(aboveDailyLimit([], 100n), { accounts: 0, shares: 0n, above: 0n });
+});
+
 test("accounts without XLM, sponsored or without a trustline are counted", () => {
   const accounts = [
     { xlm: 0n, sponsored: true, entries: 0 },
@@ -68,9 +80,9 @@ test("accounts without XLM, sponsored or without a trustline are counted", () =>
 });
 
 test("the break-even share follows docs/ECONOMICS.md", () => {
-  // 0.20% fee and 4% yield: 7.4% of the vault in use, 740,741 a day for a vault of 10 million.
-  const share = breakEvenShare(10_000_000, 28_900_000, { fee: 0.002, fundYield: 0.04 });
-  assert.ok(Math.abs(share - 0.02563) < 0.0001, String(share));
+  // 0.20% fee and 2.8% yield: 5.3% of the vault in use, 530,303 a day for a vault of 10 million.
+  const share = breakEvenShare(10_000_000, 28_900_000, { fee: 0.002, fundYield: 0.028 });
+  assert.ok(Math.abs(share - 0.01835) < 0.0001, String(share));
 });
 
 const word = (value: bigint) => value.toString(16).padStart(64, "0");
