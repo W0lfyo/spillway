@@ -1,6 +1,9 @@
-import { FUNDS } from "../funds.ts";
+import { type Fund, FUNDS } from "../funds.ts";
 import { useApp } from "../state/app.tsx";
 import { href, type Route } from "../state/route.ts";
+
+/** The same screen for another fund. Only dEON has "Pay from the fund": the other fund opens on its exit screen. */
+const screenFor = (route: Route, fund: Fund): string => href(route === "pay" && fund.kind !== "spiko" ? "exit" : route, fund.key);
 
 /** Chooses the fund on every screen, then says what is simulated about it. */
 export function FundSwitch({ route }: { route: Route }) {
@@ -11,7 +14,7 @@ export function FundSwitch({ route }: { route: Route }) {
         {FUNDS.map((option) => (
           <a
             key={option.key}
-            href={href(route, option.key)}
+            href={screenFor(route, option)}
             className={option.key === fund.key ? "on" : undefined}
             aria-current={option.key === fund.key ? "true" : undefined}
           >
@@ -20,8 +23,9 @@ export function FundSwitch({ route }: { route: Route }) {
           </a>
         ))}
       </nav>
-      <div className="banner">
-        Testnet demo. The Spillway vault is the product and runs for real on Stellar testnet.{" "}
+      <details className="notice">
+        <summary>Testnet demo: real vault, simulated fund{fund.kind === "spiko" && ", not affiliated with Spiko"}.</summary>
+        The Spillway vault is the product and runs for real on Stellar testnet.{" "}
         {fund.kind === "spiko" ? (
           <>
             dEON is a simulated fund with no assets, not affiliated with Spiko: it runs the contract code of Spiko's eurSAFO at
@@ -33,7 +37,7 @@ export function FundSwitch({ route }: { route: Route }) {
             own contracts, because no tokenized money-market fund exists on testnet.
           </>
         )}
-      </div>
+      </details>
     </>
   );
 }

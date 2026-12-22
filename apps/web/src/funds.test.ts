@@ -25,6 +25,9 @@ describe("the address", () => {
     for (const fund of FUNDS) expect(parseHash(href("vault", fund.key))).toEqual({ route: "vault", fund: fund.key });
     expect(parseHash(href("home", "dovn"))).toEqual({ route: "home", fund: "dovn" });
   });
+  it("pays from dEON whatever the link says: the other fund has no payment contract", () => {
+    for (const hash of ["#/pay", "#/pay?fund=dovn"]) expect(parseHash(hash)).toEqual({ route: "pay", fund: "deon" });
+  });
   it("accepts links without a fund, and unknown ones", () => {
     expect(parseHash("#/exit")).toEqual({ route: "exit", fund: undefined });
     expect(parseHash("")).toEqual({ route: "home", fund: undefined });

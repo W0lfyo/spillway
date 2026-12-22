@@ -50,7 +50,7 @@ interface FundBase {
 export interface SpikoFund extends FundBase {
   key: "deon";
   kind: "spiko";
-  ids: CommonIds & { operator: string; faucet: string };
+  ids: CommonIds & { operator: string; faucet: string; pay: string };
 }
 
 /** A fund on the SEP-57 token standard, with a KYC registry and a redemption desk. */
@@ -87,10 +87,12 @@ export const DEON: SpikoFund = {
     desk: spiko.adapter,
     operator: spiko.operator,
     faucet: spiko.faucet,
+    pay: spiko.pay,
   },
   contracts: [
     { name: "Spillway vault", id: spiko.vault, kind: "product" },
     { name: "Adapter between the vault and Spiko's contracts", id: spiko.adapter, kind: "product" },
+    { name: "Pay from the fund: sells shares and pays a supplier", id: spiko.pay, kind: "product" },
     { name: "Fund share token (dEON), eurSAFO's bytecode", id: spiko.fund, kind: "real-code" },
     { name: "Redemption contract, Spiko's bytecode", id: spiko.redemption, kind: "real-code" },
     { name: "Permission manager, Spiko's bytecode", id: spiko.roles, kind: "real-code" },

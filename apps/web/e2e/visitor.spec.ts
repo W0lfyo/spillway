@@ -30,6 +30,26 @@ test("a visitor becomes a holder, sells to the vault and finishes the redemption
   expect(errors).toEqual([]);
 });
 
+test("a company without XLM pays an invoice out of its fund shares, once", async ({ page }) => {
+  const errors = pageErrors(page);
+  await page.goto("#/pay");
+
+  await page.getByRole("button", { name: /^Create the demo company/ }).click();
+  await page.getByLabel("Your supplier receives exactly").fill("123.45");
+  await page.getByRole("button", { name: "Pay 123.45 ctEUR" }).click();
+  const receipt = page.getByRole("status").filter({ hasText: "Invoice paid" });
+  await expect(receipt).toContainText("123.45 ctEUR");
+  await expect(receipt.getByRole("link")).toHaveAttribute("href", /\/explorer\/testnet\/tx\/[0-9a-f]{64}$/);
+
+  // Read back from the network: the exact amount arrived, and the company still has no XLM.
+  await expect(page.locator(".party").filter({ hasText: "Supplier" })).toContainText("123.45 ctEUR");
+  await expect(page.locator(".party").filter({ hasText: "Your company" })).toContainText(/9,\d{3}\.\d{2} dEON\s*0 XLM/);
+
+  await receipt.getByRole("button", { name: "Try to pay the same invoice again" }).click();
+  await expect(receipt).toContainText("this invoice is already paid");
+  expect(errors).toEqual([]);
+});
+
 test("each fund has its own vault, and the choice stays in the address and in the browser", async ({ page }) => {
   const errors = pageErrors(page);
   const funds = page.getByRole("navigation", { name: "Fund" });
@@ -52,7 +72,7 @@ test("each fund has its own vault, and the choice stays in the address and in th
   expect(errors).toEqual([]);
 });
 
-for (const screen of ["home", "exit", "lp", "vault"]) {
+for (const screen of ["home", "exit", "pay", "lp", "vault"]) {
   test(`the ${screen} screen fits a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`#/${screen === "home" ? "" : screen}?fund=deon`);

@@ -1,3 +1,4 @@
+import { FundSwitch } from "../components/FundSwitch.tsx";
 import { Amount, Stat } from "../components/ui.tsx";
 import { formatAmount, formatBps, formatDuration } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
@@ -21,6 +22,7 @@ const VAULT_PART: Part = {
 const SPIKO_PARTS: Part[] = [
   VAULT_PART,
   { part: "Adapter between the vault and Spiko's contracts", status: "Real contract on testnet", real: true },
+  { part: "Pay from the fund: sale and payment in one signature", status: "Real contract on testnet", real: true },
   {
     part: "Fund token, permission manager, redemption contract",
     status: "Bytecode eurSAFO runs on mainnet; our own fund, no assets",
@@ -49,18 +51,24 @@ export function HomeScreen() {
         <span className="good">Spillway buys them now.</span>
       </h1>
       <p className="lead">
-        Tokenized funds on Stellar are gated: only approved wallets can hold them, so there is no market and the only way out is
-        the issuer's T+1 redemption. Spillway is an approved holder with a stablecoin vault. It buys your shares instantly at a
-        guarded NAV minus a small fee, then redeems them with the issuer on the fund's own schedule.
+        Most tokenized fund shares on Stellar have no market: the way out is the issuer, one business day later. Spillway pays you
+        in stablecoin in seconds, day or night, for a {v?.params ? `${formatBps(v.params.fee_bps)} ` : "small "}fee.
       </p>
       <div className="actions">
         <a className="btn" href={href("exit", fund.key)}>
           Exit a position
         </a>
-        <a className="btn ghost" href={href("lp", fund.key)}>
-          Earn as an LP
-        </a>
+        {fund.kind === "spiko" ? (
+          <a className="btn ghost" href={href("pay", fund.key)}>
+            Pay from the fund
+          </a>
+        ) : (
+          <a className="btn ghost" href={href("lp", fund.key)}>
+            Earn as an LP
+          </a>
+        )}
       </div>
+      <FundSwitch route="home" />
 
       <div className="grid g4" style={{ margin: "28px 0" }}>
         <Stat

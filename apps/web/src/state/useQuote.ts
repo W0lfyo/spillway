@@ -1,46 +1,63 @@
-import type { spillwayVault } from "@spillway/contracts";
-import { useEffect, useState } from "react";
-import type { Fund } from "../funds.ts";
+import type { fundPay, spillwayVault } from "@spillway/contracts";
+import { useEffect, useMemo, useState } from "react";
+import type { Fund, SpikoFund } from "../funds.ts";
 import { reader } from "../stellar/clients.ts";
+import { quotePayment } from "../stellar/company.ts";
 import { read } from "../stellar/tx.ts";
 
-export interface QuoteState {
-  quote?: spillwayVault.ExitQuote;
+export interface QuoteState<Q> {
+  quote?: Q;
   error?: unknown;
   loading: boolean;
 }
 
-interface Fetched {
-  fund: Fund;
-  shares: bigint;
+type Load<Q> = () => Promise<Q>;
+
+interface Fetched<Q> {
+  load: Load<Q>;
   refreshKey: unknown;
-  quote?: spillwayVault.ExitQuote;
+  quote?: Q;
   error?: unknown;
 }
 
 /**
- * The vault's live quote for selling `shares` of `fund`, fetched 400 ms after
- * the amount stops changing and again when `refreshKey` changes. A quote for
- * another amount or fund is never returned, so a sale never uses a stale
- * minimum.
+ * A live quote, fetched 400 ms after `load` stops changing and again when
+ * `refreshKey` changes. `load` is a new function for each fund or amount
+ * (undefined: nothing to quote): a quote for another one is never returned,
+ * so a transaction never uses a stale limit.
  */
-export function useExitQuote(fund: Fund, shares: bigint | undefined, refreshKey: unknown): QuoteState {
-  const [fetched, setFetched] = useState<Fetched | undefined>();
+function useQuote<Q>(load: Load<Q> | undefined, refreshKey: unknown): QuoteState<Q> {
+  const [fetched, setFetched] = useState<Fetched<Q> | undefined>();
   useEffect(() => {
-    if (shares === undefined || shares <= 0n) return;
+    if (!load) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      read(reader(fund).vault.quote_exit({ shares })).then(
-        (quote) => !cancelled && setFetched({ fund, shares, refreshKey, quote }),
-        (error: unknown) => !cancelled && setFetched({ fund, shares, refreshKey, error }),
+      load().then(
+        (quote) => !cancelled && setFetched({ load, refreshKey, quote }),
+        (error: unknown) => !cancelled && setFetched({ load, refreshKey, error }),
       );
     }, 400);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [fund, shares, refreshKey]);
-  if (shares === undefined || shares <= 0n) return { loading: false };
-  if (fetched?.shares !== shares || fetched.fund !== fund) return { loading: true };
+  }, [load, refreshKey]);
+  if (!load) return { loading: false };
+  if (fetched?.load !== load) return { loading: true };
   return { quote: fetched.quote, error: fetched.error, loading: fetched.refreshKey !== refreshKey };
+}
+
+/** The vault's quote for selling `shares` of `fund`. */
+export function useExitQuote(fund: Fund, shares: bigint | undefined, refreshKey: unknown): QuoteState<spillwayVault.ExitQuote> {
+  const load = useMemo(
+    () => (shares === undefined || shares <= 0n ? undefined : () => read(reader(fund).vault.quote_exit({ shares }))),
+    [fund, shares],
+  );
+  return useQuote(load, refreshKey);
+}
+
+/** What paying a supplier exactly `amount` takes in shares of `fund`. */
+export function usePaymentQuote(fund: SpikoFund, amount: bigint | undefined, refreshKey: unknown): QuoteState<fundPay.PaymentQuote> {
+  const load = useMemo(() => (amount === undefined || amount <= 0n ? undefined : () => quotePayment(fund, amount)), [fund, amount]);
+  return useQuote(load, refreshKey);
 }

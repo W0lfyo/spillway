@@ -6,12 +6,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEON, DOVN, type Fund } from "../funds.ts";
 import type { AppState } from "../state/app.tsx";
+import type { CompanyDemo } from "../state/useCompany.ts";
 import type { Activity } from "../stellar/activity.ts";
 import type { AccountState, VaultState } from "../stellar/reads.ts";
 import { ExitScreen } from "./ExitScreen.tsx";
 import { HolderSetup } from "./HolderSetup.tsx";
 import { HomeScreen } from "./HomeScreen.tsx";
 import { LiquidityScreen } from "./LiquidityScreen.tsx";
+import { PayScreen } from "./PayScreen.tsx";
 import { Redemptions } from "./Redemptions.tsx";
 import { RecentActivity, VaultScreen } from "./VaultScreen.tsx";
 
@@ -78,6 +80,23 @@ const DEON_HOLDER: AccountState = { ...HOLDER, fundShares: 10_000n * SHARE };
 let state: AppState;
 
 vi.mock("../state/app.tsx", () => ({ useApp: () => state }));
+
+/** The demo company of the payment screen, and the quote for its invoice of 500 ctEUR. */
+let company: CompanyDemo;
+const PAYMENT_QUOTE = {
+  amount: 500n * ONE,
+  shares: 49_109_804n,
+  nav: 10_201_670n,
+  nav_timestamp: BigInt(NOW),
+  fee: 10_020_041n,
+  change: 100n,
+};
+
+vi.mock("../state/useCompany.ts", () => ({ useCompany: () => company }));
+vi.mock("../state/useQuote.ts", async (original) => ({
+  ...(await original<typeof import("../state/useQuote.ts")>()),
+  usePaymentQuote: () => ({ quote: PAYMENT_QUOTE, loading: false }),
+}));
 
 /** Sets the app state: a connected account when `account` is given. */
 function show(account?: AccountState, fund: Fund = DOVN): void {
@@ -186,6 +205,55 @@ describe("ExitScreen for the fund on Spiko's bytecode", () => {
     expect(page).toContain("Not approved yet in the fund's permission manager");
     expect(page).toContain("Get 10,000 dEON (1 transaction)");
     expect(page).not.toContain("Verify me");
+  });
+});
+
+describe("PayScreen", () => {
+  const SUPPLIER = "GCFLHZBTSMNZ753AN7YEVQPWSXCVDC553SKKDTMQRT34KGANUUMYR2XP";
+  const done = () => Promise.resolve();
+  const nobody: CompanyDemo = { create: done, pay: done, next: () => undefined, forget: () => undefined };
+  const ready: CompanyDemo = {
+    ...nobody,
+    accounts: { company: ADDRESS, platform: ADDRESS, supplier: SUPPLIER },
+    state: { shares: 10_000n * SHARE, companyXlm: 0n, platformXlm: 9_997n * ONE, supplierCash: 0n, capacity: 50_000n * ONE },
+  };
+  const receipt = { to: SUPPLIER, amount: 500n * ONE, maxShares: 49_109_804n, number: "INV-1", hash: "c".repeat(64), shares: 49_109_804n, fee: 312_000n };
+  const render = (demo: CompanyDemo): string => {
+    show(undefined, DEON);
+    company = demo;
+    return renderToStaticMarkup(<PayScreen />);
+  };
+
+  it("prices the invoice and offers a demo company to a first visitor", () => {
+    const html = render(nobody);
+    expect(text(html)).toContain("Shares sold 491.09804 dEON at NAV 1.0201670");
+    expect(text(html)).toContain("Vault fee (0.20%) 1.00 ctEUR");
+    expect(text(html)).toContain("Create the demo company (2 transactions)");
+    expect(html).toMatch(/<button class="btn full" disabled="">Pay 500\.00 ctEUR/);
+  });
+  it("lets a company without XLM pay", () => {
+    const html = render(ready);
+    expect(text(html)).toContain("Your fund shares are worth 10,201.67 ctEUR");
+    expect(text(html)).toContain("10,000.00 dEON 0 XLM");
+    expect(html).toContain(`value="${SUPPLIER}"`);
+    expect(html).toMatch(/<button class="btn full">Pay 500\.00 ctEUR/);
+    expect(text(html)).not.toContain("Create the demo company");
+  });
+  it("says why a payment is not possible before it is sent", () => {
+    const html = render({ ...ready, state: { shares: 100n * SHARE, companyXlm: 0n, platformXlm: ONE, supplierCash: 0n, capacity: ONE } });
+    expect(text(html)).toContain("You hold only 100.00 dEON.");
+    expect(html).toMatch(/<button class="btn full" disabled="">Pay/);
+  });
+  it("shows the exact amount received, who paid the network fee and the transaction", () => {
+    const html = render({ ...ready, receipt });
+    expect(text(html)).toMatch(/The supplier received exactly 500\.00 ctEUR/);
+    expect(text(html)).toContain("Network fee, paid by the platform 0.0312 XLM");
+    expect(html).toContain(`/tx/${receipt.hash}`);
+  });
+  it("shows a refused second payment once, next to the receipt", () => {
+    const html = render({ ...ready, receipt, problem: "already paid" });
+    expect(html.match(/error-box/g)).toHaveLength(1);
+    expect(html.indexOf("error-box")).toBeGreaterThan(html.indexOf("Invoice paid"));
   });
 });
 

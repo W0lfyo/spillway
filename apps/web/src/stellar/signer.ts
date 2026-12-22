@@ -25,7 +25,7 @@ export function loadDemoSigner(): Signer | undefined {
   const secret = localStorage.getItem(DEMO_KEY);
   if (!secret) return undefined;
   try {
-    return demoSigner(Keypair.fromSecret(secret));
+    return signerOf(Keypair.fromSecret(secret));
   } catch {
     localStorage.removeItem(DEMO_KEY);
     return undefined;
@@ -37,7 +37,7 @@ export async function createDemoSigner(): Promise<Signer> {
   const keypair = Keypair.random();
   await friendbot(keypair.publicKey());
   localStorage.setItem(DEMO_KEY, keypair.secret());
-  return demoSigner(keypair);
+  return signerOf(keypair);
 }
 
 /** Forgets the demo account kept in this browser. */
@@ -45,7 +45,8 @@ export function forgetDemoSigner(): void {
   localStorage.removeItem(DEMO_KEY);
 }
 
-function demoSigner(keypair: Keypair): Signer {
+/** A signer for a throwaway key kept in this browser. */
+export function signerOf(keypair: Keypair): Signer {
   const { signTransaction } = basicNodeSigner(keypair, NETWORK.passphrase);
   return { kind: "demo", address: keypair.publicKey(), signTransaction };
 }

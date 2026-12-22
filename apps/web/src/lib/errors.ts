@@ -49,6 +49,12 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   InsufficientReserve: "The simulated fund cannot pay this redemption yet.",
   AmountTooSmall: "That amount is too small to buy one fund share unit.",
   AlreadyPaid: "The issuer already paid this redemption: it only has to be collected.",
+  // Pay from the fund
+  InvalidSupplier: "The supplier cannot be the company itself or one of Spillway's contracts.",
+  InvoiceAlreadyPaid: "Refused by the contract: this invoice is already paid. Nothing was sold, nothing was sent.",
+  TooManyShares: "The NAV changed since the quote, so this takes more shares than shown. Check the new amount and pay again.",
+  SupplierCannotReceive: "This supplier cannot receive the stablecoin: its account does not exist or has no trustline for it.",
+  SaleFailed: "The fund's token refused the sale, so nothing was sent. The company may not hold enough shares.",
   // Faucet and tokens
   InsufficientBalance: "Your balance is too low.",
 };

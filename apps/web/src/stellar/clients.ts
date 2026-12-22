@@ -24,7 +24,7 @@ type Call<T> = Promise<AssembledTransaction<T>>;
 type Desk = Pick<redemptionDesk.Client | spikoAdapter.Client, "request" | "gate_remaining">;
 
 /** What the app needs from a fund share or a stablecoin. */
-type Token = Pick<mockFund.Client, "balance">;
+type Token = Pick<mockFund.Client, "balance" | "name">;
 
 export interface Contracts {
   vault: spillwayVault.Client;
@@ -74,7 +74,7 @@ export function contracts(fund: Fund, signer?: Signer): Contracts {
   });
   const common = {
     vault: new spillwayVault.Client(at(fund.ids.vault)),
-    // `balance(account)` is the same call on every token.
+    // `balance(account)` and `name()` are the same calls on every token.
     share: new mockFund.Client(at(fund.ids.fund)),
     cash: new mockFund.Client(at(fund.ids.cash)),
     oracle: new navOracle.Client(at(fund.ids.oracle)),

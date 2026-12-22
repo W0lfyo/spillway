@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { type Fund, type FundKey, fundByKey, FUNDS } from "../funds.ts";
+import { DEON, type Fund, type FundKey, fundByKey, FUNDS } from "../funds.ts";
 import { rememberedFund, rememberFund } from "../lib/storage.ts";
 
-export type Route = "home" | "exit" | "lp" | "vault";
+export type Route = "home" | "exit" | "pay" | "lp" | "vault";
 
-const ROUTES: readonly Route[] = ["home", "exit", "lp", "vault"];
+const ROUTES: readonly Route[] = ["home", "exit", "pay", "lp", "vault"];
 
 export interface Location {
   route: Route;
@@ -12,10 +12,11 @@ export interface Location {
   fund?: FundKey;
 }
 
-/** Reads a hash such as `#/exit?fund=dovn`. */
+/** Reads a hash such as `#/exit?fund=dovn`. "Pay from the fund" exists for dEON only. */
 export function parseHash(hash: string): Location {
   const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
   const route = ROUTES.find((name) => name === path) ?? "home";
+  if (route === "pay") return { route, fund: DEON.key };
   return { route, fund: fundByKey(new URLSearchParams(query).get("fund"))?.key };
 }
 

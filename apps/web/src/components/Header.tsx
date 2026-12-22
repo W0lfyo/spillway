@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { explorer, SPLP_DECIMALS } from "../config.ts";
+import type { FundKey } from "../funds.ts";
 import { shortAddress } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
 import { href, type Route } from "../state/route.ts";
 import { Amount, Logo, Sim } from "./ui.tsx";
 
-const TABS: { route: Route; label: string }[] = [
+const TABS: { route: Route; label: string; only?: FundKey }[] = [
   { route: "home", label: "Home" },
   { route: "exit", label: "Instant exit" },
+  { route: "pay", label: "Pay from the fund", only: "deon" },
   { route: "lp", label: "Provide liquidity" },
   { route: "vault", label: "Vault" },
 ];
@@ -31,7 +33,7 @@ export function Header({ route }: { route: Route }) {
         Spillway
       </a>
       <nav className="tabs-main">
-        {TABS.map((tab) => (
+        {TABS.filter(({ only }) => only === undefined || only === fund.key).map((tab) => (
           <a key={tab.route} href={href(tab.route, fund.key)} className={route === tab.route ? "on" : undefined}>
             {tab.label}
           </a>

@@ -17,7 +17,7 @@ import {
   loadDemoSigner,
   type Signer,
 } from "../stellar/signer.ts";
-import { type Sent, signAndSend } from "../stellar/tx.ts";
+import { againIfFailed, type Sent, signAndSend } from "../stellar/tx.ts";
 import { type Polled, usePolling } from "./usePolling.ts";
 
 export interface Toast {
@@ -136,7 +136,7 @@ export function AppProvider({ fund, children }: { fund: Fund; children: ReactNod
         text: signer.kind === "wallet" ? `${label}: confirm in your wallet…` : `${label}: sending…`,
       });
       try {
-        const sent = await signAndSend(await build(contracts(fund, signer)));
+        const sent = await againIfFailed(async () => signAndSend(await build(contracts(fund, signer))));
         setTxs(rememberTx(signer.address, { label, hash: sent.hash, at: Date.now() }));
         updateToast(toast, { kind: "success", text: label, hash: sent.hash });
         refresh();
