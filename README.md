@@ -32,6 +32,15 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 |---|---|
 | [![Instant exit screen: amount to sell, estimated payout, eligibility and guard checks](docs/screenshots/exit.jpg)](https://w0lfyo.github.io/spillway/#/exit?fund=deon) | [![Vault dashboard: total assets, free liquidity, guard status, redemptions at the issuer](docs/screenshots/vault.jpg)](https://w0lfyo.github.io/spillway/#/vault?fund=deon) |
 
+## Evidence by judging criterion
+
+| Criterion | What you can check |
+|---|---|
+| **Working product** | The [live app](https://w0lfyo.github.io/spillway/#/exit?fund=deon): an exit in three clicks, no wallet. `npm run demo`: 38 testnet transactions, one of them refused on purpose. Hashes: [on-chain evidence](#on-chain-evidence). |
+| **Innovation** | The vault buys from, and redeems with, a fund that runs [eurSAFO's own bytecode](#what-is-different). One contract for three kinds of fund share. What similar projects do: [the table](#what-is-different). |
+| **Market fit** | `npm run demand` reads Stellar mainnet: €144.7M redeemed from eurSAFO in one week ([DEMAND.md](docs/DEMAND.md)). What an LP has to earn: [ECONOMICS.md](docs/ECONOMICS.md). What is missing: [an issuer](#what-a-real-deployment-needs). |
+| **Code quality** | 176 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. The [security model](docs/SECURITY.md) lists the known limits; the [decisions](docs/decisions) say why. |
+
 ## The problem
 
 [RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B), pays out the next business day, and [may defer redemptions](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) above 25% of the fund.
@@ -59,20 +68,29 @@ What the fee has to pay for, and how much exit volume an LP needs, is worked out
 2. **Redemption** (`submit_redemptions`, `settle`). Anyone can send the vault's shares to the issuer's desk and collect the money. Nobody needs a special right, and the money can only go back to the vault.
 3. **Liquidity** (`deposit`, `redeem`, `request_withdraw`, `claim`). An ERC-4626 vault (OpenZeppelin). When its cash is at the desk, LPs queue: the amount is fixed at the request and paid first in, first out.
 
-A guardian can pause deposits and exits, never withdrawals. The admin can only move parameters within fixed bounds and cannot take funds. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [design decisions](docs/decisions).
+A guardian can pause deposits and exits, never withdrawals. The vault has no function that lets its admin take funds. The admin sets the risk parameters, at once and without a delay: the fee, the NAV's age, its jump and the gap between the two feeds have fixed maximums, the exit caps have none. On the long-lived testnet deployment the same key also administers the simulated NAV feeds, so there it has to be trusted. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [design decisions](docs/decisions).
 
 ## What is different
 
-Others work on the same need. On Stellar, [Octarine](https://communityfund.stellar.org/submissions/recbRpXosPJ3lhhgr) ([contracts](https://github.com/mystic-finance/Stellar-RFQ), testnet, October 2026) is the closest: curated pools buy RWA tokens at an oracle price minus a daily rate, and the pool's manager books the redemption. [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar) is a Stellar vault kit with request-and-claim withdrawals. Elsewhere, [Upshift Clear](https://www.theblock.co/post/401285/upshift-rolls-out-new-vault-platform-providing-bridging-capital-for-instant-rwa-redemptions), [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/) front the cash through dedicated vaults, quotes, auctions between approved buyers, or a buffer. Spiko itself built an [`InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit) buffer, meant for Ethereum only according to its audit (November 2026). In this same hackathon, [Curb](https://github.com/0xdopewilly/curb), [ExitDesk](https://github.com/Des-works/exitdesk) and [Sameday](https://github.com/JafetCHVDev/sameday) also work on fund exits.
+Paying a holder early and redeeming the shares later is not a new idea. Here is what Spillway does that we did not find in the public documents of the projects below, read on 22 December 2026:
 
-What Spillway does that we did not find described in their public documents (read in December 2026):
-
-- **The fund decides who may sell.** The vault asks the fund's own on-chain rule at every exit, so a holder the issuer freezes can no longer exit. There is no second allowlist to keep in step.
-- **It runs on the contract code of Stellar's largest fund.** `npm run demo` deploys the exact bytecode of eurSAFO's token, permission manager and redemption contract on testnet, and a vault that buys, redeems and gets paid through them, at eurSAFO's official NAV. A small [adapter](contracts/spiko-adapter) does the translation ([decision 0011](docs/decisions/0011-spiko-adapter.md)).
-- **Three kinds of fund share, one vault contract.** A SEP-57 token with an identity verifier, a classic asset whose issuer approves each trustline ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)), or a token behind an adapter. The vault detects which from the fund's contract.
+- **It runs on eurSAFO's own contract code.** `npm run demo` deploys the exact bytecode of the fund's token, permission manager and redemption contract on testnet, and a vault that buys, redeems and gets paid through them, at eurSAFO's official NAV. These contracts follow no shared standard, so a small [adapter](contracts/spiko-adapter) translates ([decision 0011](docs/decisions/0011-spiko-adapter.md)).
+- **Three kinds of fund share, one vault contract.** A token behind an adapter, a SEP-57 token with an identity verifier, or a classic asset whose issuer approves each trustline ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)). The vault detects which from the fund's contract.
 - **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
 - **Exits for a custodian's client.** The holder can be a muxed address, for an account (`M…`) or, since Protocol 30, a contract (`W…`, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)): the payment and the event carry the client's ID.
-- **No operator of ours to wait for.** Anyone can provide the liquidity, and anyone can run the redemption: only the issuer's NAV and schedule set the pace.
+
+Two more choices matter, and others make them too: the fund's own on-chain rule decides who may sell, so there is no second allowlist to keep in step, and anyone can provide the liquidity or run the redemption.
+
+| Similar project | What it does |
+|---|---|
+| [Curb](https://github.com/0xdopewilly/curb) (Stellar testnet, this hackathon) | The closest: a pool buys at NAV and anyone can run its redemptions. Built to liquidate loans backed by fund shares. |
+| [ExitDesk](https://github.com/Des-works/exitdesk) (Stellar testnet, this hackathon) | A desk with its own allowlist buys at the lower of an oracle price and a DEX pool price. Its LPs leave with cash and shares. |
+| [Sameday](https://github.com/JafetCHVDev/sameday) (Stellar testnet, this hackathon) | No vault: buyers the issuer approved quote a discount, and the shares go straight to them. |
+| [Octarine](https://communityfund.stellar.org/submissions/recbRpXosPJ3lhhgr) ([code](https://github.com/mystic-finance/Stellar-RFQ), Stellar testnet) | Quotes and curated pools, at an oracle price minus a daily rate. The pool's manager books the redemption. |
+| [Upshift](https://docs.upshift.finance/vault-architecture/stellar-vaults) | Runs yield vaults on Stellar. Its product for fund exits, [RWA Clear](https://docs.upshift.finance/product-types/upshift-rwa-clear), pays from an LP pool like Spillway; its documentation does not say that it runs on Stellar. |
+| [Spiko's `InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit) | The issuer's own cash buffer, meant for Ethereum only according to its audit (November 2026). |
+
+Also in this field: [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar), a Stellar vault kit, and, on other networks, [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/).
 
 ## On-chain evidence
 
@@ -141,7 +159,7 @@ npm run check:classic           # the same vault with a classic asset: about 4 m
 ```
 
 - **Unit and integration tests**: every guard, error and role; the vault against the whole simulated environment, for the three kinds of fund.
-- **Property tests and fuzzing** on one random model: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote. A new LP never gains from a deposit and withdrawal around someone else's exit.
+- **Property tests and fuzzing** on one random model, in which the NAV stays or rises: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote. A new LP never gains from a deposit and withdrawal around someone else's exit. When the NAV falls, the LP share price falls with it: LPs carry the fund's risk.
 - **Browser test** (Playwright) against live testnet: a new visitor becomes a holder, sells to the vault and finishes the redemption. It depends on a public network, so it runs [on its own](.github/workflows/browser.yml), not on every push.
 - **[CI](.github/workflows/ci.yml)** on every push: format, lints as errors, all tests, release build, two minutes of fuzzing, web tests and build.
 
