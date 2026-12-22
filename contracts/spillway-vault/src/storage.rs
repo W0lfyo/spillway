@@ -38,6 +38,8 @@ enum DataKey {
     ReferenceFeed,
     /// [`LockedFees`] of the latest exits (instance).
     LockedFees,
+    /// `i32`: the fund share's decimals minus the stablecoin's (instance).
+    DecimalsGap,
 }
 
 /// Keeps the contract instance (config, params, counters) alive.
@@ -54,6 +56,18 @@ pub(crate) fn config(e: &Env) -> VaultConfig {
 
 pub(crate) fn set_config(e: &Env, config: &VaultConfig) {
     e.storage().instance().set(&DataKey::Config, config);
+}
+
+/// The fund share's decimals minus the stablecoin's.
+pub(crate) fn decimals_gap(e: &Env) -> i32 {
+    e.storage()
+        .instance()
+        .get(&DataKey::DecimalsGap)
+        .unwrap_or(0)
+}
+
+pub(crate) fn set_decimals_gap(e: &Env, gap: i32) {
+    e.storage().instance().set(&DataKey::DecimalsGap, &gap);
 }
 
 pub(crate) fn params(e: &Env) -> VaultParams {

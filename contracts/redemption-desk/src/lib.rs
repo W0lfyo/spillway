@@ -4,8 +4,9 @@
 //! transfer agent: the issuer-side service that issues shares against cash
 //! (subscription) and buys them back at NAV on the fund's schedule
 //! (redemption). Real funds such as Spiko SAFO redeem daily at NAV, settle
-//! T+1, and may gate redemptions at 10% of net assets per day; this desk
-//! reproduces those rules on testnet.
+//! T+1, and may defer redemptions above a share of net assets (25% for
+//! SAFO, 10% for Spiko's T-bill funds); this desk reproduces those rules on
+//! testnet.
 //!
 //! - [`RedemptionDesk::subscribe`]: an investor pays stablecoin and receives
 //!   new fund shares at the latest NAV, at once (a simplification: real

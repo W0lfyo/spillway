@@ -7,10 +7,12 @@ members = [
     "mock-kyc",
     "mock-compliance",
     "mock-fund",
+    "mock-operator",
     "nav-oracle",
     "test-usd",
     "sac-faucet",
     "redemption-desk",
+    "spiko-adapter",
     "spillway-vault",
     "integration-tests",
 ]
@@ -36,10 +38,12 @@ sep40 = { path = "sep40" }
 mock-kyc = { path = "mock-kyc" }
 mock-compliance = { path = "mock-compliance" }
 mock-fund = { path = "mock-fund" }
+mock-operator = { path = "mock-operator" }
 nav-oracle = { path = "nav-oracle" }
 test-usd = { path = "test-usd" }
 sac-faucet = { path = "sac-faucet" }
 redemption-desk = { path = "redemption-desk" }
+spiko-adapter = { path = "spiko-adapter" }
 spillway-vault = { path = "spillway-vault" }
 
 [profile.release]

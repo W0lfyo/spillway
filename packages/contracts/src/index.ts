@@ -8,3 +8,5 @@ export * as testUsd from "./test-usd/index.ts";
 export * as redemptionDesk from "./redemption-desk/index.ts";
 export * as spillwayVault from "./spillway-vault/index.ts";
 export * as sacFaucet from "./sac-faucet/index.ts";
+export * as spikoAdapter from "./spiko-adapter/index.ts";
+export * as mockOperator from "./mock-operator/index.ts";

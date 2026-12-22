@@ -3,12 +3,14 @@
 //! test stablecoin, redemption desk) in a test [`Env`] and wires it the way
 //! `scripts/deploy.ts` does on testnet. [`SpillwayEnv`] adds the Spillway
 //! vault on top, with the second feed as its reference. [`classic::ClassicEnv`]
-//! is the same stack with a classic-asset fund share and stablecoin.
+//! is the same stack with a classic-asset fund share and stablecoin, and
+//! [`spiko::SpikoEnv`] a fund with Spiko's interface behind the adapter.
 //!
 //! This crate is test tooling only: it is never built to Wasm nor deployed.
 
 pub mod classic;
 pub mod model;
+pub mod spiko;
 
 use mock_compliance::{MockCompliance, MockComplianceClient};
 use mock_fund::{MockFund, MockFundClient};

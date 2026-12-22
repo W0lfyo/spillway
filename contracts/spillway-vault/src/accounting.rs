@@ -258,7 +258,7 @@ pub(crate) fn fund_value(e: &Env, config: &VaultConfig, shares: i128, nav: i128)
         e,
         shares,
         nav,
-        guards::nav_scale(e, config),
+        guards::value_scale(e, config),
         Rounding::Floor,
     )
 }

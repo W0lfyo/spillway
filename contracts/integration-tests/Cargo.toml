@@ -21,9 +21,11 @@ nav-oracle = { workspace = true }
 test-usd = { workspace = true }
 sac-faucet = { workspace = true }
 redemption-desk = { workspace = true }
+spiko-adapter = { workspace = true }
 spillway-vault = { workspace = true }
 
 [dev-dependencies]
+mock-operator = { workspace = true }
 proptest = { version = "1.11", default-features = false, features = ["std"] }
 # Typed OpenZeppelin token events (`MuxedTransfer`), for event assertions.
 stellar-tokens = { workspace = true }

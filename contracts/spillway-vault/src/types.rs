@@ -14,7 +14,7 @@ pub enum VaultError {
     InvalidAmount = 1,
     /// The fund does not accept the holder: its SEP-57 identity verifier
     /// rejects it, or, for a classic asset, its trustline is missing or not
-    /// authorized by the issuer.
+    /// authorized by the issuer, or the fund's adapter says so.
     NotEligible = 2,
     /// The oracle has no NAV for the fund.
     NoNav = 3,
@@ -62,9 +62,10 @@ pub enum VaultError {
     /// The reference feed has no NAV for the fund, or its latest NAV is
     /// older than `max_nav_age`.
     ReferenceNavStale = 24,
-    /// The issuer of a classic-asset fund has not authorized the vault's own
-    /// balance, or has frozen it: the vault can neither buy nor redeem
-    /// shares.
+    /// The issuer has not approved the vault as a holder, or has frozen it:
+    /// the vault can neither buy nor redeem shares. Reported for
+    /// classic-asset funds and funds with an adapter; for the latter the
+    /// adapter must be approved too.
     VaultNotAuthorized = 25,
     /// The redemption is worth less than 1/16 of what the vault holds while
     /// another one is open: it waits, and goes with the next one.
@@ -75,14 +76,16 @@ pub enum VaultError {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VaultConfig {
-    /// The gated fund share: a SEP-57 token (OZ RWA token), or the Stellar
-    /// Asset Contract of a classic asset with `AUTH_REQUIRED`.
+    /// The gated fund share: a SEP-57 token (OZ RWA token), the Stellar
+    /// Asset Contract of a classic asset with `AUTH_REQUIRED`, or another
+    /// token whose rules an adapter knows.
     pub fund: Address,
     /// The stablecoin LPs deposit and holders are paid in.
     pub asset: Address,
     /// The fund's SEP-40 NAV feed.
     pub oracle: Address,
-    /// The fund's redemption desk (transfer agent).
+    /// The fund's redemption desk (transfer agent), or the adapter that
+    /// stands for it.
     pub desk: Address,
 }
 

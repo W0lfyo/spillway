@@ -1,5 +1,5 @@
-//! The two kinds of regulated fund share on Stellar, and what each means for
-//! an exit.
+//! The kinds of regulated fund share on Stellar, and what each means for an
+//! exit.
 //!
 //! - A **SEP-57 token**, a Wasm contract such as an OpenZeppelin RWA token:
 //!   the token names an identity verifier, which decides who may hold it.
@@ -7,9 +7,12 @@
 //!   Templeton's BENJI is one), used from contracts through its Stellar Asset
 //!   Contract (SAC): the issuer approves each holder's trustline, and the
 //!   SAC's `authorized` reports that approval.
+//! - **Any other token**, with rules of its own, such as Spiko's funds: an
+//!   adapter, which the vault uses as its redemption desk, answers for it.
 //!
-//! The vault reads which kind the fund is from the fund's address
-//! ([`Address::executable`]), so no setting can contradict the token.
+//! The vault reads which kind the fund is from the fund itself
+//! ([`Address::executable`], then `identity_verifier`), so no setting can
+//! contradict the token.
 //!
 //! The stablecoin may also be a classic asset (USDC on Stellar is one). A
 //! Stellar account needs a trustline to receive it, and a Soroban
@@ -24,7 +27,7 @@ use soroban_sdk::{
 };
 
 use crate::{
-    interfaces::{FundClient, IdentityVerifierClient},
+    interfaces::{DeskClient, FundClient, IdentityVerifierClient},
     types::{VaultConfig, VaultError},
 };
 
@@ -37,14 +40,42 @@ pub enum FundStandard {
     /// A classic Stellar asset with `AUTH_REQUIRED`, through its Stellar
     /// Asset Contract: the issuer's trustline authorization decides.
     StellarAsset,
+    /// A token with rules of its own: the vault's desk, an adapter, answers
+    /// for the fund.
+    Adapter,
 }
 
-/// The kind of fund share `fund` is.
-pub(crate) fn fund_standard(fund: &Address) -> FundStandard {
-    if is_stellar_asset(fund) {
-        FundStandard::StellarAsset
-    } else {
-        FundStandard::Sep57
+/// Who to ask whether an account may hold the fund.
+pub(crate) enum HolderRule {
+    /// This SEP-57 identity verifier.
+    Verifier(Address),
+    /// The classic asset's Stellar Asset Contract.
+    Trustline,
+    /// The vault's desk, an adapter.
+    Adapter,
+}
+
+impl HolderRule {
+    /// The kind of fund that has this rule.
+    pub(crate) fn standard(&self) -> FundStandard {
+        match self {
+            Self::Verifier(_) => FundStandard::Sep57,
+            Self::Trustline => FundStandard::StellarAsset,
+            Self::Adapter => FundStandard::Adapter,
+        }
+    }
+}
+
+/// The fund's holder rule. A SEP-57 token whose `identity_verifier` fails
+/// falls back to the desk: an ordinary desk has no `is_holder_approved`, so
+/// nobody is eligible until the token answers again.
+pub(crate) fn holder_rule(e: &Env, config: &VaultConfig) -> HolderRule {
+    if is_stellar_asset(&config.fund) {
+        return HolderRule::Trustline;
+    }
+    match FundClient::new(e, &config.fund).try_identity_verifier() {
+        Ok(Ok(verifier)) => HolderRule::Verifier(verifier),
+        _ => HolderRule::Adapter,
     }
 }
 
@@ -64,40 +95,50 @@ pub(crate) fn check_stablecoin(e: &Env, asset: &Address) {
 }
 
 /// Panics with [`VaultError::NotEligible`] unless the fund accepts `holder`
-/// as a holder: through its identity verifier for a SEP-57 token, or
-/// through an authorized trustline (or contract balance) for a classic
-/// asset. A missing trustline or a frozen one is not eligible.
-pub(crate) fn check_eligible(e: &Env, config: &VaultConfig, holder: &Address) {
-    let accepted = match fund_standard(&config.fund) {
-        FundStandard::Sep57 => {
-            let verifier = FundClient::new(e, &config.fund).identity_verifier();
-            matches!(
-                IdentityVerifierClient::new(e, &verifier).try_verify_identity(holder),
-                Ok(Ok(()))
-            )
-        }
-        FundStandard::StellarAsset => matches!(
-            StellarAssetClient::new(e, &config.fund).try_authorized(holder),
-            Ok(Ok(true))
-        ),
-    };
-    if !accepted {
+/// as a holder: through its identity verifier for a SEP-57 token, through an
+/// authorized trustline (or contract balance) for a classic asset, or
+/// through its adapter. A missing trustline or a frozen one is not eligible.
+pub(crate) fn check_eligible(e: &Env, config: &VaultConfig, rule: &HolderRule, holder: &Address) {
+    if !accepts(e, config, rule, holder) {
         panic_with_error!(e, VaultError::NotEligible);
     }
 }
 
-/// Panics with [`VaultError::VaultNotAuthorized`] when the fund is a classic
-/// asset and its issuer has not authorized the vault's own balance (or has
-/// frozen it), so a transfer of shares to or from the vault would fail. For
-/// a SEP-57 token the token itself reports a vault it no longer accepts.
-pub(crate) fn check_vault_authorized(e: &Env, config: &VaultConfig) {
-    if fund_standard(&config.fund) == FundStandard::StellarAsset
-        && !matches!(
-            StellarAssetClient::new(e, &config.fund).try_authorized(&e.current_contract_address()),
-            Ok(Ok(true))
-        )
-    {
+/// Panics with [`VaultError::VaultNotAuthorized`] when the issuer has not
+/// approved the vault as a holder (or has frozen it), so a transfer of
+/// shares to or from the vault would fail. With an adapter, the adapter must
+/// be approved too, or the vault would buy shares it cannot redeem. For a
+/// SEP-57 token the token itself reports a vault it no longer accepts.
+pub(crate) fn check_vault_authorized(e: &Env, config: &VaultConfig, rule: &HolderRule) {
+    let approved = match rule {
+        HolderRule::Verifier(_) => true,
+        HolderRule::Trustline => accepts(e, config, rule, &e.current_contract_address()),
+        HolderRule::Adapter => {
+            accepts(e, config, rule, &e.current_contract_address())
+                && accepts(e, config, rule, &config.desk)
+        }
+    };
+    if !approved {
         panic_with_error!(e, VaultError::VaultNotAuthorized);
+    }
+}
+
+/// `true` when the fund accepts `account` as a holder. A rule that cannot be
+/// read counts as a refusal.
+fn accepts(e: &Env, config: &VaultConfig, rule: &HolderRule, account: &Address) -> bool {
+    match rule {
+        HolderRule::Verifier(verifier) => matches!(
+            IdentityVerifierClient::new(e, verifier).try_verify_identity(account),
+            Ok(Ok(()))
+        ),
+        HolderRule::Trustline => matches!(
+            StellarAssetClient::new(e, &config.fund).try_authorized(account),
+            Ok(Ok(true))
+        ),
+        HolderRule::Adapter => matches!(
+            DeskClient::new(e, &config.desk).try_is_holder_approved(account),
+            Ok(Ok(true))
+        ),
     }
 }
 

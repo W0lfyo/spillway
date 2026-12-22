@@ -1,0 +1,15 @@
+[package]
+name = "mock-operator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Simulated: the issuer's operator of a testnet fund that runs Spiko's bytecode"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }

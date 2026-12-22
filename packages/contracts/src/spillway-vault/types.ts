@@ -199,7 +199,7 @@ export const VaultError = {
   /**
    * The fund does not accept the holder: its SEP-57 identity verifier
    * rejects it, or, for a classic asset, its trustline is missing or not
-   * authorized by the issuer.
+   * authorized by the issuer, or the fund's adapter says so.
    */
   2 : { message: "NotEligible" },
   /**
@@ -293,9 +293,10 @@ export const VaultError = {
    */
   24 : { message: "ReferenceNavStale" },
   /**
-   * The issuer of a classic-asset fund has not authorized the vault's own
-   * balance, or has frozen it: the vault can neither buy nor redeem
-   * shares.
+   * The issuer has not approved the vault as a holder, or has frozen it:
+   * the vault can neither buy nor redeem shares. Reported for
+   * classic-asset funds and funds with an adapter; for the latter the
+   * adapter must be approved too.
    */
   25 : { message: "VaultNotAuthorized" },
   /**
@@ -328,12 +329,14 @@ export interface VaultConfig {
    */
   asset: string;
   /**
-   * The fund's redemption desk (transfer agent).
+   * The fund's redemption desk (transfer agent), or the adapter that
+   * stands for it.
    */
   desk: string;
   /**
-   * The gated fund share: a SEP-57 token (OZ RWA token), or the Stellar
-   * Asset Contract of a classic asset with `AUTH_REQUIRED`.
+   * The gated fund share: a SEP-57 token (OZ RWA token), the Stellar
+   * Asset Contract of a classic asset with `AUTH_REQUIRED`, or another
+   * token whose rules an adapter knows.
    */
   fund: string;
   /**
@@ -439,7 +442,12 @@ export interface WithdrawRequest {
    * A classic Stellar asset with `AUTH_REQUIRED`, through its Stellar
    * Asset Contract: the issuer's trustline authorization decides.
    */
-  { tag: "StellarAsset"; values: void };
+  { tag: "StellarAsset"; values: void } |
+  /**
+   * A token with rules of its own: the vault's desk, an adapter, answers
+   * for the fund.
+   */
+  { tag: "Adapter"; values: void };
 
 /**
  * Error Enum: RoleTransferError

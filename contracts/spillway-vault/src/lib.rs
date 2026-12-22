@@ -25,7 +25,7 @@
 //!
 //! 1. Eligibility: the fund must accept the holder, by its own rule (the
 //!    identity verifier of a SEP-57 token, the issuer's trustline
-//!    authorization of a classic asset).
+//!    authorization of a classic asset, or the fund's adapter).
 //! 2. NAV: fresh (`max_nav_age`, not counting weekends) and no jump above `max_nav_jump_bps` from
 //!    the previous NAV. While a reference feed is set
 //!    ([`SpillwayVault::set_reference_feed`]), a second, independent NAV
@@ -53,6 +53,13 @@
 //! [`SpillwayVault::fund_standard`]. When the stablecoin is a classic asset,
 //! the exit opens the holder's trustline for it first (CAP-73), so a holder
 //! who has never held the stablecoin is paid in the same transaction.
+//!
+//! ## Funds with their own interface
+//!
+//! A fund token that is neither of the two has its holder rule and its
+//! redemption behind an adapter, a contract that exposes the desk's
+//! functions (`spiko-adapter` for Spiko's funds). The fund share and the
+//! stablecoin may have different decimals.
 //!
 //! ## Roles
 //!
@@ -210,8 +217,9 @@ impl SpillwayVault {
     ///
     /// - `admin` sets parameters, grants roles and unpauses.
     /// - `fund`, `asset`, `oracle` and `desk` are the gated fund share (a
-    ///   SEP-57 token or a classic asset's Stellar Asset Contract), the
-    ///   stablecoin, the fund's SEP-40 NAV feed and its redemption desk.
+    ///   SEP-57 token, a classic asset's Stellar Asset Contract, or a token
+    ///   with an adapter), the stablecoin, the fund's SEP-40 NAV feed and
+    ///   its redemption desk (or adapter).
     /// - `params` are the initial risk parameters.
     ///
     /// The vault must then be approved as a holder of the fund (added to its
@@ -221,8 +229,8 @@ impl SpillwayVault {
     /// # Errors
     ///
     /// [`VaultError::InvalidParameter`] when a parameter is out of bounds,
-    /// when the fund and the stablecoin do not have the same decimals, or
-    /// when the stablecoin is XLM.
+    /// when the decimals of the fund, the stablecoin and the NAV feed do not
+    /// work together, or when the stablecoin is XLM.
     pub fn __constructor(
         e: &Env,
         admin: Address,
@@ -234,19 +242,20 @@ impl SpillwayVault {
     ) {
         guards::check_params(e, &params);
         standard::check_stablecoin(e, &asset);
-        if TokenClient::new(e, &fund).decimals() != TokenClient::new(e, &asset).decimals() {
-            panic_with_error!(e, VaultError::InvalidParameter);
-        }
+        let gap = TokenClient::new(e, &fund)
+            .decimals()
+            .checked_signed_diff(TokenClient::new(e, &asset).decimals())
+            .unwrap_or_else(|| panic_with_error!(e, VaultError::InvalidParameter));
         access_control::set_admin(e, &admin);
-        storage::set_config(
-            e,
-            &VaultConfig {
-                fund,
-                asset: asset.clone(),
-                oracle,
-                desk,
-            },
-        );
+        let config = VaultConfig {
+            fund,
+            asset: asset.clone(),
+            oracle,
+            desk,
+        };
+        storage::set_config(e, &config);
+        storage::set_decimals_gap(e, gap);
+        guards::value_scale(e, &config);
         storage::set_params(e, &params);
         Vault::set_asset(e, asset);
         Vault::set_decimals_offset(e, DECIMALS_OFFSET);
@@ -294,8 +303,9 @@ impl SpillwayVault {
     /// - [`VaultError::InvalidAmount`] when `shares <= 0` or the payout is 0.
     /// - [`VaultError::NotEligible`] when the fund does not accept `holder`'s
     ///   underlying account (see [`SpillwayVault::fund_standard`]).
-    /// - [`VaultError::VaultNotAuthorized`] when the issuer of a
-    ///   classic-asset fund has not authorized, or has frozen, the vault.
+    /// - [`VaultError::VaultNotAuthorized`] when the issuer has not
+    ///   approved, or has frozen, the vault (classic-asset funds and funds
+    ///   with an adapter).
     /// - NAV guard errors (see [`SpillwayVault::quote_exit`]).
     /// - [`VaultError::SlippageExceeded`] when the payout is below `min_out`.
     /// - [`VaultError::InsufficientLiquidity`] when the free cash cannot pay.
@@ -310,8 +320,9 @@ impl SpillwayVault {
         let params = storage::params(e);
 
         // Checks.
-        standard::check_eligible(e, &config, &account);
-        standard::check_vault_authorized(e, &config);
+        let rule = standard::holder_rule(e, &config);
+        standard::check_eligible(e, &config, &rule, &account);
+        standard::check_vault_authorized(e, &config, &rule);
         let q = quote(e, &config, &params, shares);
         if q.payout <= 0 {
             panic_with_error!(e, VaultError::InvalidAmount);
@@ -376,11 +387,11 @@ impl SpillwayVault {
     ///   [`MAX_OPEN_REDEMPTIONS`] desk requests are already open.
     /// - [`VaultError::RedemptionTooSmall`] when the redemption is too small
     ///   to be sent while another one is open.
-    /// - [`VaultError::VaultNotAuthorized`] when the issuer of a
-    ///   classic-asset fund has frozen the vault.
+    /// - [`VaultError::VaultNotAuthorized`] when the issuer has frozen the
+    ///   vault (classic-asset funds and funds with an adapter).
     pub fn submit_redemptions(e: &Env) -> u64 {
         let config = storage::config(e);
-        standard::check_vault_authorized(e, &config);
+        standard::check_vault_authorized(e, &config, &standard::holder_rule(e, &config));
         let vault = e.current_contract_address();
         let desk = DeskClient::new(e, &config.desk);
         let gate = desk.gate_remaining();
@@ -423,7 +434,9 @@ impl SpillwayVault {
 
     /// Collects desk redemption `id` once it is mature: settles it at the
     /// desk (or only records it, if someone already settled it there).
-    /// Anyone can call it. Returns the stablecoin received.
+    /// Anyone can call it. Returns the stablecoin received: 0 when an
+    /// adapter gave the shares of a cancelled redemption back, which then go
+    /// with the next one.
     ///
     /// Emits [`RedemptionSettled`].
     ///
@@ -611,13 +624,14 @@ impl SpillwayVault {
 
     // ---------------------------------------------------------------- views
 
-    /// How the fund decides who may hold its shares, read from the fund's
-    /// address: [`FundStandard::Sep57`] for a Wasm token (its identity
-    /// verifier decides), [`FundStandard::StellarAsset`] for a classic
-    /// asset's Stellar Asset Contract (the issuer's trustline authorization
-    /// decides).
+    /// How the fund decides who may hold its shares, read from the fund
+    /// itself: [`FundStandard::StellarAsset`] for a classic asset's Stellar
+    /// Asset Contract (the issuer's trustline authorization decides),
+    /// [`FundStandard::Sep57`] for a token with an identity verifier, and
+    /// [`FundStandard::Adapter`] for any other token (the desk, an adapter,
+    /// answers for the fund).
     pub fn fund_standard(e: &Env) -> FundStandard {
-        standard::fund_standard(&storage::config(e).fund)
+        standard::holder_rule(e, &storage::config(e)).standard()
     }
 
     /// The reference NAV feed, if one is set.

@@ -46,12 +46,20 @@ pub(crate) fn check_params(e: &Env, p: &VaultParams) {
     }
 }
 
-/// `10^decimals` of the oracle's prices.
-pub(crate) fn nav_scale(e: &Env, config: &VaultConfig) -> i128 {
-    let decimals = PriceFeedClient::new(e, &config.oracle).decimals();
-    10_i128
-        .checked_pow(decimals)
-        .unwrap_or_else(|| panic_with_error!(e, VaultError::MathOverflow))
+/// `10^(NAV decimals + fund decimals - stablecoin decimals)`: divides
+/// `shares × NAV` into stablecoin units.
+///
+/// # Errors
+///
+/// [`VaultError::InvalidParameter`] when the exponent is negative or too
+/// large; the constructor calls this once, so a vault cannot be created with
+/// decimals that do not work together.
+pub(crate) fn value_scale(e: &Env, config: &VaultConfig) -> i128 {
+    PriceFeedClient::new(e, &config.oracle)
+        .decimals()
+        .checked_add_signed(storage::decimals_gap(e))
+        .and_then(|decimals| 10_i128.checked_pow(decimals))
+        .unwrap_or_else(|| panic_with_error!(e, VaultError::InvalidParameter))
 }
 
 /// The latest NAV, without the freshness and jump checks. Used to value the

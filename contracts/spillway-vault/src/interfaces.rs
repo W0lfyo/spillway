@@ -4,7 +4,8 @@
 //! simulated contracts' crates: importing a contract crate would also link
 //! its exported functions into the vault's Wasm. Any real fund that exposes
 //! the same functions (OpenZeppelin RWA token, SEP-57 identity verifier,
-//! SEP-40 feed) works the same way.
+//! SEP-40 feed) works the same way. A fund with its own interface needs an
+//! adapter that exposes the desk's functions, such as `spiko-adapter`.
 
 use soroban_sdk::{contractclient, contracttype, Address, Env};
 
@@ -74,4 +75,7 @@ pub trait DeskInterface {
     fn request(e: Env, id: u64) -> Option<DeskRequest>;
     /// Shares that can still be requested today.
     fn gate_remaining(e: Env) -> i128;
+    /// Whether the fund accepts `account` as a holder. Called only when the
+    /// fund token cannot answer itself ([`crate::FundStandard::Adapter`]).
+    fn is_holder_approved(e: Env, account: Address) -> bool;
 }
