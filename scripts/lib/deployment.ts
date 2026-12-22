@@ -18,10 +18,10 @@ export interface ClassicRecord extends ClassicStack {
   transactions: DeploymentTransactions;
 }
 
-/** The Spiko-type stack (`lib/spiko-stack.ts`): the fund runs Spiko's bytecode, a contract plays its operator. */
+/** The Spiko-type stack (`lib/spiko-stack.ts`): the fund runs Spiko's bytecode, a contract plays its operator, another one pays suppliers from the fund. */
 export interface SpikoRecord {
   contracts: LiveSpikoIds;
-  wasm: Record<SpikoWasmKey | SpikoBytecodeKey | "operator", string>;
+  wasm: Record<SpikoWasmKey | SpikoBytecodeKey | "operator" | "pay", string>;
   transactions: DeploymentTransactions;
 }
 

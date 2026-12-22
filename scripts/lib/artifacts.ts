@@ -177,12 +177,27 @@ export const OPERATOR_CONTRACT: ContractArtifact<"operator"> = {
   simulated: true,
 };
 
+/**
+ * Pays a supplier out of fund shares, through one vault. It is not part of
+ * the vault's stack: the vault does not know it, and anyone could deploy one.
+ */
+export const PAY_CONTRACT: ContractArtifact<"pay"> = {
+  key: "pay",
+  label: "fund-pay",
+  crate: "fund-pay",
+  wasm: "fund_pay.wasm",
+  module: "fund-pay",
+  namespace: "fundPay",
+  simulated: false,
+};
+
 /** One entry per current Wasm file (the first contract using it). */
 export const WASM_ARTIFACTS: readonly ContractArtifact[] = [
   ...CONTRACTS,
   ...CLASSIC_CONTRACTS,
   ...SPIKO_CONTRACTS,
   OPERATOR_CONTRACT,
+  PAY_CONTRACT,
 ].filter((artifact, index, all) => all.findIndex((other) => other.wasm === artifact.wasm) === index);
 
 /** Reads a committed Wasm file and returns its bytes and SHA-256 hash (hex). */

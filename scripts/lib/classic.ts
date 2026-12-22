@@ -72,6 +72,8 @@ export interface StellarAssetContract {
   admin: (options?: MethodOptions) => Promise<AssembledTransaction<string>>;
   authorized: (args: { id: string }, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>;
   balance: (args: { id: string }, options?: MethodOptions) => Promise<AssembledTransaction<bigint>>;
+  /** `CODE:ISSUER`. */
+  name: (options?: MethodOptions) => Promise<AssembledTransaction<string>>;
   set_admin: (args: { new_admin: string }, options?: MethodOptions) => Promise<AssembledTransaction<null>>;
   transfer: (
     args: { from: string; to: string; amount: bigint },
@@ -89,6 +91,12 @@ export const SAC_ERRORS: ErrorNames = {
 /** A client for the Stellar Asset Contract at `contractId`, acting as `actor`. */
 export function connectSac(contractId: string, actor: Actor): Promise<StellarAssetContract> {
   return ContractClient.from<StellarAssetContract>(actor.clientOptions(contractId));
+}
+
+/** The classic asset behind a Stellar Asset Contract. */
+export async function assetOf(contract: StellarAssetContract): Promise<ClassicAsset> {
+  const [code = "", issuer] = (await contract.name()).result.split(":");
+  return new Asset(code, issuer);
 }
 
 /** Typed clients for every contract of a classic-asset stack, acting as `actor`. */

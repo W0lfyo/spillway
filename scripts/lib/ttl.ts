@@ -19,8 +19,15 @@ const LEDGERS_PER_DAY = 17_280;
 const MIN_DAYS = 35;
 /** …to this. */
 const TARGET_DAYS = 45;
-/** Entries per transaction: rent grows with size, and a transaction's fee has a maximum (about 429 XLM). */
+/** Entries per transaction. */
 const BATCH = 4;
+/**
+ * The most a transaction may cost, in stroops: 400 XLM. Four Wasm files for a
+ * few weeks cost less, unless the network stores more than its target size:
+ * rent is then hundreds of times higher (testnet, 2026-12-22), and it is
+ * better to extend another day.
+ */
+const MAX_RENT = 4_000_000_000n;
 
 /** The entry holding a contract's instance (its code reference, settings and admin). */
 export function instanceKey(contractId: string): xdr.LedgerKey {
@@ -44,7 +51,10 @@ export function lifeStep(liveUntil: number | undefined, latest: number): "restor
   return liveUntil - latest < MIN_DAYS * LEDGERS_PER_DAY ? "extend" : "none";
 }
 
-/** Restores the archived entries among `keys`, then extends those that expire soon. */
+/**
+ * Restores the archived entries among `keys`, then extends those that expire
+ * soon. What is too expensive now is left for the next run, and said.
+ */
 export async function extendLife(
   journal: Journal,
   payer: Actor,
@@ -65,14 +75,20 @@ export async function extendLife(
     log(`    = ${entries.length} contract and Wasm entries live for at least ${MIN_DAYS} days`);
     return;
   }
+  const run = async (label: string, operation: xdr.Operation, data: xdr.SorobanTransactionData): Promise<void> => {
+    const sent = await sendFootprint(journal, label, payer, operation, data, MAX_RENT);
+    if (typeof sent === "bigint") {
+      log(`    ! not now: "${label}" would cost ${sent / 10_000_000n} XLM. Run \`npm run deploy\` again when rent is back to normal.`);
+    }
+  };
   for (const batch of batches(archived)) {
     const data = new SorobanDataBuilder().setReadWrite(batch).build();
-    await sendFootprint(journal, `restore ${batch.length} archived entries`, payer, Operation.restoreFootprint({}), data);
+    await run(`restore ${batch.length} archived entries`, Operation.restoreFootprint({}), data);
   }
   for (const batch of batches(short)) {
     const data = new SorobanDataBuilder().setReadOnly(batch).build();
     const operation = Operation.extendFootprintTtl({ extendTo: TARGET_DAYS * LEDGERS_PER_DAY });
-    await sendFootprint(journal, `extend ${batch.length} entries to ${TARGET_DAYS} days`, payer, operation, data);
+    await run(`extend ${batch.length} entries to ${TARGET_DAYS} days`, operation, data);
   }
 }
 

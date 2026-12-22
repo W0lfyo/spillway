@@ -14,6 +14,7 @@ members = [
     "redemption-desk",
     "spiko-adapter",
     "spillway-vault",
+    "fund-pay",
     "integration-tests",
 ]
 
@@ -45,6 +46,7 @@ sac-faucet = { path = "sac-faucet" }
 redemption-desk = { path = "redemption-desk" }
 spiko-adapter = { path = "spiko-adapter" }
 spillway-vault = { path = "spillway-vault" }
+fund-pay = { path = "fund-pay" }
 
 [profile.release]
 opt-level = "z"

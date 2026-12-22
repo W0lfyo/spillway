@@ -2,14 +2,16 @@
  * Sends transactions and keeps a journal of every hash, so each script can
  * print an explorer link per transaction and a summary at the end.
  */
-import { type Transaction, TransactionBuilder, type xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
+import { type FeeBumpTransaction, Transaction, TransactionBuilder, xdr, BASE_FEE, Operation, rpc } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
 import type { Actor } from "./accounts.ts";
 import { errorText } from "./errors.ts";
 import { explorer, NETWORK, server } from "./network.ts";
 
-/** Highest fee per classic operation, in stroops: above the minimum in case testnet is busy. */
-const CLASSIC_FEE = "10000";
+/** Highest inclusion fee per operation, in stroops: above the minimum in case testnet is busy. */
+export const CLASSIC_FEE = "10000";
+/** The largest fee a transaction can carry itself, in stroops. */
+const MAX_TRANSACTION_FEE = 2n ** 32n - 1n;
 
 export interface TxRecord {
   label: string;
@@ -153,29 +155,71 @@ export async function sendOperation(
   source: Actor,
   operation: xdr.Operation,
 ): Promise<TxRecord> {
-  const account = await server.getAccount(source.address);
-  const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
-    .addOperation(operation)
-    .setTimeout(60)
-    .build();
-  return submit(journal, label, source, await server.prepareTransaction(built));
+  const { built, simulation } = await simulate(source, operation);
+  return submit(journal, label, priced(source, built, simulation));
 }
 
-/** Sends an operation on the ledger entries listed in `footprint` (restoring or extending them). */
+/**
+ * Sends an operation on the ledger entries listed in `footprint` (restoring
+ * or extending them), unless it costs more than `maxFee` stroops now: it is
+ * then not sent, and the result is its price.
+ */
 export async function sendFootprint(
   journal: Journal,
   label: string,
   source: Actor,
   operation: xdr.Operation,
   footprint: xdr.SorobanTransactionData,
-): Promise<TxRecord> {
+  maxFee: bigint,
+): Promise<TxRecord | bigint> {
+  const { built, simulation } = await simulate(source, operation, footprint);
+  const fee = BigInt(simulation.minResourceFee);
+  return fee > maxFee ? fee : submit(journal, label, priced(source, built, simulation));
+}
+
+/** A transaction with one operation, and what the network says it takes. */
+async function simulate(source: Actor, operation: xdr.Operation, footprint?: xdr.SorobanTransactionData) {
   const account = await server.getAccount(source.address);
-  const built = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
+  const builder = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(operation)
-    .setSorobanData(footprint)
-    .setTimeout(60)
-    .build();
-  return submit(journal, label, source, await server.prepareTransaction(built));
+    .setTimeout(60);
+  if (footprint) builder.setSorobanData(footprint);
+  const built = builder.build();
+  const simulation = await server.simulateTransaction(built);
+  if (!rpc.Api.isSimulationSuccess(simulation)) throw new Error(simulation.error);
+  return { built, simulation };
+}
+
+/**
+ * The signed transaction with the resources and the fee of its simulation.
+ *
+ * A transaction's own fee field ends at 2^32 - 1 stroops, about 429 XLM. The
+ * rent of a Wasm file can be above that when the network stores more than its
+ * target size (testnet, 2026-12-22). A fee-bump transaction has no such
+ * limit: the source then wraps its own transaction in one.
+ */
+export function priced(
+  source: Actor,
+  built: Transaction,
+  simulation: rpc.Api.SimulateTransactionSuccessResponse,
+): Transaction | FeeBumpTransaction {
+  const resourceFee = BigInt(simulation.minResourceFee);
+  if (resourceFee + BigInt(built.fee) <= MAX_TRANSACTION_FEE) {
+    return signed(source, rpc.assembleTransaction(built, simulation).build());
+  }
+  const envelope = built.toEnvelope();
+  if (envelope.type !== "envelopeTypeTx") throw new Error("expected a current transaction envelope");
+  const { sourceAccount, fee, seqNum, cond, memo, operations } = envelope.value.tx;
+  const { ext, resources } = simulation.transactionData.build();
+  const data = xdr.TransactionExt.sorobanData(new xdr.SorobanTransactionData({ ext, resources, resourceFee }));
+  const tx = new xdr.Transaction({ sourceAccount, fee, seqNum, cond, memo, operations, ext: data });
+  const inner = new Transaction(
+    xdr.TransactionEnvelope.envelopeTypeTx(new xdr.TransactionV1Envelope({ tx, signatures: [] })),
+    NETWORK.passphrase,
+  );
+  const bump = TransactionBuilder.buildFeeBumpTransaction(source.keypair, CLASSIC_FEE, signed(source, inner), NETWORK.passphrase);
+  bump.sign(source.keypair);
+  return bump;
 }
 
 /**
@@ -191,12 +235,16 @@ export async function sendClassic(
   const account = await server.getAccount(source.address);
   const builder = new TransactionBuilder(account, { fee: CLASSIC_FEE, networkPassphrase: NETWORK.passphrase });
   for (const operation of operations) builder.addOperation(operation);
-  return submit(journal, label, source, builder.setTimeout(60).build());
+  return submit(journal, label, signed(source, builder.setTimeout(60).build()));
 }
 
-/** Signs a transaction, sends it, waits for it to land and records it. */
-async function submit(journal: Journal, label: string, source: Actor, tx: Transaction): Promise<TxRecord> {
+function signed(source: Actor, tx: Transaction): Transaction {
   tx.sign(source.keypair);
+  return tx;
+}
+
+/** Sends a signed transaction, waits for it to land and records it. */
+export async function submit(journal: Journal, label: string, tx: Transaction | FeeBumpTransaction): Promise<TxRecord> {
   const submitted = await server.sendTransaction(tx);
   if (submitted.status === "ERROR") {
     throw new Error(`${label}: rejected by the network (${submitted.errorResult?.toXdr("base64") ?? "no detail"})`);

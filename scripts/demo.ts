@@ -14,10 +14,11 @@
  *   2. creates throwaway accounts, the fund, the adapter and the vault;
  *   3. runs the scenario: an LP funds the vault → the issuer removes the
  *      holder and the network refuses its exit → the holder is approved
- *      again and exits at once → the vault redeems through the token's own
- *      `redeem` → the issuer burns the shares and pays with a plain transfer
- *      → anyone passes the payment on to the vault → the LP withdraws with a
- *      profit;
+ *      again and exits at once → a company that holds no XLM pays a supplier
+ *      an exact amount out of its fund shares, with one signature → the
+ *      vault redeems through the token's own `redeem` → the issuer burns the
+ *      shares and pays with a plain transfer → anyone passes the payment on
+ *      to the vault → the LP withdraws with a profit;
  *   4. prints an explorer link for every transaction.
  *
  * When a mainnet or NAV source does not answer, it says so and goes on (see
@@ -25,12 +26,17 @@
  * Markdown table. `npm run check:sep57` and `npm run check:classic` run the
  * same vault contract against the two other kinds of fund share.
  */
-import { freshActor } from "./lib/accounts.ts";
-import { SPIKO_CONTRACTS } from "./lib/artifacts.ts";
+import { fundPay, spillwayVault } from "@spillway/contracts";
+import { Keypair } from "@stellar/stellar-sdk";
+import { actorFromKeypair, freshActor } from "./lib/accounts.ts";
+import { PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
+import { assetOf } from "./lib/classic.ts";
 import { say, summary, waitUntil } from "./lib/demo.ts";
 import { withTimeout } from "./lib/network.ts";
 import { errorText } from "./lib/errors.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
+import { deployPay, invoiceReference } from "./lib/pay.ts";
+import { openSponsoredAccounts, sendSponsored, xlmBalance } from "./lib/sponsor.ts";
 import { DEFAULT_VAULT_PARAMS, ensureWasm, ONE } from "./lib/stack.ts";
 import { mainnetExplorer } from "./lib/spiko.ts";
 import {
@@ -56,6 +62,8 @@ const SETTLEMENT_DELAY = 60n;
 const LP_DEPOSIT = 20_000n * ONE;
 const HOLDER_SHARES = 100_000n * SHARE;
 const EXIT_SHARES = 5_000n * SHARE;
+const COMPANY_SHARES = 10_000n * SHARE;
+const INVOICE = { number: "INV-2026-1220", amount: 500n * ONE };
 /** `VaultError::NotEligible`. */
 const NOT_ELIGIBLE = 2;
 
@@ -83,7 +91,7 @@ async function main(): Promise<void> {
   say("issuer. We are not affiliated with Spiko. The vault and its adapter are the product.");
 
   // 1. Mainnet facts -------------------------------------------------------
-  say(heading("1/8  What eurSAFO runs, and what it is worth"));
+  say(heading("1/9  What eurSAFO runs, and what it is worth"));
   await compareWithMainnet();
   const navs = await readOfficialNavs();
   for (const [feed, nav] of [
@@ -96,13 +104,14 @@ async function main(): Promise<void> {
   if (navs.caveat) say(`  ! ${navs.caveat}`);
 
   // 2. Accounts ------------------------------------------------------------
-  say(heading("2/8  Five throwaway accounts, funded by Friendbot"));
-  const [issuer, administrator, lp, holder, keeper] = await Promise.all([
+  say(heading("2/9  Six throwaway accounts, funded by Friendbot"));
+  const [issuer, administrator, lp, holder, keeper, platform] = await Promise.all([
     freshActor("issuer"),
     freshActor("administrator"),
     freshActor("lp"),
     freshActor("holder"),
     freshActor("keeper"),
+    freshActor("platform"),
   ]);
   for (const [actor, role] of [
     [issuer, "plays the issuer: approves holders, executes and pays redemptions"],
@@ -110,14 +119,15 @@ async function main(): Promise<void> {
     [lp, "liquidity provider"],
     [holder, "fund holder, has never held the stablecoin"],
     [keeper, "keeper: anyone can run the vault's keeper calls"],
+    [platform, "payment platform: pays the network fees of its client, a company"],
   ] as const) {
     say(`  ${actor.name.padEnd(13)} ${actor.address}  (${role})`);
   }
 
   // 3. Contracts -----------------------------------------------------------
-  say(heading("3/8  A fund on Spiko's bytecode, the adapter and the vault"));
+  say(heading("3/9  A fund on Spiko's bytecode, the adapter, the vault and fund-pay"));
   await ensureSpikoBytecode(journal, issuer);
-  const wasm = await ensureWasm(journal, issuer, SPIKO_CONTRACTS);
+  const { pay: payWasm, ...wasm } = await ensureWasm(journal, issuer, [...SPIKO_CONTRACTS, PAY_CONTRACT]);
   const ids = await deploySpikoStack(journal, issuer, wasm, {
     settlementDelay: SETTLEMENT_DELAY,
     maxShortfallBps: DEFAULT_SHORTFALL_BPS,
@@ -125,6 +135,7 @@ async function main(): Promise<void> {
     administrator,
     navs,
   });
+  const payId = await deployPay(journal, issuer, ids.vault, payWasm);
   const [asIssuer, issuerEur, asLp, asHolder, holderFund, asKeeper] = await Promise.all([
     connectSpiko(ids, issuer),
     connectOurs(ids, issuer),
@@ -137,7 +148,7 @@ async function main(): Promise<void> {
   say(`  The token names no identity verifier, so the vault asks its desk about holders: ${standard.tag}.`);
 
   // 4. The fund is gated ---------------------------------------------------
-  say(heading("4/8  Only accounts the issuer approved can hold the fund"));
+  say(heading("4/9  Only accounts the issuer approved can hold the fund"));
   const approval = { caller: issuer.address, account: holder.address, role: ROLE.holder };
   await send(journal, `issuer approves the holder (role ${ROLE.holder})`, await asIssuer.roles.grant_role(approval));
   await send(
@@ -150,7 +161,7 @@ async function main(): Promise<void> {
   say("  (simulated only, nothing is sent). So there is no market: the way out is a redemption.");
 
   // 5. LP deposit and a refused exit -----------------------------------------
-  say(heading("5/8  An LP funds the vault, and the issuer keeps control of who exits"));
+  say(heading("5/9  An LP funds the vault, and the issuer keeps control of who exits"));
   await send(journal, `LP takes ${euros(LP_DEPOSIT)} from the faucet`, await asLp.faucet.faucet({ to: lp.address, amount: LP_DEPOSIT }));
   const { result: lpShares } = await send(
     journal,
@@ -166,7 +177,7 @@ async function main(): Promise<void> {
   await send(journal, "issuer approves the holder again", await asIssuer.roles.grant_role(approval));
 
   // 6. The exit ------------------------------------------------------------
-  say(heading("6/8  The holder exits instantly, at the official NAV"));
+  say(heading("6/9  The holder exits instantly, at the official NAV"));
   const quote = (await asHolder.vault.quote_exit({ shares: EXIT_SHARES })).result;
   say(`  Quote for ${shares(EXIT_SHARES)} at NAV ${amount(quote.nav, 6)}:`);
   say(`    value ${euros(quote.gross)} − fee ${euros(quote.fee)} (0.20%) = payout ${euros(quote.payout)}`);
@@ -177,8 +188,52 @@ async function main(): Promise<void> {
   );
   say(`  The holder received ${euros(payout)} in one transaction, which also opened its ${STABLECOIN_CODE} trustline.`);
 
-  // 7. Redemption at the issuer ---------------------------------------------
-  say(heading("7/8  The vault redeems through the fund's own redeem function"));
+  // 7. Pay from the fund ---------------------------------------------------
+  say(heading("7/9  A company pays a supplier out of its fund shares, with one signature"));
+  const company = actorFromKeypair("company", Keypair.random());
+  const supplier = actorFromKeypair("supplier", Keypair.random());
+  say(`  company   ${company.address}  (fund holder, client of the platform, 0 XLM)`);
+  say(`  supplier  ${supplier.address}  (unknown to the fund)`);
+  await openSponsoredAccounts(
+    journal,
+    `platform opens both accounts with 0 XLM and a ${STABLECOIN_CODE} trustline`,
+    platform,
+    [company, supplier],
+    await assetOf(issuerEur.eur),
+  );
+  await send(journal, "issuer approves the company", await asIssuer.roles.grant_role({ ...approval, account: company.address }));
+  await send(
+    journal,
+    `issuer issues ${shares(COMPANY_SHARES)} to the company`,
+    await asIssuer.fund.mint({ account: company.address, amount: COMPANY_SHARES, caller: issuer.address }),
+  );
+  const pay = new fundPay.Client(company.clientOptions(payId));
+  const bill = (await pay.quote_pay({ amount: INVOICE.amount })).result;
+  say(`  Invoice ${INVOICE.number}: ${euros(bill.amount)}. It takes ${amount(bill.shares, 5, SHARE_DECIMALS)} ${FUND_CODE}, fee ${euros(bill.fee, 7)} included.`);
+  const payment = {
+    payer: company.address,
+    to: supplier.address,
+    amount: bill.amount,
+    max_shares: bill.shares,
+    reference: invoiceReference(INVOICE.number),
+  };
+  await sendSponsored(
+    journal,
+    "company sells the shares and pays the supplier (fund-pay), fee paid by the platform",
+    await pay.pay(payment),
+    platform,
+  );
+  const [paid, companyXlm] = await Promise.all([issuerEur.eur.balance({ id: supplier.address }), xlmBalance(company.address)]);
+  if (paid.result !== bill.amount) throw new Error(`the supplier holds ${paid.result}, expected ${bill.amount}`);
+  if (companyXlm !== 0n) throw new Error(`the company holds ${companyXlm} stroops, expected 0`);
+  say(`  The supplier received exactly ${euros(paid.result)}. The company signed once and still holds 0 XLM.`);
+  const twice = await expectRefusal(() => pay.pay(payment), { ...spillwayVault.VaultError, ...fundPay.PayError });
+  if (!twice.includes("#103")) throw new Error(`expected a refusal of the second payment, got ${twice}`);
+  say("  The same invoice cannot be paid twice (simulated only):");
+  say(`    ✖ ${twice}`);
+
+  // 8. Redemption at the issuer ---------------------------------------------
+  say(heading("8/9  The vault redeems through the fund's own redeem function"));
   const { result: requestId } = await send(
     journal,
     `keeper sends the vault's ${FUND_CODE} to the issuer (submit_redemptions → token.redeem)`,
@@ -187,7 +242,7 @@ async function main(): Promise<void> {
   const request = (await asKeeper.adapter.request({ id: requestId })).result;
   if (!request) throw new Error(`redemption ${requestId} not found`);
   const key = (await asKeeper.adapter.redemption_key({ id: requestId })).result;
-  say("  The shares are with the redemption contract, which emitted its own REDEEM / INIT event.");
+  say(`  Both sales go together, ${shares(request.shares)}: the shares are with the redemption contract, which emitted its own REDEEM / INIT event.`);
   const unpaid = await expectRefusal(() => asKeeper.adapter.settle({ id: requestId }));
   if (!unpaid.includes("#7")) throw new Error(`expected an unpaid redemption, got ${unpaid}`);
   say("  Until the issuer pays, the request stays open (simulated only):");
@@ -216,8 +271,8 @@ async function main(): Promise<void> {
   );
   say(`  The vault received ${euros(received, 7)} for ${shares(request.shares)}.`);
 
-  // 8. LP withdrawal -------------------------------------------------------
-  say(heading("8/8  The LP withdraws with a profit"));
+  // 9. LP withdrawal -------------------------------------------------------
+  say(heading("9/9  The LP withdraws with a profit"));
   const allShares = (await asLp.vault.balance({ account: lp.address })).result;
   const { result: withdrawn } = await send(
     journal,
@@ -227,7 +282,7 @@ async function main(): Promise<void> {
   const profit = withdrawn - LP_DEPOSIT;
   if (profit <= 0n) throw new Error(`the LP made no profit: withdrew ${withdrawn}`);
   say(`  Deposited ${euros(LP_DEPOSIT)}, withdrew ${euros(withdrawn, 7)}: profit ${euros(profit, 7)},`);
-  say(`  the exit fee of ${euros(quote.fee, 7)} less rounding in the vault's favour. The NAV did not change here;`);
+  say(`  the two fees of ${euros(quote.fee + bill.fee, 7)} less rounding in the vault's favour. The NAV did not change here;`);
   say("  on a real fund the LP also earns the fund's yield until the payment.");
 
   summary(
@@ -239,6 +294,7 @@ async function main(): Promise<void> {
       })),
       { label: `${STABLECOIN_CODE} (SAC)`, id: ids.eur, simulated: true },
       ...SPIKO_CONTRACTS.map(({ key: key_, label, simulated }) => ({ label, id: ids[key_], simulated })),
+      { label: PAY_CONTRACT.label, id: payId, simulated: false },
     ],
     journal,
     started,

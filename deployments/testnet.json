@@ -2,7 +2,7 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "updatedAt": "2026-12-22T01:46:28.765Z",
+  "updatedAt": "2026-12-22T16:26:08.972Z",
   "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
   "keeper": "GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN",
   "settings": {
@@ -253,7 +253,8 @@
       "faucet": "CCBJUKWIAMI66N5EUSSE36BNZCMWWQKQLTB2HP5YW6OMXQCXE2WWXW7Y",
       "adapter": "CDOXV4QSPJTZKWQUSRDEPVGEBJNXLEAA5VZ7UVUIJ3MPW5EZ3XPUO4AG",
       "vault": "CCK4GDDUGO2TXCTZ6CQMND3JZ4M5VF5KCPZXLJGRG25TKQMZPJ33W7AM",
-      "operator": "CA73GHGWYKXJH3NLRBHDUZACLHHGCBPYKNBXTYY3YIT36V7ML6QE3MWV"
+      "operator": "CA73GHGWYKXJH3NLRBHDUZACLHHGCBPYKNBXTYY3YIT36V7ML6QE3MWV",
+      "pay": "CBYN24DLCFTBP7PE3CMM44ZM5ZLUJG7GGA3GJI7FGBKLDFC4MPE2PH7X"
     },
     "wasm": {
       "roles": "f4de70f678124ba1f17642e07b7a06355deb468e0df573b8897269258fb0ff1a",
@@ -264,7 +265,8 @@
       "faucet": "772321555d78a8cd749df7d0fbaeb6699f1d4f780304e88eec7a97ae23acd322",
       "adapter": "d9dcc1c1c005f70ce605f29f2d4292641a5c6cfe602a079b23b15cf24ca75d70",
       "vault": "8bb51e9e69e411666b2c86c0ad79e2ac8d5d7afbaee9054183a46ac3ff57e1c3",
-      "operator": "485e422bcfc0cf8db21afa40ad9b8dfc1eb67d7e97221bf30dcdf23db7b5f961"
+      "operator": "485e422bcfc0cf8db21afa40ad9b8dfc1eb67d7e97221bf30dcdf23db7b5f961",
+      "pay": "a5d6101b1610b93e954f987888a060c50fc813e9634b385c725ffe0a6420fa1d"
     },
     "transactions": [
       {
@@ -402,6 +404,10 @@
       {
         "label": "first LP deposit: 250000 ctEUR",
         "hash": "60de90027853b6b3bf28db4c8c8fbf7717d8d280103efc49beb1e6550f5f916f"
+      },
+      {
+        "label": "deploy fund-pay → CBYN24DLCFTBP7PE3CMM44ZM5ZLUJG7GGA3GJI7FGBKLDFC4MPE2PH7X",
+        "hash": "483b028e18e0fffc99d589f1a92526562f6a75e44d93cb84db2ac938dff7d9a6"
       }
     ]
   }

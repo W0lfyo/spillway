@@ -69,8 +69,8 @@ export const SPIKO_BYTECODE: Record<SpikoBytecodeKey, { label: string; hash: str
 
 /** Contract IDs of a Spiko-type stack. */
 export type SpikoIds = Record<SpikoWasmKey | SpikoBytecodeKey | "eur", string>;
-/** The same, plus the contract that plays the issuer's operator. */
-export type LiveSpikoIds = SpikoIds & { operator: string };
+/** The same, plus the contract that plays the issuer's operator and the one that pays suppliers from the fund. */
+export type LiveSpikoIds = SpikoIds & { operator: string; pay: string };
 
 type Call<Args, Result> = (args: Args, options?: MethodOptions) => Promise<AssembledTransaction<Result>>;
 

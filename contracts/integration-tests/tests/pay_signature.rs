@@ -1,7 +1,9 @@
-//! Can one signature sell fund shares to the vault *and* pay a supplier with
-//! the proceeds? A minimal contract does both on behalf of the payer, who
-//! signs once, with a real ed25519 key, the exact calls made in its name.
+//! One signature covers the whole payment of an invoice from fund shares: the
+//! call to `fund-pay`, the sale to the vault and the transfer to the supplier.
+//! The payer signs with a real ed25519 key; a signature that leaves a part
+//! out, or shows another number of shares, is refused.
 
+use fund_pay::{FundPay, FundPayClient};
 use integration_tests::{
     classic::ClassicEnv,
     signer::Signer,
@@ -9,33 +11,9 @@ use integration_tests::{
     ONE,
 };
 use soroban_sdk::{
-    contract, contractimpl,
     testutils::{Address as _, MockAuthInvoke},
-    token::TokenClient,
-    Address, Env, IntoVal, MuxedAddress,
+    Address, BytesN, Env, IntoVal,
 };
-use spillway_vault::SpillwayVaultClient;
-
-/// The smallest contract that sells, then pays.
-#[contract]
-pub struct SellAndPay;
-
-#[contractimpl]
-impl SellAndPay {
-    pub fn pay(
-        e: &Env,
-        vault: Address,
-        payer: Address,
-        to: MuxedAddress,
-        shares: i128,
-        amount: i128,
-    ) {
-        payer.require_auth();
-        let vault = SpillwayVaultClient::new(e, &vault);
-        vault.instant_exit(MuxedAddress::from(&payer), &shares, &amount);
-        TokenClient::new(e, &vault.config().asset).transfer(&payer, &to, &amount);
-    }
-}
 
 /// The addresses of one payment.
 struct Payment<'a> {
@@ -67,6 +45,7 @@ impl Payment<'_> {
     /// Signs `signed` and calls the contract. `true` when it went through.
     fn run(&self, e: &Env, signed: Signed, nonce: i64) -> bool {
         let payer = &self.payer.address;
+        let reference = BytesN::from_array(e, &[7; 32]);
         let sold = if signed == Signed::AnotherSale {
             self.shares - 1
         } else {
@@ -105,7 +84,7 @@ impl Payment<'_> {
         let root = MockAuthInvoke {
             contract: self.contract,
             fn_name: "pay",
-            args: (self.vault, payer, self.supplier, self.shares, self.amount).into_val(e),
+            args: (payer, self.supplier, self.amount, self.shares, &reference).into_val(e),
             sub_invokes: match signed {
                 Signed::Everything | Signed::AnotherSale => &both,
                 Signed::SaleOnly => &both[..1],
@@ -113,8 +92,8 @@ impl Payment<'_> {
             },
         };
         e.set_auths(&[self.payer.sign(e, &root, nonce)]);
-        let paid = SellAndPayClient::new(e, self.contract)
-            .try_pay(self.vault, payer, self.supplier, &self.shares, &self.amount)
+        let paid = FundPayClient::new(e, self.contract)
+            .try_pay(payer, self.supplier, &self.amount, &self.shares, &reference)
             .is_ok();
         e.mock_all_auths();
         paid
@@ -141,11 +120,10 @@ fn one_signature_covers_the_sale_and_the_payment_on_a_spiko_fund() {
     env.fund
         .mint(&payer.address, &(10_000 * SHARE), &env.operator);
     let supplier = Address::generate(&env.e);
-    let contract = env.e.register(SellAndPay, ());
+    let contract = env.e.register(FundPay, (&env.vault.address,));
 
-    let shares = 1_000 * SHARE;
     let amount = 1_000 * ONE;
-    let payout = env.vault.quote_exit(&shares).payout;
+    let quote = FundPayClient::new(&env.e, &contract).quote_pay(&amount);
     Payment {
         contract: &contract,
         vault: &env.vault.address,
@@ -153,15 +131,18 @@ fn one_signature_covers_the_sale_and_the_payment_on_a_spiko_fund() {
         asset: &env.usd.address,
         payer: &payer,
         supplier: &supplier,
-        shares,
+        shares: quote.shares,
         amount,
         opens_trustline: false,
     }
     .check(&env.e);
 
     assert_eq!(env.usd.balance(&supplier), amount);
-    assert_eq!(env.usd.balance(&payer.address), payout - amount);
-    assert_eq!(env.fund.balance(&payer.address), 9_000 * SHARE);
+    assert_eq!(env.usd.balance(&payer.address), quote.change);
+    assert_eq!(
+        env.fund.balance(&payer.address),
+        10_000 * SHARE - quote.shares
+    );
     assert_eq!(env.usd.balance(&contract), 0);
 }
 
@@ -179,11 +160,10 @@ fn the_same_signature_also_opens_the_payers_trustline() {
     assert!(!env.has_trustline(&env.usd, &payer.address));
     let supplier = env.lp(ONE);
     let before = env.usd.balance(&supplier);
-    let contract = env.e.register(SellAndPay, ());
+    let contract = env.e.register(FundPay, (&env.vault.address,));
 
-    let shares = 1_000 * ONE;
     let amount = 990 * ONE;
-    let payout = env.vault.quote_exit(&shares).payout;
+    let quote = FundPayClient::new(&env.e, &contract).quote_pay(&amount);
     Payment {
         contract: &contract,
         vault: &env.vault.address,
@@ -191,12 +171,12 @@ fn the_same_signature_also_opens_the_payers_trustline() {
         asset: &env.usd.address,
         payer: &payer,
         supplier: &supplier,
-        shares,
+        shares: quote.shares,
         amount,
         opens_trustline: true,
     }
     .check(&env.e);
 
     assert_eq!(env.usd.balance(&supplier) - before, amount);
-    assert_eq!(env.usd.balance(&payer.address), payout - amount);
+    assert_eq!(env.usd.balance(&payer.address), quote.change);
 }

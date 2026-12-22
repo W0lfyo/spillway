@@ -7,6 +7,7 @@
 //! (<https://github.com/spiko-tech/stellar-contracts>): same functions, same
 //! checks, no code copied. The real bytecode runs in `npm run demo`.
 
+use fund_pay::{FundPay, FundPayClient};
 use nav_oracle::{NavOracle, NavOracleClient};
 use sep40::Asset;
 use soroban_sdk::{
@@ -390,6 +391,12 @@ impl SpikoEnv {
         self.usd.faucet(&lp, &amount);
         self.vault.deposit(&amount, &lp, &lp, &lp);
         lp
+    }
+
+    /// A `fund-pay` contract bound to the vault.
+    pub fn fund_pay(&self) -> FundPayClient<'static> {
+        let id = self.e.register(FundPay, (&self.vault.address,));
+        FundPayClient::new(&self.e, &id)
     }
 
     /// Publishes `nav` on both feeds.

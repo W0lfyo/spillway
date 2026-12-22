@@ -10,7 +10,8 @@
  *   stack's two NAV feeds;
  * - a third one for the simulated fund `dEON`, which runs the bytecode of
  *   Spiko's eurSAFO, priced at eurSAFO's official NAV. A contract plays the
- *   issuer's operator (`mock-operator`). It runs the current builds.
+ *   issuer's operator (`mock-operator`), and `fund-pay` pays suppliers out of
+ *   its shares, through its vault. It runs the current builds.
  *
  * Idempotent: Wasm already on the network is not uploaded again, a contract
  * with the same Wasm and constructor arguments is reused, and wiring steps
@@ -36,7 +37,7 @@
 import type { spillwayVault } from "@spillway/contracts";
 import { errorText } from "./lib/errors.ts";
 import { type Actor, actorFromKeypair, friendbot } from "./lib/accounts.ts";
-import { CLASSIC_CONTRACTS, CONTRACTS, OPERATOR_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
+import { CLASSIC_CONTRACTS, CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
 import { deployClassicStack, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import {
   type ClassicRecord,
@@ -48,6 +49,7 @@ import {
 import { heading } from "./lib/format.ts";
 import { DEPLOYER_KEY, KEEPER_KEY, loadAddress, loadKeypair } from "./lib/keys.ts";
 import { explorer, NETWORK, server } from "./lib/network.ts";
+import { deployPay } from "./lib/pay.ts";
 import * as spiko from "./lib/spiko-stack.ts";
 import {
   DEFAULT_FUND_APY_BPS,
@@ -138,7 +140,11 @@ async function main(): Promise<void> {
 
   console.log(heading("Wasm of the Spiko-type stack (Spiko's bytecode, our current builds)"));
   await spiko.ensureSpikoBytecode(journal, deployer);
-  const { operator: operatorWasm, ...spikoWasm } = await ensureWasm(journal, deployer, [...SPIKO_CONTRACTS, OPERATOR_CONTRACT]);
+  const { operator: operatorWasm, pay: payWasm, ...spikoWasm } = await ensureWasm(journal, deployer, [
+    ...SPIKO_CONTRACTS,
+    OPERATOR_CONTRACT,
+    PAY_CONTRACT,
+  ]);
 
   console.log(heading(`Spiko-type stack (${spiko.FUND_CODE}, ${spiko.STABLECOIN_CODE}): contracts and wiring`));
   const spikoIds = await spiko.deploySpikoStack(journal, deployer, spikoWasm, {
@@ -151,6 +157,7 @@ async function main(): Promise<void> {
   if (keeper) await grantPublisher(journal, deployer, spikoIds, keeper);
   await ensureVaultParams(journal, deployer, spikoIds.vault, LIVE_VAULT_PARAMS);
   await spiko.seedLiquidity(journal, deployer, spikoIds, FIRST_DEPOSIT);
+  const pay = await deployPay(journal, deployer, spikoIds.vault, payWasm);
 
   const sent = journal.records.map(({ label, hash }) => ({ label, hash }));
   const classic: ClassicRecord = {
@@ -160,8 +167,8 @@ async function main(): Promise<void> {
   };
   const { roles, fund, redemption } = spiko.SPIKO_BYTECODE;
   const spikoRecord: SpikoRecord = {
-    contracts: { ...spikoIds, operator },
-    wasm: { roles: roles.hash, fund: fund.hash, redemption: redemption.hash, ...spikoWasm, operator: operatorWasm },
+    contracts: { ...spikoIds, operator, pay },
+    wasm: { roles: roles.hash, fund: fund.hash, redemption: redemption.hash, ...spikoWasm, operator: operatorWasm, pay: payWasm },
     transactions: [...(previousSameAdmin?.spiko?.transactions ?? []), ...sent.slice(classicTransactions)],
   };
   const record: DeploymentRecord = {
@@ -221,6 +228,7 @@ async function main(): Promise<void> {
   printContract(`${spiko.STABLECOIN_CODE} (SAC)`, spikoIds.eur, true);
   for (const { key, label, simulated } of SPIKO_CONTRACTS) printContract(label, spikoIds[key], simulated);
   printContract(OPERATOR_CONTRACT.label, operator, true);
+  printContract(PAY_CONTRACT.label, pay, false);
 }
 
 function printContract(label: string, id: string, simulated: boolean): void {

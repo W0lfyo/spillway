@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLASSIC_CONTRACTS, CONTRACTS, type ContractArtifact, OPERATOR_CONTRACT, readWasm, SPIKO_CONTRACTS } from "./artifacts.ts";
+import { CLASSIC_CONTRACTS, CONTRACTS, type ContractArtifact, OPERATOR_CONTRACT, PAY_CONTRACT, readWasm, SPIKO_CONTRACTS } from "./artifacts.ts";
 import { requireDeployment } from "./deployment.ts";
 import { DEFAULT_SHORTFALL_BPS } from "./spiko-stack.ts";
 import { contractIdFor, DEFAULT_GATE_BPS, DEFAULT_VAULT_PARAMS, deploySalt } from "./stack.ts";
@@ -17,7 +17,7 @@ test("the committed pinned builds are the ones the live contracts run", () => {
   for (const artifact of CONTRACTS) assert.equal(pinnedHash(artifact), deployment.wasm[artifact.key], artifact.label);
   for (const artifact of CLASSIC_CONTRACTS) assert.equal(pinnedHash(artifact), classic.wasm[artifact.key], artifact.label);
   // A failure here means a new build: pin the live one first (`deployments/wasm/v3`, see `artifacts.ts`).
-  for (const artifact of [...SPIKO_CONTRACTS, OPERATOR_CONTRACT]) assert.equal(pinnedHash(artifact), spiko.wasm[artifact.key], artifact.label);
+  for (const artifact of [...SPIKO_CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT]) assert.equal(pinnedHash(artifact), spiko.wasm[artifact.key], artifact.label);
 });
 
 /**
@@ -52,7 +52,7 @@ test("npm run deploy finds the two live vaults and desks again", () => {
   }
 });
 
-test("npm run deploy finds the live Spiko-type vault, its adapter and the operator again", () => {
+test("npm run deploy finds the live Spiko-type vault, its adapter, the operator and fund-pay again", () => {
   const { admin } = deployment;
   const { contracts: ids, wasm } = spiko;
   const adapter = deploySalt("adapter", wasm.adapter, {
@@ -87,4 +87,5 @@ test("npm run deploy finds the live Spiko-type vault, its adapter and the operat
     },
   });
   assert.equal(contractIdFor(admin, operator), ids.operator);
+  assert.equal(contractIdFor(admin, deploySalt("pay", wasm.pay, { vault: ids.vault })), ids.pay);
 });
