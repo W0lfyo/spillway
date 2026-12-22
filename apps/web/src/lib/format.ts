@@ -53,6 +53,17 @@ export function ratioBps(part: bigint, whole: bigint): number {
   return Number((part * 10_000n) / whole);
 }
 
+/**
+ * The gap between two NAV prices in basis points of `base`, rounded up to
+ * 1/1,000 of a basis point: above a whole limit exactly when the vault's own
+ * check is.
+ */
+export function gapBps(price: bigint, base: bigint): number {
+  if (base <= 0n) return 0;
+  const gap = price > base ? price - base : base - price;
+  return Number((gap * 10_000_000n + base - 1n) / base) / 1_000;
+}
+
 /** A duration in seconds as `45 s`, `12 min`, `3.5 h` or `2.0 days`. */
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));

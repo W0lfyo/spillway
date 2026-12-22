@@ -48,7 +48,8 @@ export function HolderSetup() {
         at NAV. <Sim />
       </div>
       <Check state={verified ? "ok" : "unknown"}>KYC with the issuer (self-service on testnet only)</Check>
-      <Check state={hasCash ? "ok" : "unknown"}>10,000 test tUSD from the faucet</Check>
+      {/* The faucet's tUSD is spent by the subscription: holding shares means this step was done. */}
+      <Check state={hasCash || holds ? "ok" : "unknown"}>10,000 test tUSD from the faucet</Check>
       <Check state={holds ? "ok" : "unknown"}>
         Subscribe 10,000 tUSD at the fund's desk{holds ? `: you hold ${formatAmount(me.fundShares ?? 0n)} dOVN` : ""}
       </Check>

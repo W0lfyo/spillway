@@ -2,11 +2,12 @@ import { useState } from "react";
 import { SETTLEMENT_DELAY_SECONDS } from "../config.ts";
 import { AmountField, Check, type CheckState, ConnectCard, RecentTxs, Sim } from "../components/ui.tsx";
 import { explainError } from "../lib/errors.ts";
-import { formatAmount, formatBps, formatDuration, parseAmount, ratioBps, shortAddress } from "../lib/format.ts";
+import { exitProblem, minimumPayout } from "../lib/exit.ts";
+import { formatAmount, formatBps, formatDuration, gapBps, parseAmount, shortAddress } from "../lib/format.ts";
 import { canMux, muxedAddress, parseSubAccount } from "../lib/muxed.ts";
 import { useApp } from "../state/app.tsx";
 import { useExitQuote } from "../state/useQuote.ts";
-import { type AccountState, navGapBps, type VaultState } from "../stellar/reads.ts";
+import type { AccountState, VaultState } from "../stellar/reads.ts";
 import { HolderSetup } from "./HolderSetup.tsx";
 
 /** Slippage allowed between the quote and the exit: 0.5%. */
@@ -32,9 +33,8 @@ export function ExitScreen() {
 
   const me = account.data;
   const balance = me?.fundShares;
-  const minOut = quote ? (quote.payout * (10_000n - SLIPPAGE_BPS)) / 10_000n : undefined;
-  const tooMany = shares !== undefined && balance !== undefined && shares > balance;
-  const overCapacity = quote !== undefined && me?.exitCapacity !== undefined && quote.gross > me.exitCapacity;
+  const minOut = quote ? minimumPayout(quote.payout, SLIPPAGE_BPS) : undefined;
+  const problem = exitProblem({ shares, balance, verified: me?.verified, gross: quote?.gross, capacity: me?.exitCapacity });
   const muxable = canMux(signer.address);
   // A sub-account ID pays the same account through its muxed address (M…).
   const payTo = subAccount !== undefined && subAccount !== null && muxable ? muxedAddress(signer.address, subAccount) : undefined;
@@ -43,10 +43,9 @@ export function ExitScreen() {
     me?.verified === true &&
     shares !== undefined &&
     shares > 0n &&
-    !tooMany &&
+    problem === undefined &&
     quote !== undefined &&
     minOut !== undefined &&
-    !overCapacity &&
     subAccount !== undefined;
 
   const sell = async (): Promise<void> => {
@@ -78,13 +77,7 @@ export function ExitScreen() {
             </div>
           </div>
           {quoteError !== undefined && <div className="error-box">{explainError(quoteError)}</div>}
-          {tooMany && <div className="error-box">You hold only {formatAmount(balance)} dOVN.</div>}
-          {overCapacity && (
-            <div className="error-box">
-              Above what the vault can take from you right now ({formatAmount(me.exitCapacity ?? 0n)} tUSD: daily caps and free
-              liquidity).
-            </div>
-          )}
+          {problem !== undefined && <div className="error-box">{problem}</div>}
           <div className="row">
             <span className="mut">Guarded NAV</span>
             <span>{quote ? `${formatAmount(quote.nav, 7, 7)} tUSD / dOVN` : "–"}</span>
@@ -138,8 +131,8 @@ export function ExitScreen() {
               <span className="dot">✓</span>
               <span>
                 You received {formatAmount(lastPayout.amount)} tUSD
-                {lastPayout.subAccount === null ? "" : ` on sub-account ${lastPayout.subAccount.toString()}`}. The vault now
-                redeems the shares with the issuer.
+                {lastPayout.subAccount === null ? "" : ` on sub-account ${lastPayout.subAccount.toString()}`}. The vault holds
+                the shares until a keeper sends them to the issuer's desk (see the Vault page).
               </span>
             </div>
           )}
@@ -161,14 +154,11 @@ function GuardsCard({ vault, account }: { vault?: VaultState; account?: AccountS
   const age = vault && nav ? vault.now - nav.timestamp : undefined;
   const maxAge = params ? Number(params.max_nav_age) : undefined;
   const ageState: CheckState = age === undefined || maxAge === undefined ? "unknown" : age <= maxAge ? (age > maxAge * 0.8 ? "warn" : "ok") : "bad";
-  const move =
-    nav && vault.previousNav
-      ? ratioBps(nav.price > vault.previousNav.price ? nav.price - vault.previousNav.price : vault.previousNav.price - nav.price, vault.previousNav.price)
-      : undefined;
+  const move = nav && vault.previousNav ? gapBps(nav.price, vault.previousNav.price) : undefined;
   const moveState: CheckState = move === undefined || !params ? "unknown" : move <= params.max_nav_jump_bps ? "ok" : "bad";
   const reference = vault?.referenceNav;
   const refAge = vault && reference ? vault.now - reference.timestamp : undefined;
-  const gap = nav && reference ? navGapBps(nav, reference) : undefined;
+  const gap = nav && reference ? gapBps(nav.price, reference.price) : undefined;
   const refState: CheckState =
     vault?.referenceFeed === null
       ? "warn"

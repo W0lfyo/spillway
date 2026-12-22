@@ -1,3 +1,4 @@
+import { spillwayVault } from "@spillway/contracts";
 import { describe, expect, it } from "vitest";
 import { ContractError, explainError } from "./errors.ts";
 
@@ -5,6 +6,11 @@ describe("explainError", () => {
   it("explains named contract errors", () => {
     expect(explainError(new ContractError("NotEligible"))).toMatch(/KYC allowlist/);
     expect(explainError(new ContractError("SomethingNew"))).toBe("The contract refused the call (SomethingNew).");
+  });
+  it("has a sentence for every error of the vault", () => {
+    const names = Object.values(spillwayVault.VaultError).map(({ message }) => message);
+    expect(names.length).toBeGreaterThan(20);
+    for (const name of names) expect(explainError(new ContractError(name)), name).not.toContain("refused the call");
   });
   it("recognises raw contract error codes", () => {
     expect(explainError(new Error("HostError: Error(Contract, #304)\nmore"))).toBe("The contract refused the call (error #304).");

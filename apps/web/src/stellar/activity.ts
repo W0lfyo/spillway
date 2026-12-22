@@ -18,6 +18,13 @@ export interface Activity extends ActivityLine {
   at: number;
 }
 
+export interface VaultActivity {
+  /** The latest events, newest first. */
+  items: Activity[];
+  /** The latest redemption the issuer's desk paid, even when `items` no longer has it. */
+  lastSettlement?: Activity;
+}
+
 /** How many events the table keeps, newest first. */
 const KEEP = 30;
 /** Pages read per call, so a long window never blocks one refresh for long. */
@@ -36,8 +43,9 @@ export function cursorLedger(cursor: string): number {
 export class ActivityFeed {
   private cursor?: string;
   private items: Activity[] = [];
+  private lastSettlement?: Activity;
 
-  async load(): Promise<Activity[]> {
+  async load(): Promise<VaultActivity> {
     let request: rpc.Api.GetEventsRequest;
     if (this.cursor === undefined) {
       const health = await server.getHealth();
@@ -53,7 +61,7 @@ export class ActivityFeed {
       if (reachedEnd) break;
       request = { cursor: response.cursor, filters, limit: PAGE_LIMIT };
     }
-    return this.items;
+    return { items: this.items, lastSettlement: this.lastSettlement };
   }
 
   private add(events: rpc.Api.EventResponse[]): void {
@@ -61,13 +69,18 @@ export class ActivityFeed {
     for (const event of events) {
       if (this.items.some((item) => item.id === event.id)) continue;
       let line: ActivityLine | undefined;
+      let settlement = false;
       try {
         const parsed = reader.vault.parseEvent(event.topic, event.value);
         line = parsed ? describeEvent(parsed) : undefined;
+        settlement = parsed?.name === "RedemptionSettled";
       } catch {
         line = undefined;
       }
-      if (line) fresh.push({ ...line, id: event.id, txHash: event.txHash, at: Date.parse(event.ledgerClosedAt) });
+      if (!line) continue;
+      const item: Activity = { ...line, id: event.id, txHash: event.txHash, at: Date.parse(event.ledgerClosedAt) };
+      fresh.push(item);
+      if (settlement) this.lastSettlement = item;
     }
     if (fresh.length > 0) this.items = [...fresh.reverse(), ...this.items].slice(0, KEEP);
   }

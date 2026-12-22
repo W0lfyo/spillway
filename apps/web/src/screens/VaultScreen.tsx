@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Amount, Sim, Stat, TxLink } from "../components/ui.tsx";
 import { type ContractKey, CONTRACTS, explorer } from "../config.ts";
-import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from "../lib/format.ts";
+import { formatAmount, formatBps, formatDuration, gapBps, ratioBps, shortAddress } from "../lib/format.ts";
+import { keeperCalls, redemptionStatus } from "../lib/redemptions.ts";
 import { useApp } from "../state/app.tsx";
-import { usePolling } from "../state/usePolling.ts";
-import { ActivityFeed } from "../stellar/activity.ts";
-import { navGapBps, type OpenRedemption, type VaultState } from "../stellar/reads.ts";
+import { type Polled, usePolling } from "../state/usePolling.ts";
+import { type Activity, ActivityFeed, type VaultActivity } from "../stellar/activity.ts";
+import type { VaultState } from "../stellar/reads.ts";
 
 const CONTRACT_LABELS: { key: ContractKey; name: string; simulated: boolean }[] = [
   { key: "vault", name: "Spillway vault", simulated: false },
@@ -18,13 +19,11 @@ const CONTRACT_LABELS: { key: ContractKey; name: string; simulated: boolean }[] 
   { key: "usd", name: "tUSD stablecoin", simulated: true },
 ];
 
-/** Whether the desk can settle `r` now: mature, and priced by a NAV published after it. */
-function settleable(r: OpenRedemption, v: VaultState): boolean {
-  return r.readyAt !== undefined && r.requestedAt !== undefined && v.now >= r.readyAt && v.nav !== undefined && v.nav.timestamp > r.requestedAt;
-}
-
 export function VaultScreen() {
   const { vault } = useApp();
+  const feed = useMemo(() => new ActivityFeed(), []);
+  const load = useMemo(() => () => feed.load(), [feed]);
+  const activity = usePolling(load, 20_000, "activity");
   const v = vault.data;
   const cash = v?.cash ?? 0n;
   const exposure = v?.exposureValue ?? 0n;
@@ -56,9 +55,9 @@ export function VaultScreen() {
       </div>
       <div className="grid g2">
         <GuardStatus v={v} />
-        <Redemptions v={v} />
+        <Redemptions v={v} last={activity.data?.lastSettlement} />
       </div>
-      <RecentActivity />
+      <RecentActivity activity={activity} />
       <div className="card" style={{ marginTop: 16 }}>
         <h2>Contracts on testnet</h2>
         <table>
@@ -86,13 +85,10 @@ function GuardStatus({ v }: { v?: VaultState }) {
   const params = v?.params;
   const age = v?.nav ? v.now - v.nav.timestamp : undefined;
   const maxAge = params ? Number(params.max_nav_age) : undefined;
-  const move =
-    v?.nav && v.previousNav
-      ? ratioBps(v.nav.price > v.previousNav.price ? v.nav.price - v.previousNav.price : v.previousNav.price - v.nav.price, v.previousNav.price)
-      : undefined;
+  const move = v?.nav && v.previousNav ? gapBps(v.nav.price, v.previousNav.price) : undefined;
   const reference = v?.referenceNav;
   const refAge = v && reference ? v.now - reference.timestamp : undefined;
-  const gap = v?.nav && reference ? navGapBps(v.nav, reference) : undefined;
+  const gap = v?.nav && reference ? gapBps(v.nav.price, reference.price) : undefined;
   return (
     <div className="card">
       <h2>Guard status</h2>
@@ -148,20 +144,20 @@ function GuardStatus({ v }: { v?: VaultState }) {
   );
 }
 
-function Redemptions({ v }: { v?: VaultState }) {
+export function Redemptions({ v, last }: { v?: VaultState; last?: Activity }) {
   const { signer, send, sending } = useApp();
   const [running, setRunning] = useState(false);
-  const due = v ? v.openRedemptions.filter((r) => settleable(r, v)) : [];
-  const canSubmit = (v?.fundShares ?? 0n) > 0n && (v?.gateRemaining ?? 0n) > 0n;
+  const calls = v ? keeperCalls(v) : undefined;
+  const count = calls ? calls.settle.length + (calls.submit ? 1 : 0) : 0;
 
   const runKeeper = async (): Promise<void> => {
-    if (!v) return;
+    if (!calls) return;
     setRunning(true);
     try {
-      for (const r of due) {
+      for (const r of calls.settle) {
         await send(`Settle redemption #${r.id}`, (c) => c.vault.settle({ id: r.id }));
       }
-      if (canSubmit) await send("Send the vault's dOVN to the desk", (c) => c.vault.submit_redemptions());
+      if (calls.submit) await send("Send the vault's dOVN to the desk", (c) => c.vault.submit_redemptions());
     } finally {
       setRunning(false);
     }
@@ -186,34 +182,45 @@ function Redemptions({ v }: { v?: VaultState }) {
             Request #{r.id.toString()}: {formatAmount(r.shares)} dOVN
           </span>
           <span className="small">
-            {settleable(r, v)
+            {redemptionStatus(r, v) === "ready"
               ? "ready to settle"
-              : r.readyAt !== undefined && v.now < r.readyAt
-                ? `matures in ${formatDuration(r.readyAt - v.now)}`
-                : "waits for the next NAV"}
+              : redemptionStatus(r, v) === "waits-for-nav"
+                ? "waits for the next NAV"
+                : r.readyAt !== undefined
+                  ? `matures in ${formatDuration(r.readyAt - v.now)}`
+                  : "–"}
           </span>
         </div>
       ))}
+      {last && (
+        <div className="row">
+          <span className="mut">Last redemption paid</span>
+          <span className="small">
+            {last.detail}, {new Date(last.at).toLocaleDateString()} <TxLink hash={last.txHash} />
+          </span>
+        </div>
+      )}
       <div className="note">
-        Sending shares to the desk and settling are open to anyone (keepers). A keeper scheduled on GitHub Actions (every 30
-        minutes, though GitHub may delay or skip runs) also does both and publishes the two simulated NAVs.
+        Anyone can send the vault's shares to the desk and collect what it pays: these calls need no special right. A keeper job on
+        GitHub Actions does both and publishes the two simulated NAVs, on a schedule GitHub may delay or skip.
       </div>
-      <p>
-        <button className="btn ghost" disabled={!signer || sending || running || (due.length === 0 && !canSubmit)} onClick={() => void runKeeper()}>
-          {running ? "Working…" : `Run keeper (${due.length + (canSubmit ? 1 : 0)} call${due.length + (canSubmit ? 1 : 0) === 1 ? "" : "s"})`}
-        </button>
-        {!signer && <span className="mut small"> Connect to run it.</span>}
-      </p>
+      {calls?.idle === undefined ? (
+        <p>
+          <button className="btn ghost" disabled={!signer || sending || running || count === 0} onClick={() => void runKeeper()}>
+            {running ? "Working…" : `Run keeper (${count} call${count === 1 ? "" : "s"})`}
+          </button>
+          {!signer && <span className="mut small"> Connect to run it.</span>}
+        </p>
+      ) : (
+        <div className="note">{calls.idle}</div>
+      )}
     </div>
   );
 }
 
 /** The vault's latest events from testnet RPC (about the last 7 days), with explorer links. */
-function RecentActivity() {
-  const feed = useMemo(() => new ActivityFeed(), []);
-  const load = useMemo(() => () => feed.load(), [feed]);
-  const activity = usePolling(load, 20_000, "activity");
-  const items = activity.data ?? [];
+function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
+  const items = activity.data?.items ?? [];
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <h2>

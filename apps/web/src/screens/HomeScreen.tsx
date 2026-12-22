@@ -84,7 +84,7 @@ export function HomeScreen() {
         </div>
         <div className="row">
           <span>NAV updates and redemption settlement</span>
-          <span className="warn">Keeper job scheduled every 30 minutes; T+1 compressed to 60 s</span>
+          <span className="warn">Scheduled keeper job (best effort); T+1 compressed to 60 s</span>
         </div>
       </div>
     </section>

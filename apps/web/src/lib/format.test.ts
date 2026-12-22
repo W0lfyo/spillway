@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatBps, formatDuration, parseAmount, ratioBps, shortAddress, toInputValue } from "./format.ts";
+import { formatAmount, formatBps, formatDuration, gapBps, parseAmount, ratioBps, shortAddress, toInputValue } from "./format.ts";
 
 describe("formatAmount", () => {
   it("rounds down to two decimals with separators", () => {
@@ -45,6 +45,11 @@ describe("helpers", () => {
     expect(formatBps(20)).toBe("0.20%");
     expect(ratioBps(1n, 4n)).toBe(2_500);
     expect(ratioBps(1n, 0n)).toBe(0);
+    expect(formatBps(gapBps(10_007_646n, 10_007_241n), 3)).toBe("0.004%");
+    expect(gapBps(9_990n, 10_000n)).toBe(10);
+    // One part in a million above 10 basis points is above the limit.
+    expect(gapBps(10_010_001n, 10_000_000n)).toBeGreaterThan(10);
+    expect(gapBps(1n, 0n)).toBe(0);
   });
   it("formats durations", () => {
     expect(formatDuration(45)).toBe("45 s");

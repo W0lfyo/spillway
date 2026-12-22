@@ -52,15 +52,6 @@ export interface VaultState {
   deskReserve?: bigint;
 }
 
-/**
- * The gap between the fund's NAV and the reference NAV, in basis points of
- * the reference, as the vault computes it (rounded down).
- */
-export function navGapBps(nav: Nav, reference: Nav): number {
-  const gap = nav.price > reference.price ? nav.price - reference.price : reference.price - nav.price;
-  return Number((gap * 10_000n) / reference.price);
-}
-
 export interface AccountState {
   /** Whether the account exists on testnet (funded with XLM). */
   exists: boolean;
