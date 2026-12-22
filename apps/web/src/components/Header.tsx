@@ -8,8 +8,8 @@ import { Amount, Logo, Sim } from "./ui.tsx";
 
 const TABS: { route: Route; label: string; only?: FundKey }[] = [
   { route: "home", label: "Home" },
-  { route: "exit", label: "Instant exit" },
   { route: "pay", label: "Pay from the fund", only: "deon" },
+  { route: "exit", label: "Instant exit" },
   { route: "lp", label: "Provide liquidity" },
   { route: "vault", label: "Vault" },
 ];

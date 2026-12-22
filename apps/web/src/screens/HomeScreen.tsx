@@ -1,5 +1,6 @@
 import { FundSwitch } from "../components/FundSwitch.tsx";
 import { Amount, Stat } from "../components/ui.tsx";
+import { DEON, type Fund } from "../funds.ts";
 import { formatAmount, formatBps, formatDuration } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
 import { href } from "../state/route.ts";
@@ -39,12 +40,44 @@ const SEP57_PARTS: Part[] = [
   { part: "NAV updates and redemption settlement", status: "Scheduled keeper job (best effort); T+1 compressed to 60 s" },
 ];
 
-export function HomeScreen() {
-  const { fund, vault } = useApp();
-  const v = vault.data;
-  const navAge = v?.nav ? v.now - v.nav.timestamp : undefined;
+/** The whole path of the money, from the visitor's action to who earns the fee. */
+function stepsOf(fund: Fund, fee: string | undefined): string[] {
+  const start =
+    fund.kind === "spiko"
+      ? ["Company signs one payment", "Vault checks approval, NAV, caps", "Supplier gets the exact amount"]
+      : [`Holder sells ${fund.share} shares`, "Vault checks approval, NAV, caps", `Holder gets ${fund.cash} instantly`];
+  return [...start, "Vault redeems the shares with the issuer (T+1)", `LPs earn the fee${fee ? ` (${fee})` : ""} + fund yield`];
+}
+
+/** The opening for the fund that has "Pay from the fund": an invoice is what a company needs the cash for. */
+function PayFirst({ fee }: { fee?: string }) {
   return (
-    <section>
+    <>
+      <h1>
+        Pay an invoice straight from your fund.
+        <br />
+        <span className="good">Even on a Sunday.</span>
+      </h1>
+      <p className="lead">
+        Your cash earns the fund's yield until the moment you pay. Spillway buys just enough of your fund shares, for a{" "}
+        {fee ? `${fee} ` : "small "}fee, and your supplier receives the exact amount in the same transaction. The issuer alone would
+        pay you one business day later.
+      </p>
+      <div className="actions">
+        <a className="btn" href={href("pay", DEON.key)}>
+          Pay an invoice
+        </a>
+        <a className="btn ghost" href={href("exit", DEON.key)}>
+          Or sell shares for cash
+        </a>
+      </div>
+    </>
+  );
+}
+
+function SellFirst({ fund, fee }: { fund: Fund; fee?: string }) {
+  return (
+    <>
       <h1>
         Your fund shares can't be sold.
         <br />
@@ -52,22 +85,28 @@ export function HomeScreen() {
       </h1>
       <p className="lead">
         Most tokenized fund shares on Stellar have no market: the way out is the issuer, one business day later. Spillway pays you
-        in stablecoin in seconds, day or night, for a {v?.params ? `${formatBps(v.params.fee_bps)} ` : "small "}fee.
+        in stablecoin in seconds, day or night, for a {fee ? `${fee} ` : "small "}fee.
       </p>
       <div className="actions">
         <a className="btn" href={href("exit", fund.key)}>
           Exit a position
         </a>
-        {fund.kind === "spiko" ? (
-          <a className="btn ghost" href={href("pay", fund.key)}>
-            Pay from the fund
-          </a>
-        ) : (
-          <a className="btn ghost" href={href("lp", fund.key)}>
-            Earn as an LP
-          </a>
-        )}
+        <a className="btn ghost" href={href("lp", fund.key)}>
+          Earn as an LP
+        </a>
       </div>
+    </>
+  );
+}
+
+export function HomeScreen() {
+  const { fund, vault } = useApp();
+  const v = vault.data;
+  const fee = v?.params ? formatBps(v.params.fee_bps) : undefined;
+  const navAge = v?.nav ? v.now - v.nav.timestamp : undefined;
+  return (
+    <section>
+      {fund.kind === "spiko" ? <PayFirst fee={fee} /> : <SellFirst fund={fund} fee={fee} />}
       <FundSwitch route="home" />
 
       <div className="grid g4" style={{ margin: "28px 0" }}>
@@ -91,21 +130,12 @@ export function HomeScreen() {
 
       <h2>How it works</h2>
       <div className="steps">
-        <div>
-          <b>1</b>Holder sells {fund.share} shares
-        </div>
-        <div>
-          <b>2</b>Vault checks approval, NAV, caps
-        </div>
-        <div>
-          <b>3</b>Holder gets {fund.cash} instantly
-        </div>
-        <div>
-          <b>4</b>Vault redeems with the issuer (T+1)
-        </div>
-        <div>
-          <b>5</b>LPs earn the fee{v?.params ? ` (${formatBps(v.params.fee_bps)})` : ""} + fund yield
-        </div>
+        {stepsOf(fund, fee).map((step, index) => (
+          <div key={step}>
+            <b>{index + 1}</b>
+            {step}
+          </div>
+        ))}
       </div>
 
       <div className="card">

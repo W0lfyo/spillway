@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml)
 
-**Instant exits for gated tokenized funds on Stellar.**
+**Pay an invoice straight from a tokenized fund on Stellar, or sell your fund shares at once. Even on a Sunday.**
 
-Only approved wallets may hold the shares of a tokenized money-market fund, so they cannot be sold on a market: the way out is the issuer's redemption, paid the next business day. [83% of the RWA value on Stellar](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) has no on-chain market. Spillway is a vault the issuer approves as one more holder. It buys the shares at once, at the fund's NAV minus 0.20%, then redeems them with the issuer on the normal schedule. A company can also pay a supplier straight from its shares, on a Sunday if needed. The people who fund the vault earn the fee, plus the fund's yield while the shares wait.
+A company keeps its cash in a tokenized money-market fund and must pay a supplier today. Only approved wallets may hold the shares, so it cannot sell them on a market: the way out is the issuer's redemption, paid the next business day. [83% of the RWA value on Stellar](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) has no on-chain market.
+
+Spillway is a vault the issuer approves as one more holder. It buys the shares at once, at the fund's NAV minus 0.20%, then redeems them with the issuer on the normal schedule. With one signature the company sells just enough shares and its supplier receives the exact amount; a holder can also sell shares for cash. The people who fund the vault earn the fee, plus the fund's yield while the shares wait.
 
 **Why not Spiko's own service, or a similar project?** Spiko issues eurSAFO, the largest of these funds, and already pays euro holders at once, for free, up to €500,000 a day and into a bank account. Spillway is for larger amounts, funds in dollars, pounds and francs, and holders who want a stablecoin. The closest project, [Curb](https://github.com/0xdopewilly/curb), was built to liquidate loans; Spillway runs on eurSAFO's own contract code and pays an exact invoice out of the shares ([comparison](#what-is-different)).
 
@@ -12,15 +14,16 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 ## How to run
 
-**In the browser: one link, three clicks, no wallet.** Open [the exit page](https://w0lfyo.github.io/spillway/#/exit?fund=deon), then:
+**In the browser: one link, two clicks, no wallet.** Open [Pay from the fund](https://w0lfyo.github.io/spillway/#/pay), then:
 
-1. **Start with a demo account.** The page makes a throwaway testnet key and funds it.
-2. **Get 10,000 dEON.** The simulated issuer approves you and gives you test fund shares.
-3. **Sell to Spillway.** The vault pays you test euros in that same transaction, at our last copy of the official NAV of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are), minus 0.20%.
+1. **Create the demo company.** The page makes throwaway testnet accounts: a company with 10,000 dEON (test fund shares) and no XLM, its payment platform, and a supplier.
+2. **Pay 500.00 ctEUR.** One transaction sells just enough shares to the vault, and the supplier receives exactly 500 test euros.
 
-Then follow *Finish that redemption yourself* to see the vault get its money back, or open [Pay from the fund](https://w0lfyo.github.io/spillway/#/pay): two clicks pay an invoice out of fund shares, and the paying company holds no XLM. dEON is a fund we simulate, with no assets; we are not affiliated with Spiko, eurSAFO's issuer.
+To see the sale alone, open [the exit page](https://w0lfyo.github.io/spillway/#/exit?fund=deon): three clicks sell 1,000 dEON for cash. Then follow *Finish that redemption yourself* to see the vault get its money back from the issuer.
 
-That public vault buys at most 250,000 ctEUR a day from all visitors together. If the cap is used up, the app says so until it starts again at 00:00 UTC; `npm run demo` does not depend on it, because it deploys its own vault.
+dEON is a fund we simulate, with no assets. The price is our last copy of the official NAV of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are); we are not affiliated with Spiko, its issuer.
+
+The public vault buys at most 250,000 ctEUR a day from all visitors together. If the cap is used up, the app says so until it starts again at 00:00 UTC; `npm run demo` does not depend on it, because it deploys its own vault.
 
 **In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no Rust, no secret.
 
@@ -32,15 +35,15 @@ npm run demo    # about 5 minutes, 43 testnet transactions
 
 It deploys a vault and a fund that runs **eurSAFO's own contract code**, then goes through the whole story, with an explorer link per transaction: a deposit, an exit refused on chain (on purpose), an exit paid, a supplier paid from fund shares, the redemption with the issuer, the liquidity provider's profit.
 
-| Instant exit | Pay from the fund | Vault dashboard |
+| Pay from the fund | Instant exit | Vault dashboard |
 |---|---|---|
-| [![Instant exit screen: amount to sell, estimated payout, eligibility and guard checks](docs/screenshots/exit.jpg)](https://w0lfyo.github.io/spillway/#/exit?fund=deon) | [![Payment screen: an invoice of exactly 500 ctEUR paid out of fund shares, by a company with 0 XLM](docs/screenshots/pay.jpg)](https://w0lfyo.github.io/spillway/#/pay) | [![Vault dashboard: total assets, free liquidity, guard status, redemptions at the issuer](docs/screenshots/vault.jpg)](https://w0lfyo.github.io/spillway/#/vault?fund=deon) |
+| [![Payment screen: an invoice of exactly 500 ctEUR paid out of fund shares, by a company with 0 XLM](docs/screenshots/pay.jpg)](https://w0lfyo.github.io/spillway/#/pay) | [![Instant exit screen: amount to sell, estimated payout, eligibility and guard checks](docs/screenshots/exit.jpg)](https://w0lfyo.github.io/spillway/#/exit?fund=deon) | [![Vault dashboard: total assets, free liquidity, guard status, redemptions at the issuer](docs/screenshots/vault.jpg)](https://w0lfyo.github.io/spillway/#/vault?fund=deon) |
 
 ## Evidence by judging criterion
 
 | Criterion | What you can check |
 |---|---|
-| **Working product** | The [live app](https://w0lfyo.github.io/spillway/#/exit?fund=deon), `npm run demo`, and the [transactions](#on-chain-evidence). |
+| **Working product** | The [live app](https://w0lfyo.github.io/spillway/#/pay), `npm run demo`, and the [transactions](#on-chain-evidence). |
 | **Innovation** | [What we did not find elsewhere](#what-is-different), and what similar projects do. |
 | **Market fit** | `npm run demand` reads Stellar mainnet: 64% of eurSAFO's redemptions had already been paid at once by somebody ([DEMAND.md](docs/DEMAND.md)). `npm run replay` plays that week's large orders against vaults of several sizes ([ECONOMICS.md](docs/ECONOMICS.md#a-real-week-replayed)). |
 | **Code quality** | 202 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. CI also rebuilds the contracts and compares them, byte for byte, with [`deployments/wasm`](deployments/wasm). [Security model](docs/SECURITY.md), [decisions](docs/decisions). |
@@ -114,8 +117,8 @@ Runs of 2026-12-22, on testnet; the "Demo" lines come from one run of `npm run d
 
 | What it shows | Transaction |
 |---|---|
-| **Demo.** A holder sells 5,000 dEON and receives 5,091.02 ctEUR at NAV 1.020245 | [`a6520e2c…`](https://stellar.expert/explorer/testnet/tx/a6520e2c0e551c577c421f2822bb0c0270d4d5bffc2a73a370c1cb5f0e25da47) |
 | **Demo.** A company with 0 XLM pays a supplier **exactly 500 ctEUR** out of its fund shares, with one signature; another account pays the network fee | [`7aaeb42e…`](https://stellar.expert/explorer/testnet/tx/7aaeb42e49747574248f74c092063e1b257ca37b805be280fd9b202ecd3fd211) |
+| **Demo.** A holder sells 5,000 dEON and receives 5,091.02 ctEUR at NAV 1.020245 | [`a6520e2c…`](https://stellar.expert/explorer/testnet/tx/a6520e2c0e551c577c421f2822bb0c0270d4d5bffc2a73a370c1cb5f0e25da47) |
 | **Demo.** An exit is **refused**: the issuer revoked the holder's role (`NotEligible`, #2) | [`df0b6708…`](https://stellar.expert/explorer/testnet/tx/df0b6708c3183dc8abd9f0a7ce74ef2ec99b40d682ae4e1021fd18674027d236) |
 | **Demo.** The vault's shares enter the fund's own `redeem`, are [burned](https://stellar.expert/explorer/testnet/tx/af6ca8e3016d3594a14556423bac704160221123cfdee266c1a0c8173f26e56b) and [paid](https://stellar.expert/explorer/testnet/tx/5ecce58cc2839b98cc12dc2780fc9b90172e2f7c2a92d3770f5a508b7283f902), and the money [reaches the vault](https://stellar.expert/explorer/testnet/tx/f4dfdc912cbe886061fd5a043019e992db9d9491ad12ec611dd77899cf9c54b4) | [`393f72dd…`](https://stellar.expert/explorer/testnet/tx/393f72dd14c8ddb8a39de7b79f763e1ca5882631524406c825ded38d6ffc98cd) |
 | **Web app.** A visitor finishes a redemption alone: [sent](https://stellar.expert/explorer/testnet/tx/ec31a7ad7ff0d895f818841d1e3f76365d1c373dfa155fec09047e8d3c093c7c), [burned and paid](https://stellar.expert/explorer/testnet/tx/1ef9bfc44f02f89021018c5d2968d8733a62bbdb6d6a4b43ceab300452ad4326), collected | [`854b2e86…`](https://stellar.expert/explorer/testnet/tx/854b2e861a14e798a6fda448716b47faefe659d3e73917e9967191c88b4dd7e8) |

@@ -2,7 +2,7 @@
   "name": "@spillway/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Spillway web app: instant exits and LP vault on Stellar testnet",
+  "description": "Spillway web app: payments from fund shares, instant exits and LP vault on Stellar testnet",
   "license": "MIT",
   "type": "module",
   "scripts": {

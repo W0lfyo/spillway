@@ -153,6 +153,17 @@ describe("HomeScreen", () => {
     expect(page).toMatch(/Issuer: approvals, burns and payments Simulated by our contract/);
     expect(page).not.toContain("tUSD");
   });
+  it("opens on the payment for dEON, on the sale for the fund without it", () => {
+    show(undefined, DEON);
+    const deon = renderToStaticMarkup(<HomeScreen />);
+    expect(text(deon)).toContain("Pay an invoice straight from your fund. Even on a Sunday.");
+    expect(text(deon)).toMatch(/for a 0\.20% fee, and your supplier receives the exact amount/);
+    expect(deon).toMatch(/<a class="btn" href="#\/pay\?fund=deon">/);
+    show();
+    const dovn = renderToStaticMarkup(<HomeScreen />);
+    expect(text(dovn)).toContain("Your fund shares can't be sold.");
+    expect(dovn).not.toContain("#/pay");
+  });
   it("shows dashes, not zeros, while the vault is loading", () => {
     state.vault = { loading: true };
     expect(text(renderToStaticMarkup(<HomeScreen />))).toMatch(/Vault total assets \(live\) – tUSD/);

@@ -2,7 +2,7 @@
   "name": "spillway",
   "version": "0.1.0",
   "private": true,
-  "description": "Spillway: instant exits for gated tokenized funds on Stellar",
+  "description": "Spillway: pay an invoice straight from a tokenized fund on Stellar, or sell your fund shares at once",
   "license": "MIT",
   "repository": "github:W0lfyo/spillway",
   "type": "module",
