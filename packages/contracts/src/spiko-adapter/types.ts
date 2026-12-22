@@ -71,13 +71,10 @@ export const AdapterError = {
    */
   6 : { message: "NotNext" },
   /**
-   * The issuer has not paid this request yet.
+   * The issuer has not paid enough, nor given enough shares back, to
+   * close this request yet.
    */
   7 : { message: "NotPaid" },
-  /**
-   * The issuer has not given this request's shares back.
-   */
-  8 : { message: "NotCancelled" },
   /**
    * The oracle has no NAV for the fund.
    */
@@ -145,12 +142,12 @@ export interface RedemptionRequest {
    */
   holder: string;
   /**
-   * Latest NAV at settlement (0 before, and for returned shares).
+   * Latest NAV at settlement (0 before).
    */
   nav: bigint;
   /**
-   * Stablecoin passed on to the vault (0 before, and for returned
-   * shares).
+   * Stablecoin passed on to the vault (0 before, and when returned shares
+   * covered the whole request).
    */
   payout: bigint;
   /**
@@ -163,7 +160,7 @@ export interface RedemptionRequest {
    */
   requested_at: bigint;
   /**
-   * `true` once paid, or once the shares were returned to the vault.
+   * `true` once closed, with stablecoin, returned shares or both.
    */
   settled: boolean;
   /**
@@ -173,7 +170,8 @@ export interface RedemptionRequest {
 }
 
 /**
- * Emitted when the issuer's payment for a request is passed to the vault.
+ * Emitted when a request closes: what the issuer paid or gave back for it is
+ * passed to the vault.
  */
 export interface RedemptionSettledEvent {
   name: "RedemptionSettled";
@@ -183,34 +181,21 @@ export interface RedemptionSettledEvent {
      */
     id: bigint;
     /**
-     * Shares redeemed.
+     * Shares of the request.
      */
     shares?: bigint;
     /**
-     * Value of the shares at the latest NAV.
+     * Shares given back to the vault, from cancelled redemptions.
+     */
+    returned?: bigint;
+    /**
+     * Value of the other shares at the latest NAV.
      */
     expected?: bigint;
     /**
      * Stablecoin passed on.
      */
     payout?: bigint;
-  };
-}
-
-/**
- * Emitted when the shares of a cancelled redemption go back to the vault.
- */
-export interface RedemptionReleasedEvent {
-  name: "RedemptionReleased";
-  data: {
-    /**
-     * The request id.
-     */
-    id: bigint;
-    /**
-     * Shares returned.
-     */
-    shares?: bigint;
   };
 }
 
@@ -350,4 +335,4 @@ export const SorobanFixedPointError = {
    */
   1502 : { message: "InvalidBase" }
 }
-    export type ContractEvent = VaultSetEvent | SettingsUpdatedEvent | RedemptionSettledEvent | RedemptionReleasedEvent | RedemptionRequestedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent;
+    export type ContractEvent = VaultSetEvent | SettingsUpdatedEvent | RedemptionSettledEvent | RedemptionRequestedEvent | RoleGrantedEvent | RoleRevokedEvent | AdminRenouncedEvent | RoleAdminChangedEvent | AdminTransferCompletedEvent | AdminTransferInitiatedEvent;

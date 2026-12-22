@@ -47,7 +47,7 @@ const TTL_THRESHOLD: u32 = TTL_EXTEND - 17_280;
 pub enum OperatorError {
     /// The adapter has no request with this id.
     RequestNotFound = 1,
-    /// The redemption is not due yet.
+    /// The redemption is not due yet, or an older one is open.
     NotReady = 2,
     /// The redemption was already paid, or its shares were given back.
     AlreadyPaid = 3,
@@ -142,14 +142,16 @@ impl MockOperator {
 
     /// Executes the adapter's redemption `id` (burns its shares), then pays
     /// its value at the latest NAV to the adapter. Returns the amount.
-    /// Anyone can call it once the redemption is due. Emits
-    /// [`RedemptionPaid`].
+    /// Anyone can call it once the redemption is due, oldest first: the money
+    /// of a newer one would close the older one, which could then no longer be
+    /// paid. Emits [`RedemptionPaid`].
     ///
     /// # Errors
     ///
     /// - [`OperatorError::RequestNotFound`] when `id` is unknown.
     /// - [`OperatorError::AlreadyPaid`] when it was paid before or closed.
-    /// - [`OperatorError::NotReady`] before its `ready_at`.
+    /// - [`OperatorError::NotReady`] before its `ready_at`, or while an
+    ///   older redemption is open.
     pub fn pay(e: &Env, id: u64) -> i128 {
         let config = Self::config(e);
         let adapter = AdapterClient::new(e, &config.adapter);
@@ -159,7 +161,8 @@ impl MockOperator {
         if request.settled || Self::is_paid(e, id) {
             panic_with_error!(e, OperatorError::AlreadyPaid);
         }
-        if e.ledger().timestamp() < request.ready_at {
+        if e.ledger().timestamp() < request.ready_at || adapter.open_requests().first() != Some(id)
+        {
             panic_with_error!(e, OperatorError::NotReady);
         }
         let key = DataKey::Paid(id);

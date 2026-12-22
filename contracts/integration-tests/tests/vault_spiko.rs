@@ -203,18 +203,15 @@ fn a_cancelled_redemption_returns_to_the_vault_and_goes_again() {
     let (env, _) = after_exit(1_000);
     let before = env.vault.total_assets();
     let id = env.vault.submit_redemptions();
-    assert_eq!(
-        env.adapter.try_release(&id),
-        err(AdapterError::NotCancelled)
-    );
+    assert_eq!(env.adapter.try_settle(&id), err(AdapterError::NotPaid));
 
     env.cancel(id);
     assert_eq!(env.vault.total_assets(), before);
-    env.adapter.release(&id);
+    assert_eq!(env.adapter.settle(&id), 0);
     assert_eq!(env.vault.total_assets(), before);
     assert_eq!(env.fund.balance(&env.vault.address), 1_000 * SHARE);
     assert_eq!(
-        env.adapter.try_release(&id),
+        env.adapter.try_settle(&id),
         err(AdapterError::AlreadySettled)
     );
     assert_eq!(env.vault.settle(&id), 0);
@@ -228,6 +225,105 @@ fn a_cancelled_redemption_returns_to_the_vault_and_goes_again() {
     env.pay(env.adapter.expected_payment(&again));
     env.vault.settle(&again);
     assert_eq!(env.vault.fund_exposure(), 0);
+}
+
+/// Two open redemptions of `first` and `second` whole shares.
+fn two_open(first: i128, second: i128) -> (SpikoEnv, u64, u64) {
+    let (env, holder) = after_exit(first);
+    let a = env.vault.submit_redemptions();
+    env.vault.instant_exit(&holder, &(second * SHARE), &0);
+    let b = env.vault.submit_redemptions();
+    (env, a, b)
+}
+
+/// The adapter is empty, the vault holds `shares` again, and the LPs own what
+/// they owned `before`.
+fn assert_nothing_left(env: &SpikoEnv, before: i128, shares: i128) {
+    assert!(env.vault.open_redemptions().is_empty());
+    assert_eq!(env.fund.balance(&env.adapter.address), 0);
+    assert_eq!(env.usd.balance(&env.adapter.address), 0);
+    assert_eq!(env.fund.balance(&env.vault.address), shares);
+    assert_eq!(env.vault.total_assets(), before);
+}
+
+#[test]
+fn closing_another_request_after_a_cancellation_blocks_nothing() {
+    let (env, a, b) = two_open(20_000, 10_000);
+    let before = env.vault.total_assets();
+    env.cancel(a);
+    // Nobody chooses which request the shares close.
+    assert_eq!(env.adapter.try_settle(&b), err(AdapterError::NotNext));
+    assert_eq!(env.adapter.settle(&a), 0);
+    assert_eq!(env.vault.total_assets(), before);
+
+    env.execute(b);
+    env.pay(env.adapter.expected_payment(&b));
+    env.vault.settle(&a);
+    env.vault.settle(&b);
+    assert_nothing_left(&env, before, 20_000 * SHARE);
+}
+
+#[test]
+fn the_shares_of_a_newer_request_close_the_older_one() {
+    let (env, a, b) = two_open(10_000, 20_000);
+    let before = env.vault.total_assets();
+    env.cancel(b);
+    assert_eq!(env.vault.settle(&a), 0);
+    assert_eq!(env.vault.total_assets(), before);
+    assert_eq!(env.adapter.try_settle(&b), err(AdapterError::NotPaid));
+
+    // The rest of the shares and the money of the older one close the newer.
+    let owed = SpikoEnv::value(env.shares_of(a), EURSAFO_NAV);
+    env.execute(a);
+    env.pay(owed);
+    assert_eq!(env.vault.settle(&b), owed);
+    assert_nothing_left(&env, before, 20_000 * SHARE);
+}
+
+#[test]
+fn a_payment_taken_by_a_cancelled_request_blocks_nothing() {
+    // The older request closes with the money of the newer one, before or
+    // after the issuer cancels it.
+    for cancelled_first in [true, false] {
+        let (env, a, b) = two_open(1_000, 20_000);
+        let before = env.vault.total_assets();
+        if cancelled_first {
+            env.cancel(a);
+        }
+        env.execute(b);
+        env.pay(env.adapter.expected_payment(&b));
+        env.adapter.settle(&a);
+        if !cancelled_first {
+            assert_eq!(env.adapter.try_settle(&b), err(AdapterError::NotPaid));
+            env.cancel(a);
+        }
+        env.vault.settle(&b);
+        env.vault.settle(&a);
+        assert_nothing_left(&env, before, 1_000 * SHARE);
+    }
+}
+
+#[test]
+fn shares_the_fund_refuses_to_move_do_not_hold_the_money_back() {
+    let (env, holder) = after_exit(1_000);
+    let id = env.vault.submit_redemptions();
+    // Someone sends the adapter one unit, then the issuer removes it.
+    env.fund.transfer(&holder, &env.adapter.address, &1);
+    env.revoke(&env.adapter.address);
+    let owed = env.adapter.expected_payment(&id);
+    env.execute(id);
+    env.pay(owed);
+    assert_eq!(env.vault.settle(&id), owed);
+
+    // Approved again, the next redemption takes the unit along.
+    env.approve(&env.adapter.address);
+    env.vault.instant_exit(&holder, &(1_000 * SHARE), &0);
+    let next = env.vault.submit_redemptions();
+    env.execute(next);
+    env.pay(owed);
+    assert_eq!(env.vault.settle(&next), owed);
+    assert_eq!(env.fund.balance(&env.adapter.address), 0);
+    assert_eq!(env.fund.balance(&env.vault.address), 1);
 }
 
 #[test]
@@ -272,10 +368,6 @@ fn only_the_vault_redeems_and_it_is_set_once() {
     assert_eq!(env.adapter.vault(), Some(env.vault.address.clone()));
     assert_eq!(
         env.adapter.try_settle(&9),
-        err(AdapterError::RequestNotFound)
-    );
-    assert_eq!(
-        env.adapter.try_release(&9),
         err(AdapterError::RequestNotFound)
     );
 }
@@ -366,11 +458,15 @@ fn decimals_that_do_not_work_together_are_refused() {
 enum Step {
     Exit(i128),
     Submit,
-    /// The issuer executes and pays the n-th open request.
+    /// The issuer executes and pays the n-th request it still has.
     Pay(usize),
-    /// The issuer cancels the n-th open request; the shares are released.
+    /// The issuer cancels the n-th request it still has.
     Cancel(usize),
-    Settle,
+    /// Anyone tries to close the n-th open request, whatever the issuer did
+    /// with it: directly at the adapter, or through the vault.
+    Settle(usize, bool),
+    /// Someone sends a few shares and a little stablecoin to the adapter.
+    Gift(i128, i128),
     NextDay(i128),
 }
 
@@ -379,10 +475,28 @@ fn step() -> impl Strategy<Value = Step> {
         4 => prop_oneof![1_i128..1_000, SHARE..20_000 * SHARE].prop_map(Step::Exit),
         3 => Just(Step::Submit),
         3 => (0_usize..16).prop_map(Step::Pay),
-        1 => (0_usize..16).prop_map(Step::Cancel),
-        3 => Just(Step::Settle),
+        2 => (0_usize..16).prop_map(Step::Cancel),
+        4 => (0_usize..4, any::<bool>()).prop_map(|(n, direct)| Step::Settle(n, direct)),
+        1 => (1..2 * SHARE, 1..2 * ONE).prop_map(|(shares, cash)| Step::Gift(shares, cash)),
         2 => (0_i128..2_000).prop_map(Step::NextDay),
     ]
+}
+
+/// Tries to close request `id`. The LPs may lose the tolerance for a short
+/// payment, and gain nothing while other requests are open: no share is
+/// counted twice.
+fn try_close(env: &SpikoEnv, id: u64, direct: bool) {
+    let before = env.vault.total_assets();
+    let last = env.adapter.open_requests().len() == 1;
+    let closed = if direct {
+        matches!(env.adapter.try_settle(&id), Ok(Ok(_)))
+    } else {
+        matches!(env.vault.try_settle(&id), Ok(Ok(_)))
+    };
+    let change = env.vault.total_assets() - before;
+    let tolerance = env.adapter.expected_payment(&id) * 50 / 10_000;
+    assert!(change >= -tolerance - 2, "lost {change}");
+    assert!((closed && last) || change <= 2, "gained {change}");
 }
 
 proptest! {
@@ -391,30 +505,28 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    /// Whatever the order of payments, cancellations and settlements, every
-    /// unit the issuer pays reaches the vault, no request closes unpaid, and
-    /// the LPs end up with their deposit plus all the fees and the fund's
-    /// yield.
+    /// Whatever the order of payments, cancellations and settlements, and
+    /// whichever request each of them concerns, once the issuer has paid or
+    /// cancelled everything every request closes, and every unit it paid and
+    /// every share it gave back reaches the vault.
     #[test]
     fn every_payment_reaches_the_vault(steps in prop::collection::vec(step(), 1..40)) {
         let env = SpikoEnv::new();
         env.lp(900_000 * ONE);
         let holder = env.holder(10_000_000 * SHARE);
+        let supply = env.fund.total_supply();
         let mut nav = EURSAFO_NAV;
-        let (mut unpaid, mut paid, mut exits, mut settled) =
-            (Vec::<u64>::new(), 0_i128, 0_i128, 0_i128);
-
-        let settle_all = |unpaid: &[u64], settled: &mut i128| {
-            for open in env.vault.open_redemptions() {
-                if let Ok(Ok(payout)) = env.vault.try_settle(&open.id) {
-                    *settled += payout;
-                }
-            }
-            // The adapter closes a request only against a payment: never
-            // more requests closed than paid for, by value.
-            let cash = env.usd.balance(&env.adapter.address);
-            assert!(cash >= 0 && (unpaid.is_empty() || !env.adapter.open_requests().is_empty()));
+        // Requests the issuer has neither paid nor cancelled.
+        let mut at_issuer = Vec::<u64>::new();
+        // Stablecoin sent to the adapter, and paid out by the vault.
+        let (mut received, mut exits) = (0_i128, 0_i128);
+        let pay = |id: u64, nav: i128| {
+            env.execute(id);
+            let amount = SpikoEnv::value(env.shares_of(id), nav);
+            env.pay(amount);
+            amount
         };
+
         for step in &steps {
             match *step {
                 Step::Exit(shares) => {
@@ -424,68 +536,64 @@ proptest! {
                 }
                 Step::Submit => {
                     if let Ok(Ok(id)) = env.vault.try_submit_redemptions() {
-                        unpaid.push(id);
+                        at_issuer.push(id);
                     }
                 }
-                Step::Pay(n) if !unpaid.is_empty() => {
-                    let id = unpaid.remove(n % unpaid.len());
-                    env.execute(id);
-                    let amount = SpikoEnv::value(env.shares_of(id), nav);
-                    env.pay(amount);
-                    paid += amount;
+                Step::Pay(n) if !at_issuer.is_empty() => {
+                    let id = at_issuer.remove(n % at_issuer.len());
+                    received += pay(id, nav);
                 }
-                Step::Cancel(n) if !unpaid.is_empty() => {
-                    // A request may already be closed by another one's
-                    // payment (oldest first): the issuer still owes it.
-                    let id = unpaid[n % unpaid.len()];
-                    if env.adapter.open_requests().contains(id) {
-                        unpaid.retain(|other| *other != id);
-                        env.cancel(id);
-                        env.adapter.release(&id);
+                Step::Cancel(n) if !at_issuer.is_empty() => {
+                    let id = at_issuer.remove(n % at_issuer.len());
+                    env.cancel(id);
+                }
+                Step::Settle(n, direct) => {
+                    let open = env.vault.open_redemptions();
+                    if let Some(redemption) = open.get(n as u32) {
+                        try_close(&env, redemption.id, direct);
                     }
+                }
+                Step::Gift(shares, cash) => {
+                    env.fund.transfer(&holder, &env.adapter.address, &shares);
+                    env.pay(cash);
+                    received += cash;
                 }
                 Step::NextDay(growth) => {
                     env.advance(DAY);
                     nav += growth;
                     env.publish_both(nav);
                 }
-                Step::Settle => settle_all(&unpaid, &mut settled),
                 Step::Pay(_) | Step::Cancel(_) => {}
             }
         }
 
-        // The issuer pays everything it still owes; the vault redeems what it
-        // still holds.
-        if let Ok(Ok(id)) = env.vault.try_submit_redemptions() {
-            unpaid.push(id);
+        // The issuer pays everything it still has: nothing is blocked.
+        for id in at_issuer.drain(..) {
+            received += pay(id, nav);
         }
-        for id in unpaid.drain(..) {
-            env.execute(id);
-            let amount = SpikoEnv::value(env.shares_of(id), nav);
-            env.pay(amount);
-            paid += amount;
+        for redemption in env.vault.open_redemptions() {
+            env.vault.settle(&redemption.id);
         }
-        settle_all(&unpaid, &mut settled);
-        if env.fund.balance(&env.vault.address) > 0 {
-            // Released shares, or an exit too small to be sent earlier.
+        prop_assert!(env.adapter.open_requests().is_empty());
+
+        // One more exit, then the vault redeems all it holds. What reached the
+        // adapter after its request had closed comes along.
+        env.advance(DAY);
+        env.publish_both(nav);
+        exits += env.vault.instant_exit(&holder, &SHARE, &0);
+        while env.fund.balance(&env.vault.address) > 0 {
             let id = env.vault.submit_redemptions();
-            env.execute(id);
-            let amount = SpikoEnv::value(env.shares_of(id), nav);
-            env.pay(amount);
-            paid += amount;
-            settle_all(&unpaid, &mut settled);
+            received += pay(id, nav);
+            env.vault.settle(&id);
         }
-        let stuck = env.usd.balance(&env.adapter.address);
-        prop_assert_eq!(settled + stuck, paid);
-        prop_assert_eq!(env.vault.fund_exposure(), 0);
+        prop_assert_eq!(env.fund.balance(&env.adapter.address), 0);
+        prop_assert_eq!(env.usd.balance(&env.adapter.address), 0);
         prop_assert_eq!(
             env.usd.balance(&env.vault.address),
-            900_000 * ONE - exits + settled
+            900_000 * ONE - exits + received
         );
-        // Money stays at the adapter only if a request closed before a later
-        // payment for it arrived; the next redemption takes it along.
-        if stuck > 0 {
-            prop_assert!(env.adapter.open_requests().is_empty());
-        }
+        // Every share that left the holder was burned against a payment.
+        prop_assert_eq!(env.fund.total_supply(), env.fund.balance(&holder));
+        prop_assert!(env.fund.total_supply() < supply);
     }
 }

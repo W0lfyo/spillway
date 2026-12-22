@@ -96,7 +96,28 @@ fn unknown_and_returned_redemptions_are_not_paid() {
     env.vault.instant_exit(&holder, &(1_000 * SHARE), &0);
     let id = env.vault.submit_redemptions();
     env.cancel(id);
-    env.adapter.release(&id);
+    env.adapter.settle(&id);
     env.advance(DAY);
     assert_eq!(operator.try_pay(&id), err(OperatorError::AlreadyPaid));
+}
+
+#[test]
+fn redemptions_are_paid_oldest_first() {
+    let (env, operator) = setup();
+    env.lp(100_000 * ONE);
+    let holder = env.holder(30_000 * SHARE);
+    env.vault.instant_exit(&holder, &(10_000 * SHARE), &0);
+    let first = env.vault.submit_redemptions();
+    env.vault.instant_exit(&holder, &(20_000 * SHARE), &0);
+    let second = env.vault.submit_redemptions();
+    env.advance(DAY);
+
+    // The money of the newer one would close the older one.
+    assert_eq!(operator.try_pay(&second), err(OperatorError::NotReady));
+    for id in [first, second] {
+        let paid = operator.pay(&id);
+        assert_eq!(env.vault.settle(&id), paid);
+    }
+    assert!(env.vault.open_redemptions().is_empty());
+    assert_eq!(env.usd.balance(&env.adapter.address), 0);
 }

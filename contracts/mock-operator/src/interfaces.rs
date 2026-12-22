@@ -59,6 +59,8 @@ pub struct AdapterRequest {
 pub trait AdapterInterface {
     /// Request `id`, if it exists.
     fn request(e: Env, id: u64) -> Option<AdapterRequest>;
+    /// Ids of the open requests, oldest first.
+    fn open_requests(e: Env) -> Vec<u64>;
     /// The idempotency key of request `id`.
     fn redemption_key(e: Env, id: u64) -> String;
     /// Value of request `id` at the latest NAV.

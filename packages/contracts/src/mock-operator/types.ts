@@ -28,7 +28,7 @@ export const OperatorError = {
    */
   1 : { message: "RequestNotFound" },
   /**
-   * The redemption is not due yet.
+   * The redemption is not due yet, or an older one is open.
    */
   2 : { message: "NotReady" },
   /**

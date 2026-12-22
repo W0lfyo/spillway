@@ -21,8 +21,10 @@
 //!   [`SpikoAdapter::settle`] recognises a payment by its amount: at least
 //!   the value of the shares at the latest NAV, minus a small tolerance.
 //! - **Cancellation:** the operator can cancel a redemption, which sends the
-//!   shares back to the adapter. [`SpikoAdapter::release`] returns them to
-//!   the vault, which sends them again with its next redemption.
+//!   shares back to the adapter. No function says which one it was, so
+//!   [`SpikoAdapter::settle`] counts them towards the oldest request,
+//!   whichever was cancelled. The vault redeems them again with its next
+//!   redemption.
 //!
 //! One adapter serves one vault, so everything it receives belongs to that
 //! vault. The adapter and the vault must both be approved holders.
@@ -72,10 +74,9 @@ pub enum AdapterError {
     AlreadySettled = 5,
     /// An older request must be settled first.
     NotNext = 6,
-    /// The issuer has not paid this request yet.
+    /// The issuer has not paid enough, nor given enough shares back, to
+    /// close this request yet.
     NotPaid = 7,
-    /// The issuer has not given this request's shares back.
-    NotCancelled = 8,
     /// The oracle has no NAV for the fund.
     NoNav = 9,
     /// A setting is out of bounds, or missing.
@@ -133,12 +134,12 @@ pub struct RedemptionRequest {
     /// When the payment is usually there. Informative: an earlier payment
     /// can be settled at once.
     pub ready_at: u64,
-    /// `true` once paid, or once the shares were returned to the vault.
+    /// `true` once closed, with stablecoin, returned shares or both.
     pub settled: bool,
-    /// Latest NAV at settlement (0 before, and for returned shares).
+    /// Latest NAV at settlement (0 before).
     pub nav: i128,
-    /// Stablecoin passed on to the vault (0 before, and for returned
-    /// shares).
+    /// Stablecoin passed on to the vault (0 before, and when returned shares
+    /// covered the whole request).
     pub payout: i128,
 }
 
@@ -173,30 +174,22 @@ pub struct RedemptionRequested {
     pub key: String,
 }
 
-/// Emitted when the issuer's payment for a request is passed to the vault.
+/// Emitted when a request closes: what the issuer paid or gave back for it is
+/// passed to the vault.
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RedemptionSettled {
     /// The request id.
     #[topic]
     pub id: u64,
-    /// Shares redeemed.
+    /// Shares of the request.
     pub shares: i128,
-    /// Value of the shares at the latest NAV.
+    /// Shares given back to the vault, from cancelled redemptions.
+    pub returned: i128,
+    /// Value of the other shares at the latest NAV.
     pub expected: i128,
     /// Stablecoin passed on.
     pub payout: i128,
-}
-
-/// Emitted when the shares of a cancelled redemption go back to the vault.
-#[contractevent]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RedemptionReleased {
-    /// The request id.
-    #[topic]
-    pub id: u64,
-    /// Shares returned.
-    pub shares: i128,
 }
 
 /// Emitted when the adapter is bound to its vault.
@@ -350,13 +343,15 @@ impl SpikoAdapter {
         id
     }
 
-    /// Passes the issuer's payment for request `id` to the vault. Returns
-    /// the amount. Anyone can call it.
+    /// Closes request `id` and passes what the issuer paid or gave back for it
+    /// to the vault. Returns the stablecoin amount. Anyone can call it.
     ///
-    /// Payments carry no reference, so requests are settled oldest first,
-    /// and a request counts as paid when the adapter holds at least its
-    /// value at the latest NAV minus `max_shortfall_bps`. While other
-    /// requests are open it takes at most that value; the last one takes
+    /// Neither a payment nor a cancellation names its request, so requests
+    /// close oldest first, whichever one the issuer paid or cancelled. The
+    /// fund shares the adapter holds count first: they go back to the vault,
+    /// up to the shares of the request. The stablecoin it holds must cover the
+    /// other shares at the latest NAV, minus `max_shortfall_bps`. While other
+    /// requests are open this one takes at most that value; the last one takes
     /// everything the adapter holds. Emits [`RedemptionSettled`].
     ///
     /// # Errors
@@ -372,8 +367,32 @@ impl SpikoAdapter {
             panic_with_error!(e, AdapterError::NotNext);
         }
         let settings = Self::settings(e);
+        let adapter = e.current_contract_address();
+        open.pop_front();
+        store_open(e, &open);
+
+        // Shares first. A transfer the fund refuses (paused, or a side no
+        // longer approved) must not hold the money back: they then wait for a
+        // later request.
+        let fund = TokenClient::new(e, &settings.fund);
+        let held = fund.balance(&adapter);
+        let mut returned = if open.is_empty() {
+            held
+        } else {
+            held.min(request.shares)
+        };
+        if returned > 0
+            && fund
+                .try_transfer(&adapter, &request.holder, &returned)
+                .is_err()
+        {
+            returned = 0;
+        }
+
+        // Then stablecoin, for the shares not returned.
         let nav = latest_nav(e, &settings);
-        let expected = value(e, &settings, request.shares, nav.price);
+        let unreturned = (request.shares - returned).max(0);
+        let expected = value(e, &settings, unreturned, nav.price);
         let floor = mul_div_with_rounding(
             e,
             expected,
@@ -381,16 +400,11 @@ impl SpikoAdapter {
             i128::from(BPS),
             Rounding::Ceil,
         );
-        let adapter = e.current_contract_address();
         let stablecoin = TokenClient::new(e, &settings.stablecoin);
         let cash = stablecoin.balance(&adapter);
         if cash < floor {
             panic_with_error!(e, AdapterError::NotPaid);
         }
-
-        // Effects.
-        open.pop_front();
-        store_open(e, &open);
         let payout = if open.is_empty() {
             cash
         } else {
@@ -400,56 +414,18 @@ impl SpikoAdapter {
         request.nav = nav.price;
         request.payout = payout;
         store_request(e, id, &request);
-
-        // Interaction.
         if payout > 0 {
             stablecoin.transfer(&adapter, &request.holder, &payout);
         }
         RedemptionSettled {
             id,
             shares: request.shares,
+            returned,
             expected,
             payout,
         }
         .publish(e);
         payout
-    }
-
-    /// Returns the shares of request `id` to the vault after the issuer
-    /// cancelled the redemption, and closes the request with no payout. The
-    /// vault redeems them again with its next redemption. Anyone can call
-    /// it. Emits [`RedemptionReleased`].
-    ///
-    /// # Errors
-    ///
-    /// - [`AdapterError::RequestNotFound`], [`AdapterError::AlreadySettled`].
-    /// - [`AdapterError::NotCancelled`] when the adapter does not hold the
-    ///   shares: they are still with the issuer.
-    pub fn release(e: &Env, id: u64) {
-        let mut request = open_request(e, id);
-        let settings = Self::settings(e);
-        let adapter = e.current_contract_address();
-        let fund = TokenClient::new(e, &settings.fund);
-        if fund.balance(&adapter) < request.shares {
-            panic_with_error!(e, AdapterError::NotCancelled);
-        }
-
-        // Effects.
-        let mut open = Self::open_requests(e);
-        if let Some(index) = open.first_index_of(id) {
-            open.remove(index);
-        }
-        store_open(e, &open);
-        request.settled = true;
-        store_request(e, id, &request);
-
-        // Interaction.
-        fund.transfer(&adapter, &request.holder, &request.shares);
-        RedemptionReleased {
-            id,
-            shares: request.shares,
-        }
-        .publish(e);
     }
 
     /// Request `id`, if it exists.
