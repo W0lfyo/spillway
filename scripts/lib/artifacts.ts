@@ -131,10 +131,57 @@ export const CLASSIC_CONTRACTS: readonly ContractArtifact<ClassicWasmKey>[] = [
   { ...contractArtifact("vault"), pinnedWasm: "v2/spillway_vault.wasm" },
 ];
 
+/** The entry of `CLASSIC_CONTRACTS` for `key`. */
+export function classicArtifact<Key extends ClassicWasmKey>(key: Key): ContractArtifact<Key> {
+  const found = CLASSIC_CONTRACTS.find((artifact): artifact is ContractArtifact<Key> => artifact.key === key);
+  if (!found) throw new Error(`unknown contract ${key}`);
+  return found;
+}
+
+/** Our Wasm contracts in a Spiko-type stack (`lib/spiko-stack.ts`). */
+export type SpikoWasmKey = "oracle" | "reference" | "faucet" | "adapter" | "vault";
+
+/**
+ * Our Wasm contracts in a Spiko-type stack, in deployment order. The fund's
+ * own contracts run Spiko's bytecode, deployed from its hash.
+ */
+export const SPIKO_CONTRACTS: readonly ContractArtifact<SpikoWasmKey>[] = [
+  contractArtifact("oracle"),
+  contractArtifact("reference"),
+  classicArtifact("faucet"),
+  {
+    key: "adapter",
+    label: "spiko-adapter",
+    crate: "spiko-adapter",
+    wasm: "spiko_adapter.wasm",
+    module: "spiko-adapter",
+    namespace: "spikoAdapter",
+    simulated: false,
+  },
+  contractArtifact("vault"),
+];
+
+/**
+ * The simulated operator of the long-lived Spiko-type fund: approves
+ * visitors and pays redemptions, so that nobody needs the issuer's key.
+ */
+export const OPERATOR_CONTRACT: ContractArtifact<"operator"> = {
+  key: "operator",
+  label: "mock-operator",
+  crate: "mock-operator",
+  wasm: "mock_operator.wasm",
+  module: "mock-operator",
+  namespace: "mockOperator",
+  simulated: true,
+};
+
 /** One entry per current Wasm file (the first contract using it). */
-export const WASM_ARTIFACTS: readonly ContractArtifact[] = [...CONTRACTS, ...CLASSIC_CONTRACTS].filter(
-  (artifact, index, all) => all.findIndex((other) => other.wasm === artifact.wasm) === index,
-);
+export const WASM_ARTIFACTS: readonly ContractArtifact[] = [
+  ...CONTRACTS,
+  ...CLASSIC_CONTRACTS,
+  ...SPIKO_CONTRACTS,
+  OPERATOR_CONTRACT,
+].filter((artifact, index, all) => all.findIndex((other) => other.wasm === artifact.wasm) === index);
 
 /** Reads a committed Wasm file and returns its bytes and SHA-256 hash (hex). */
 export function readWasm(file: string): { bytes: Buffer; hash: string } {

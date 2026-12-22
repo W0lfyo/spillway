@@ -1,0 +1,294 @@
+/**
+ * Deploys and wires a Spillway vault for a fund that runs Spiko's own
+ * contracts, the way `contracts/integration-tests` (`SpikoEnv`) does it in
+ * Rust tests:
+ *
+ * - The fund's token, redemption contract and permission manager are new
+ *   instances of the bytecode eurSAFO runs on Stellar mainnet, created from
+ *   its hash. Nothing is copied into this repository. The fund is ours
+ *   (`dEON`, SIMULATED): it is not eurSAFO and has no assets.
+ * - `issuer` plays Spiko's part with its own key: it approves holders,
+ *   issues shares, executes redemptions and pays them.
+ * - `ctEUR` (SIMULATED) is a classic stablecoin, as EURC is on Stellar.
+ *
+ * Not affiliated with Spiko. See `docs/decisions/0011-spiko-adapter.md`.
+ */
+import { createHash } from "node:crypto";
+import { type rpc, xdr } from "@stellar/stellar-sdk";
+import { type AssembledTransaction, Client as ContractClient, type MethodOptions } from "@stellar/stellar-sdk/contract";
+import { navOracle, sacFaucet, spikoAdapter, spillwayVault } from "@spillway/contracts";
+import type { Actor } from "./accounts.ts";
+import { type ContractArtifact, SPIKO_CONTRACTS, type SpikoWasmKey } from "./artifacts.ts";
+import { connectSac, handOver, issueAsset } from "./classic.ts";
+import { EURSAFO, EURSAFO_NAV, mainnet, type PublishedNav, readPublishedNav, scaleNav, SPIKO_REDEMPTION } from "./spiko.ts";
+import { deployContract, deployNavFeeds, fundAsset, type StackConfig, wasmIsLive } from "./stack.ts";
+import { type Journal, send, sendOperation, uploadWasmOperation } from "./tx.ts";
+
+export const FUND_CODE = "dEON";
+export const FUND_NAME = "Demo Euro Overnight Fund";
+export const STABLECOIN_CODE = "ctEUR";
+/** Decimals of the fund share, as on every Spiko fund. */
+export const SHARE_DECIMALS = 5;
+/** One whole fund share. */
+export const SHARE = 10n ** BigInt(SHARE_DECIMALS);
+/** Decimals of the NAV feeds. */
+const NAV_DECIMALS = 7;
+
+/** The roles of Spiko's permission manager. */
+export const ROLE = {
+  holder: "WLISTED",
+  approver: "WLISTER",
+  minter: "MINTER",
+  burner: "BURNER",
+  executor: "REXECUTOR",
+} as const;
+
+export type SpikoBytecodeKey = "roles" | "fund" | "redemption";
+
+/** The bytecode of Spiko's contracts, by its hash, and the mainnet contract that runs it. */
+export const SPIKO_BYTECODE: Record<SpikoBytecodeKey, { label: string; hash: string; mainnet: string }> = {
+  roles: {
+    label: "permission manager",
+    hash: "f4de70f678124ba1f17642e07b7a06355deb468e0df573b8897269258fb0ff1a",
+    mainnet: "CBGHLRSX5D5YMBPNK4ZGMUTJUHFIT7YGXGJURM5LFNZ7B6WNSXLGS26M",
+  },
+  fund: {
+    label: "fund token",
+    hash: "83bf0a7fbe1502271f2e14d2a5a46c9cde1aa213be97616bd7c6b102b342692f",
+    mainnet: EURSAFO,
+  },
+  redemption: {
+    label: "redemption",
+    hash: "ebad9a30db7f22f11743c9857b86ba1784600f71fb4dae5236f5139d3e465e59",
+    mainnet: SPIKO_REDEMPTION,
+  },
+};
+
+/** Contract IDs of a Spiko-type stack. */
+export type SpikoIds = Record<SpikoWasmKey | SpikoBytecodeKey | "eur", string>;
+
+type Call<Args, Result> = (args: Args, options?: MethodOptions) => Promise<AssembledTransaction<Result>>;
+
+/** The functions of Spiko's permission manager the scripts use. */
+export interface PermissionManager {
+  has_role: Call<{ account: string; role: string }, number | null | undefined>;
+  grant_role: Call<{ caller: string; account: string; role: string }, null>;
+  revoke_role: Call<{ caller: string; account: string; role: string }, null>;
+  grant_role_batch: Call<{ caller: string; users: string[]; role: string }, null>;
+}
+
+/** The functions of a Spiko fund token the scripts use. */
+export interface SpikoToken {
+  balance: Call<{ account: string }, bigint>;
+  mint: Call<{ account: string; amount: bigint; caller: string }, null>;
+  transfer: Call<{ from: string; to: string; amount: bigint }, null>;
+  set_permission_manager: Call<{ permission_manager: string }, null>;
+  set_redemption: Call<{ redemption: string }, null>;
+}
+
+/** One redemption: token, holder, shares and idempotency key. */
+export type RedemptionOperation = readonly [token: string, holder: string, shares: bigint, key: string];
+
+/** The functions of Spiko's redemption contract the scripts use. */
+export interface SpikoRedemption {
+  add_token: Call<{ token_contract_address: string }, null>;
+  set_permission_manager: Call<{ permission_manager: string }, null>;
+  execute_redemptions: Call<{ caller: string; operations: RedemptionOperation[] }, null>;
+}
+
+/** Clients for Spiko's contracts, built from the interface in their own bytecode. */
+export async function connectSpiko(ids: Pick<SpikoIds, SpikoBytecodeKey>, actor: Actor) {
+  const [roles, fund, redemption] = await Promise.all([
+    ContractClient.from<PermissionManager>(actor.clientOptions(ids.roles)),
+    ContractClient.from<SpikoToken>(actor.clientOptions(ids.fund)),
+    ContractClient.from<SpikoRedemption>(actor.clientOptions(ids.redemption)),
+  ]);
+  return { roles, fund, redemption };
+}
+
+/** Typed clients for our contracts in a Spiko-type stack, acting as `actor`. */
+export async function connectOurs(ids: SpikoIds, actor: Actor) {
+  return {
+    eur: await connectSac(ids.eur, actor),
+    faucet: new sacFaucet.Client(actor.clientOptions(ids.faucet)),
+    oracle: new navOracle.Client(actor.clientOptions(ids.oracle)),
+    reference: new navOracle.Client(actor.clientOptions(ids.reference)),
+    adapter: new spikoAdapter.Client(actor.clientOptions(ids.adapter)),
+    vault: new spillwayVault.Client(actor.clientOptions(ids.vault)),
+  };
+}
+
+/** The hash of the bytecode a mainnet contract runs now. */
+export async function mainnetWasmHash(contractId: string): Promise<string | undefined> {
+  const entry: rpc.Api.LedgerEntryResult = await mainnet.getContractData(
+    contractId,
+    xdr.ScVal.scvLedgerKeyContractInstance(),
+  );
+  if (entry.val.type !== "contractData") return undefined;
+  const value = entry.val.value.val;
+  if (value.type !== "scvContractInstance") return undefined;
+  const { executable } = value.value;
+  return executable.type === "contractExecutableWasm" ? executable.value.toString() : undefined;
+}
+
+/**
+ * Makes sure Spiko's three bytecodes are on testnet. One that is missing is
+ * read from mainnet, checked against its hash and uploaded.
+ */
+export async function ensureSpikoBytecode(journal: Journal, uploader: Actor, log = console.log): Promise<void> {
+  for (const { label, hash } of Object.values(SPIKO_BYTECODE)) {
+    if (await wasmIsLive(hash)) {
+      log(`    = Spiko's ${label} bytecode already on testnet (${hash.slice(0, 12)}…)`);
+      continue;
+    }
+    const bytes = await mainnet.getContractWasmByHash(Buffer.from(hash, "hex"));
+    if (createHash("sha256").update(bytes).digest("hex") !== hash) throw new Error(`unexpected bytecode for ${label}`);
+    await sendOperation(journal, `upload Spiko's ${label} bytecode, read from mainnet`, uploader, uploadWasmOperation(Buffer.from(bytes)));
+  }
+}
+
+/** eurSAFO's official NAV from its two publishers. */
+export interface OfficialNavs {
+  spiko: PublishedNav;
+  chainlink: PublishedNav;
+  /** False when a publisher could not be read and the recorded value is used instead. */
+  live: boolean;
+}
+
+/** eurSAFO's NAV on 2026-12-21, on both sources: used when they cannot be read. */
+const RECORDED_NAV: PublishedNav = { price: 1_020_167n, decimals: 6, updatedAt: Date.UTC(2026, 11, 21, 19, 42, 12) / 1_000 };
+
+/** Reads eurSAFO's NAV from Spiko's own feed and from Chainlink's. */
+export async function readOfficialNavs(): Promise<OfficialNavs> {
+  try {
+    const [spiko, chainlink] = await Promise.all([
+      readPublishedNav(EURSAFO_NAV.spiko),
+      readPublishedNav(EURSAFO_NAV.chainlink),
+    ]);
+    return { spiko, chainlink, live: true };
+  } catch {
+    return { spiko: RECORDED_NAV, chainlink: RECORDED_NAV, live: false };
+  }
+}
+
+/** A published NAV as our feeds store it. */
+export const feedNav = (nav: PublishedNav): bigint => scaleNav(nav, NAV_DECIMALS);
+
+export type SpikoConfig = Pick<StackConfig, "settlementDelay" | "vaultParams" | "administrator"> & {
+  /** How far below the shares' value the issuer's payment may be, in basis points. */
+  maxShortfallBps: number;
+  navs: OfficialNavs;
+};
+
+/** The adapter's default tolerance: 0.50%, the vault's own limit for a NAV move. */
+export const DEFAULT_SHORTFALL_BPS = 50;
+
+/** Deploys a Spiko-type stack administered by `issuer`, then wires it. Returns the contract IDs. */
+export async function deploySpikoStack(
+  journal: Journal,
+  issuer: Actor,
+  wasm: Record<SpikoWasmKey, string>,
+  config: SpikoConfig,
+  log = console.log,
+): Promise<SpikoIds> {
+  const owner = issuer.address;
+  const administrator = config.administrator ?? issuer;
+  const ours = (key: SpikoWasmKey, args: Record<string, unknown>) => {
+    const artifact = SPIKO_CONTRACTS.find((c): c is ContractArtifact<SpikoWasmKey> => c.key === key);
+    if (!artifact) throw new Error(`unknown contract ${key}`);
+    return deployContract(journal, issuer, artifact, wasm[key], args, log);
+  };
+  const theirs = (key: SpikoBytecodeKey, args: Record<string, unknown>) => {
+    const { label, hash } = SPIKO_BYTECODE[key];
+    return deployContract(journal, issuer, { key: `spiko-${key}`, label: `Spiko's ${label}` }, hash, args, log);
+  };
+
+  const roles = await theirs("roles", { admin: owner });
+  const fund = await theirs("fund", { owner, name: FUND_NAME, symbol: FUND_CODE, decimals: SHARE_DECIMALS });
+  const redemption = await theirs("redemption", { owner });
+  const eur = await issueAsset(journal, issuer, STABLECOIN_CODE, 0, log);
+  const { oracle, reference } = await deployNavFeeds(journal, issuer, wasm, log, administrator, "EUR");
+  const faucet = await ours("faucet", { admin: owner, asset: eur.sac });
+  const adapter = await ours("adapter", {
+    admin: owner,
+    settings: {
+      fund,
+      stablecoin: eur.sac,
+      oracle,
+      permission_manager: roles,
+      settlement_delay: config.settlementDelay,
+      max_shortfall_bps: config.maxShortfallBps,
+    },
+  });
+  const vault = await ours("vault", { admin: owner, fund, asset: eur.sac, oracle, desk: adapter, params: config.vaultParams });
+  await handOver(journal, eur, { name: "faucet", id: faucet }, log);
+
+  const ids: SpikoIds = { roles, fund, redemption, eur: eur.sac, oracle, reference, faucet, adapter, vault };
+  await wireFund(journal, issuer, ids, log);
+  await wireVault(journal, issuer, administrator, ids, config.navs, log);
+  return ids;
+}
+
+/**
+ * The issuer's side, as Spiko sets up a fund: the token and the redemption
+ * contract follow the permission manager, the redemption contract may burn,
+ * the operator may approve, issue and execute, and the redemption contract,
+ * the adapter and the vault are approved holders. The approvals come last,
+ * so a vault that is approved means all of it is done.
+ */
+async function wireFund(journal: Journal, issuer: Actor, ids: SpikoIds, log: (line: string) => void): Promise<void> {
+  const { roles, fund, redemption } = await connectSpiko(ids, issuer);
+  if (typeof (await roles.has_role({ account: ids.vault, role: ROLE.holder })).result === "number") {
+    log("    = fund roles: already set");
+    return;
+  }
+  const caller = issuer.address;
+  const permission_manager = ids.roles;
+  await send(journal, "token.set_permission_manager", await fund.set_permission_manager({ permission_manager }));
+  await send(journal, "token.set_redemption", await fund.set_redemption({ redemption: ids.redemption }));
+  await send(journal, "redemption.set_permission_manager", await redemption.set_permission_manager({ permission_manager }));
+  await send(journal, "redemption.add_token", await redemption.add_token({ token_contract_address: ids.fund }));
+  for (const [account, role, name] of [
+    [ids.redemption, ROLE.burner, "redemption contract"],
+    [caller, ROLE.approver, "issuer"],
+    [caller, ROLE.minter, "issuer"],
+    [caller, ROLE.executor, "issuer"],
+  ] as const) {
+    await send(journal, `grant_role(${name}, ${role})`, await roles.grant_role({ caller, account, role }));
+  }
+  await send(
+    journal,
+    "issuer approves the redemption contract, the adapter and the vault as holders",
+    await roles.grant_role_batch({ caller, users: [ids.redemption, ids.adapter, ids.vault], role: ROLE.holder }),
+  );
+}
+
+/** Our side: the adapter serves the vault, and the two feeds carry the NAV the vault checks. */
+async function wireVault(
+  journal: Journal,
+  issuer: Actor,
+  administrator: Actor,
+  ids: SpikoIds,
+  navs: OfficialNavs,
+  log: (line: string) => void,
+): Promise<void> {
+  const c = await connectOurs(ids, issuer);
+  if ((await c.adapter.vault()).result) log("    = adapter bound to the vault: already done");
+  else await send(journal, "adapter.set_vault(vault)", await c.adapter.set_vault({ vault: ids.vault }));
+
+  const asset = fundAsset(ids);
+  for (const [feed, publisher, nav, name] of [
+    [c.oracle, issuer, navs.spiko, "fund NAV feed ← Spiko's feed"],
+    [new navOracle.Client(administrator.clientOptions(ids.reference)), administrator, navs.chainlink, "reference NAV feed ← Chainlink"],
+  ] as const) {
+    if ((await feed.lastprice({ asset })).result) log(`    = ${name}: already published`);
+    else
+      await send(
+        journal,
+        `${name}: ${(Number(nav.price) / 10 ** nav.decimals).toFixed(nav.decimals)}`,
+        await feed.publish({ asset, price: feedNav(nav), publisher: publisher.address }),
+      );
+  }
+  if ((await c.vault.reference_feed()).result === ids.reference) log("    = vault checks the reference feed: already done");
+  else await send(journal, "vault.set_reference_feed(reference)", await c.vault.set_reference_feed({ feed: ids.reference }));
+}

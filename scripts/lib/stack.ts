@@ -103,7 +103,7 @@ export const NAV_FEEDS = [
 export type NavFeedIds = Record<(typeof NAV_FEEDS)[number]["key"], string>;
 
 /** Whether a Wasm blob with this hash is on the network and not archived. */
-async function wasmIsLive(wasmHash: string): Promise<boolean> {
+export async function wasmIsLive(wasmHash: string): Promise<boolean> {
   const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, "hex") }));
   const { entries, latestLedger } = await server.getLedgerEntries(key);
   const entry = entries[0];
@@ -190,7 +190,7 @@ export function deploySalt(key: string, wasmHash: string, args: Record<string, u
 export async function deployContract(
   journal: Journal,
   deployer: Actor,
-  artifact: ContractArtifact,
+  artifact: Pick<ContractArtifact, "key" | "label">,
   wasmHash: string,
   args: Record<string, unknown>,
   log: (line: string) => void,
@@ -255,7 +255,7 @@ export async function deployStack(
 /**
  * Deploys the two NAV feeds: `issuer` is admin and publisher of the fund's
  * own feed, `administrator` of the reference feed. A feed holds the NAV of
- * any number of funds.
+ * any number of funds in `currency`.
  */
 export async function deployNavFeeds(
   journal: Journal,
@@ -263,9 +263,10 @@ export async function deployNavFeeds(
   wasm: Record<"oracle" | "reference", string>,
   log = console.log,
   administrator = issuer,
+  currency = "USD",
 ): Promise<NavFeedIds> {
   const deploy = (key: "oracle" | "reference", owner: Actor) => {
-    const args = { admin: owner.address, publisher: owner.address, base: { tag: "Other", values: ["USD"] } };
+    const args = { admin: owner.address, publisher: owner.address, base: { tag: "Other", values: [currency] } };
     // The salt includes the key: two instances even with the same arguments.
     return deployContract(journal, issuer, contractArtifact(key), wasm[key], args, log);
   };

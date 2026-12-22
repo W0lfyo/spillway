@@ -33,7 +33,7 @@ import {
 } from "@stellar/stellar-sdk/contract";
 import { navOracle, redemptionDesk, sacFaucet, spillwayVault } from "@spillway/contracts";
 import { type Actor, actorFromKeypair, friendbot } from "./accounts.ts";
-import { CLASSIC_CONTRACTS, type ClassicWasmKey } from "./artifacts.ts";
+import { classicArtifact, type ClassicWasmKey } from "./artifacts.ts";
 import { NETWORK, server } from "./network.ts";
 import {
   contractExists,
@@ -118,7 +118,7 @@ export async function trustlineBalance(account: string, asset: ClassicAsset): Pr
 }
 
 /** A classic asset, its issuer and the ID of its SAC. */
-interface IssuedAsset {
+export interface IssuedAsset {
   asset: ClassicAsset;
   issuer: Actor;
   sac: string;
@@ -149,7 +149,7 @@ async function accountSettings(address: string): Promise<{ flags: number; master
  * Creates the issuer account of `code`, sets its flags (before any trustline
  * exists, so they apply to every holder) and deploys the asset's SAC.
  */
-async function issueAsset(
+export async function issueAsset(
   journal: Journal,
   admin: Actor,
   code: string,
@@ -188,7 +188,7 @@ async function issueAsset(
 }
 
 /** Makes `newAdmin` the admin of the asset's SAC, then locks the issuer account for good. */
-async function handOver(
+export async function handOver(
   journal: Journal,
   { asset, issuer, sac }: IssuedAsset,
   newAdmin: { name: string; id: string },
@@ -223,11 +223,8 @@ export async function deployClassicStack(
   feeds?: NavFeedIds,
   log = console.log,
 ): Promise<ClassicStack> {
-  const deploy = (key: ClassicWasmKey, args: Record<string, unknown>) => {
-    const artifact = CLASSIC_CONTRACTS.find((c) => c.key === key);
-    if (!artifact) throw new Error(`unknown contract ${key}`);
-    return deployContract(journal, admin, artifact, wasm[key], args, log);
-  };
+  const deploy = (key: ClassicWasmKey, args: Record<string, unknown>) =>
+    deployContract(journal, admin, classicArtifact(key), wasm[key], args, log);
 
   const fund = await issueAsset(journal, admin, FUND_CODE, REGULATED_FLAGS, log);
   const usd = await issueAsset(journal, admin, STABLECOIN_CODE, 0, log);

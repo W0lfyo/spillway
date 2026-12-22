@@ -36,7 +36,8 @@ flowchart LR
 
 | Crate | Role | Deployed |
 |---|---|---|
-| [`spillway-vault`](../contracts/spillway-vault) | The product. Prices LP shares on `cash + fund shares × NAV − queue debt − exit fees not released yet`, buys fund shares from eligible holders behind NAV guards (age, jump, divergence from a reference feed) and caps, pays custodians on a muxed address, redeems them at the desk, queues LP withdrawals when the cash is at the desk. Talks to the fund, verifier and desk through minimal interfaces (`interfaces.rs`): a fund with the same interfaces works, whether its share is a SEP-57 token or a classic asset ([below](#two-kinds-of-fund-share)); another one needs an adapter. | yes |
+| [`spillway-vault`](../contracts/spillway-vault) | The product. Prices LP shares on `cash + fund shares × NAV − queue debt − exit fees not released yet`, buys fund shares from eligible holders behind NAV guards (age, jump, divergence from a reference feed) and caps, pays custodians on a muxed address, redeems them at the desk, queues LP withdrawals when the cash is at the desk. Talks to the fund, verifier and desk through minimal interfaces (`interfaces.rs`): a fund with the same interfaces works, whether its share is a SEP-57 token or a classic asset ([below](#three-kinds-of-fund-share)); another one goes through an adapter. | yes |
+| [`spiko-adapter`](../contracts/spiko-adapter) | Part of the product. Stands for the redemption desk of a fund that runs Spiko's contracts: reads the holder role in Spiko's permission manager, redeems through the token's `redeem`, recognises the issuer's payment by its amount and passes it to the vault ([decision 0011](decisions/0011-spiko-adapter.md)). Not affiliated with Spiko. | yes |
 | [`mock-fund`](../contracts/mock-fund) | Fund share token, an OpenZeppelin RWA token: every transfer checks the identity verifier and the compliance contract. | yes (simulated) |
 | [`mock-kyc`](../contracts/mock-kyc) | Allowlist the issuer manages; testnet-only `self_verify`. | yes (simulated) |
 | [`mock-compliance`](../contracts/mock-compliance) | OpenZeppelin compliance contract bound to the fund, no module. | yes (simulated) |
@@ -48,16 +49,17 @@ flowchart LR
 | [`integration-tests`](../contracts/integration-tests) | Test fixture deploying everything as `deploy.ts` does, cross-contract scenarios, the random-operation model used by the property tests and the fuzzer. | never |
 | [`fuzz`](../contracts/fuzz) | cargo-fuzz harness (its own workspace, nightly). | never |
 
-## Two kinds of fund share
+## Three kinds of fund share
 
-The vault reads the fund's kind from its address (`Address::executable`, exposed as `fund_standard()`), so there is nothing to configure ([decision 0009](decisions/0009-classic-regulated-assets.md)).
+The vault reads the fund's kind from the fund itself (`Address::executable`, then `identity_verifier`; exposed as `fund_standard()`), so there is nothing to configure ([decision 0009](decisions/0009-classic-regulated-assets.md), [decision 0011](decisions/0011-spiko-adapter.md)).
 
-| | SEP-57 token (`dOVN`) | Classic asset (`dGOV`) |
-|---|---|---|
-| What the share is | A Wasm contract (OpenZeppelin RWA token) | A classic Stellar asset, called through its built-in Stellar Asset Contract (SAC) |
-| Who may hold it | Accounts its identity verifier accepts | Accounts whose trustline the issuer has authorized (`AUTH_REQUIRED`) |
-| The vault's eligibility check | `identity_verifier().verify_identity(holder)` | `authorized(holder)` on the SAC |
-| How the vault holds it | On the allowlist | Its contract balance is authorized by the issuer |
+| | SEP-57 token (`dOVN`) | Classic asset (`dGOV`) | Token behind an adapter (`dEON`, on Spiko's bytecode) |
+|---|---|---|---|
+| What the share is | A Wasm contract (OpenZeppelin RWA token) | A classic Stellar asset, called through its built-in Stellar Asset Contract (SAC) | A Wasm contract with its issuer's own interface |
+| Who may hold it | Accounts its identity verifier accepts | Accounts whose trustline the issuer has authorized (`AUTH_REQUIRED`) | Accounts with the role `WLISTED` in the issuer's permission manager |
+| The vault's eligibility check | `identity_verifier().verify_identity(holder)` | `authorized(holder)` on the SAC | `is_holder_approved(holder)` on the adapter |
+| How the vault holds it | On the allowlist | Its contract balance is authorized by the issuer | It has the role, and so has the adapter |
+| How it is redeemed | At the desk | At the desk | `redeem` on the token; the issuer burns the shares, then pays the adapter with a plain transfer |
 
 ```mermaid
 sequenceDiagram
@@ -74,6 +76,27 @@ sequenceDiagram
 ```
 
 The same call does nothing when the trustline exists or the holder is a contract. A stablecoin that is a contract token (`tUSD`) needs no trustline.
+
+A redemption through the adapter:
+
+```mermaid
+sequenceDiagram
+  participant K as Keeper (anyone)
+  participant V as Vault
+  participant A as spiko-adapter
+  participant T as Fund token (Spiko's bytecode)
+  participant S as Redemption contract (Spiko's bytecode)
+  participant I as Issuer's operator
+  K->>V: submit_redemptions
+  V->>A: request_redemption(shares)
+  A->>T: transfer(vault → adapter), then redeem(shares, key)
+  T->>S: on_redeem: shares held, event REDEEM / INIT
+  I->>S: execute_redemptions: shares burned, event REDEEM / EXEC
+  I->>A: plain stablecoin transfer, no reference
+  K->>V: settle(id)
+  V->>A: settle(id): paid if the amount matches shares × NAV, within 0.50%
+  A-->>V: the payment
+```
 
 ## The life of an exit
 
@@ -107,9 +130,11 @@ sequenceDiagram
 | [`scripts/deploy.ts`](../scripts/deploy.ts) | Idempotent long-lived deployment with deterministic salts; writes `deployments/testnet.json`. Two stacks: `dOVN` (the web app's) and, next to it, the classic-asset one (`dGOV`), which shares the two NAV feeds. Their vaults and desks keep the builds of `deployments/wasm/v1` and `wasm/v2`, so a new build never replaces them (checked by `stack.test.ts`). |
 | [`scripts/demo.ts`](../scripts/demo.ts) | `npm run demo`: deploys a fresh stack on Friendbot accounts and runs the whole scenario, printing every transaction. |
 | [`scripts/demo-classic.ts`](../scripts/demo-classic.ts) | `npm run demo:classic`: the same for a classic-asset fund and a classic stablecoin. |
+| [`scripts/demo-spiko.ts`](../scripts/demo-spiko.ts) | `npm run demo:spiko`: the same for a fund on the bytecode eurSAFO runs on mainnet, at eurSAFO's official NAV. |
+| [`scripts/demand.ts`](../scripts/demand.ts) | `npm run demand`: reads and adds up the redemptions of Spiko's funds on Stellar mainnet ([DEMAND.md](DEMAND.md)). |
 | [`scripts/keeper.ts`](../scripts/keeper.ts) | For each of the two vaults: publishes the simulated NAVs, submits the vault's shares, waits the one-minute settlement delay and settles, so one run completes a redemption. Its decisions are pure functions ([`keeper-plan.ts`](../scripts/lib/keeper-plan.ts), unit tested). Scheduled in GitHub Actions (GitHub may delay or skip runs, see decision 0008) with a key that only holds the `publisher` role of the two NAV feeds. |
 | [`apps/web`](../apps/web) | Static React app on GitHub Pages: reads through RPC simulations and `getEvents`, writes with a demo account or a wallet (Stellar Wallets Kit). |
 
 ## Decisions
 
-[0001 OpenZeppelin version](decisions/0001-openzeppelin-version.md) · [0002 demo stablecoin](decisions/0002-demo-stablecoin.md) · [0003 simulated fund](decisions/0003-simulated-fund-environment.md) · [0004 vault accounting](decisions/0004-vault-accounting.md) · [0005 testnet deployment and demo](decisions/0005-testnet-deploy-and-demo.md) · [0006 web app and keeper](decisions/0006-web-app-and-keeper.md) · [0007 custodial payouts and a second NAV source](decisions/0007-custodial-payouts-and-second-nav-source.md) · [0008 NAV age limit of the live deployment](decisions/0008-live-nav-age.md) · [0009 classic regulated assets](decisions/0009-classic-regulated-assets.md) · [0010 fee release, redemption size, weekends](decisions/0010-fee-release-redemption-size-weekends.md). Security model and known limits: [SECURITY.md](SECURITY.md). Fee, LP return and break-even: [ECONOMICS.md](ECONOMICS.md).
+[0001 OpenZeppelin version](decisions/0001-openzeppelin-version.md) · [0002 demo stablecoin](decisions/0002-demo-stablecoin.md) · [0003 simulated fund](decisions/0003-simulated-fund-environment.md) · [0004 vault accounting](decisions/0004-vault-accounting.md) · [0005 testnet deployment and demo](decisions/0005-testnet-deploy-and-demo.md) · [0006 web app and keeper](decisions/0006-web-app-and-keeper.md) · [0007 custodial payouts and a second NAV source](decisions/0007-custodial-payouts-and-second-nav-source.md) · [0008 NAV age limit of the live deployment](decisions/0008-live-nav-age.md) · [0009 classic regulated assets](decisions/0009-classic-regulated-assets.md) · [0010 fee release, redemption size, weekends](decisions/0010-fee-release-redemption-size-weekends.md) · [0011 adapter for Spiko's funds](decisions/0011-spiko-adapter.md). Security model and known limits: [SECURITY.md](SECURITY.md). Fee, LP return and break-even: [ECONOMICS.md](ECONOMICS.md).
