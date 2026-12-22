@@ -42,6 +42,8 @@ interface FundBase {
   settlementDelay: number;
   /** Whether the vault leaves weekends out of the NAV's age (decision 0010; the dOVN vault runs an older build). */
   navAgeSkipsWeekends: boolean;
+  /** Whether the fund's vault runs an earlier build of Spillway than the one in the repository. */
+  olderBuild: boolean;
   /** For the list on the Vault page. */
   contracts: readonly FundContract[];
 }
@@ -78,6 +80,7 @@ export const DEON: SpikoFund = {
   summary: "Runs eurSAFO's contract code, at its official NAV",
   settlementDelay: settlementDelaySeconds,
   navAgeSkipsWeekends: true,
+  olderBuild: false,
   ids: {
     vault: spiko.vault,
     fund: spiko.fund,
@@ -113,6 +116,7 @@ export const DOVN: Sep57Fund = {
   summary: "Standard SEP-57 fund token, simulated NAV",
   settlementDelay: settlementDelaySeconds,
   navAgeSkipsWeekends: false,
+  olderBuild: true,
   apyBps: fundApyBps,
   ids: {
     vault: sep57.vault,

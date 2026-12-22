@@ -34,7 +34,8 @@ export function FundSwitch({ route }: { route: Route }) {
         ) : (
           <>
             The fund (dOVN), its KYC registry, its NAV feeds, its redemption desk and the tUSD stablecoin are simulated by our
-            own contracts, because no tokenized money-market fund exists on testnet.
+            own contracts, because no tokenized money-market fund exists on testnet. This vault runs an earlier build of Spillway than
+            the dEON one.
           </>
         )}
       </details>

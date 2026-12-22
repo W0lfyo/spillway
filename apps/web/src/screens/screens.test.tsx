@@ -4,6 +4,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Header } from "../components/Header.tsx";
 import { DEON, DOVN, type Fund } from "../funds.ts";
 import type { AppState } from "../state/app.tsx";
 import type { CompanyDemo } from "../state/useCompany.ts";
@@ -111,6 +112,7 @@ function show(account?: AccountState, fund: Fund = DOVN): void {
     vault: { data: fund === DEON ? DEON_VAULT : VAULT, loading: false },
     account: { data: account, loading: false },
     refresh: () => undefined,
+    refreshKey: 0,
     txs: [],
     sending: false,
     send: () => Promise.resolve(undefined),
@@ -146,7 +148,8 @@ describe("HomeScreen", () => {
   it("names eurSAFO's NAV and what is simulated around it", () => {
     show(undefined, DEON);
     const page = text(renderToStaticMarkup(<HomeScreen />));
-    expect(page).toContain("eurSAFO's official NAV (live) 1.020167");
+    expect(page).toContain("eurSAFO's official NAV, our last copy 1.020167 copied to testnet 6.0 h ago");
+    expect(page).not.toMatch(/NAV[^.]{0,20}\(live/);
     expect(page).toMatch(/Issuer: approvals, burns and payments Simulated by our contract/);
     expect(page).not.toContain("tUSD");
   });
@@ -239,6 +242,16 @@ describe("PayScreen", () => {
     expect(html).toMatch(/<button class="btn full">Pay 500\.00 ctEUR/);
     expect(text(html)).not.toContain("Create the demo company");
   });
+  it("does not show the visitor's own account as the payer", () => {
+    show(DEON_HOLDER, DEON);
+    // The header reads the theme from the document.
+    vi.stubGlobal("document", { documentElement: { classList: { contains: () => false } } });
+    const short = "GASC…ALR5";
+    expect(text(renderToStaticMarkup(<Header route="exit" />))).toContain(short);
+    expect(text(renderToStaticMarkup(<Header route="pay" />))).not.toMatch(/GASC|Demo account|Connect wallet/);
+    vi.unstubAllGlobals();
+    expect(text(render(nobody))).toContain("This page pays from its own demo company");
+  });
   it("says why a payment is not possible before it is sent", () => {
     const html = render({ ...ready, state: { shares: 100n * SHARE, companyXlm: 0n, platformXlm: ONE, supplierCash: 0n, capacity: ONE } });
     expect(text(html)).toContain("You hold only 100.00 dEON.");
@@ -294,6 +307,12 @@ describe("VaultScreen", () => {
     const page = text(renderToStaticMarkup(<VaultScreen />));
     expect(page).toContain("NAV freshness 10 min (max 7.0 days)");
     expect(page).toContain("Gap between the two NAVs 0.004% (max 0.10%)");
+  });
+  it("says which vault runs an earlier build", () => {
+    const older = /This vault runs an earlier build of Spillway/;
+    expect(text(renderToStaticMarkup(<VaultScreen />))).toMatch(older);
+    show(undefined, DEON);
+    expect(text(renderToStaticMarkup(<VaultScreen />))).not.toMatch(older);
   });
   it("offers the keeper calls that are possible", () => {
     show(HOLDER);

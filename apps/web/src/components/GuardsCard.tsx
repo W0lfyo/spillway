@@ -46,7 +46,10 @@ export function GuardsCard({ vault, account }: { vault?: VaultState; account?: A
         ) : fund.kind === "spiko" ? (
           <>
             Chainlink's NAV on Ethereum agrees: {gapText} apart ({gapLimit})
-            <div className="mut small">Both are eurSAFO's official NAV. A keeper of ours copies each one when it changes.</div>
+            <div className="mut small">
+              Both are eurSAFO's official NAV, as our keeper last copied it. The keeper can run many hours after Spiko publishes a
+              new one: until then, exits are priced at this copy.
+            </div>
           </>
         ) : (
           <>

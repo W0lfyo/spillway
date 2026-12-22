@@ -216,6 +216,9 @@ function Parties({ demo }: { demo: CompanyDemo }) {
   return (
     <div className="card">
       <h2>Who does what</h2>
+      <div className="mut small">
+        This page pays from its own demo company, not from the account you may use on the other pages.
+      </div>
       <Party initial="C" name="Your company" address={accounts?.company} role="Holds the fund, signs once">
         {sharesText(DEON, state?.shares)}
         <br />

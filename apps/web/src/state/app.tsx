@@ -39,6 +39,8 @@ export interface AppState {
   account: Polled<AccountState>;
   /** Reloads the vault and account now. */
   refresh: () => void;
+  /** Changes at every refresh: a screen that polls something else reloads it too. */
+  refreshKey: number;
   /** Transactions this account sent from this browser, newest first. */
   txs: TxRecord[];
   /** Whether a transaction is being signed or sent. */
@@ -161,6 +163,7 @@ export function AppProvider({ fund, children }: { fund: Fund; children: ReactNod
     vault,
     account,
     refresh,
+    refreshKey,
     txs,
     sending,
     send,

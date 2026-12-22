@@ -15,15 +15,23 @@ export function formatAmount(value: bigint, decimals = TOKEN_DECIMALS, maxFracti
   return `${negative ? "−" : ""}${whole}${shown > 0 ? `.${fraction}` : ""}`;
 }
 
+/** `1,000` or `1,000,000.5`: commas in strict groups of three separate thousands. */
+const THOUSANDS = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d*)?$/;
+/** `500,00`: any other single comma is a decimal comma. */
+const DECIMAL_COMMA = /^\d*,\d*$/;
+
 /**
- * Parses a decimal amount typed by a user into a fixed-point bigint.
- * Accepts thousands separators (`,`) and at most `decimals` fraction
- * digits. Returns undefined for anything else, including an empty string.
+ * Parses a decimal amount typed by a user into a fixed-point bigint, with at
+ * most `decimals` fraction digits. The decimal sign is a point or a comma:
+ * `500.00` and `500,00` are the same amount. Commas are thousands separators
+ * only in strict groups of three (`1,000.50`). Returns undefined for anything
+ * else, such as `1.500,50` or an empty string.
  */
 export function parseAmount(text: string, decimals = TOKEN_DECIMALS): bigint | undefined {
-  const cleaned = text.trim().replace(/,/g, "");
-  const match = /^(\d*)(?:\.(\d*))?$/.exec(cleaned);
-  if (!match || cleaned === "" || cleaned === ".") return undefined;
+  const typed = text.trim();
+  const plain = THOUSANDS.test(typed) ? typed.replace(/,/g, "") : DECIMAL_COMMA.test(typed) ? typed.replace(",", ".") : typed;
+  const match = /^(\d*)(?:\.(\d*))?$/.exec(plain);
+  if (!match || plain === "" || plain === ".") return undefined;
   const whole = match[1] ?? "";
   const fraction = match[2] ?? "";
   if (fraction.length > decimals) return undefined;

@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo } from "react";
 import { Amount, Sim, Stat, TxLink } from "../components/ui.tsx";
-import { explorer } from "../config.ts";
+import { explorer, REPO_URL } from "../config.ts";
 import { cashText, type ContractKind, sharesText } from "../funds.ts";
 import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from "../lib/format.ts";
 import { guardReadings, type Reading } from "../lib/guards.ts";
@@ -16,11 +16,14 @@ const KIND_TAGS: Record<ContractKind, ReactNode> = {
   simulated: <Sim />,
 };
 
+/** What the current build adds (decision 0010). */
+const OLDER_BUILD_URL = `${REPO_URL}/blob/main/docs/decisions/0010-fee-release-redemption-size-weekends.md`;
+
 export function VaultScreen() {
-  const { fund, vault } = useApp();
+  const { fund, vault, refreshKey } = useApp();
   const feed = useMemo(() => new ActivityFeed(fund), [fund]);
   const load = useMemo(() => () => feed.load(), [feed]);
-  const activity = usePolling(load, 20_000, `activity:${fund.key}`);
+  const activity = usePolling(load, 20_000, `activity:${fund.key}`, refreshKey);
   const v = vault.data;
   const cash = v?.cash ?? 0n;
   const exposure = v?.exposureValue ?? 0n;
@@ -57,6 +60,15 @@ export function VaultScreen() {
       <RecentActivity activity={activity} />
       <div className="card" style={{ marginTop: 16 }}>
         <h2>Contracts on testnet</h2>
+        {fund.olderBuild && (
+          <div className="note">
+            This vault runs an earlier build of Spillway, without{" "}
+            <a href={OLDER_BUILD_URL} target="_blank" rel="noreferrer">
+              three later improvements ↗
+            </a>
+            . The dEON vault runs the current one.
+          </div>
+        )}
         <table>
           <tbody>
             {fund.contracts.map(({ name, id, kind }) => (
@@ -88,7 +100,7 @@ function GuardStatus({ v }: { v?: VaultState }) {
     <div className="card">
       <h2>Guard status</h2>
       <div className="row">
-        <span>{fund.kind === "spiko" ? "NAV, from Spiko's feed" : "NAV"}</span>
+        <span>{fund.kind === "spiko" ? "NAV, last copy of Spiko's feed" : "NAV"}</span>
         <span>{v?.nav ? `${formatAmount(v.nav.price, 7, 7)} ${fund.cash} per ${fund.share}` : "–"}</span>
       </div>
       <div className="row">
@@ -105,7 +117,7 @@ function GuardStatus({ v }: { v?: VaultState }) {
       </div>
       <div className="row">
         <span>
-          {fund.kind === "spiko" ? "Second NAV, from Chainlink's feed" : <>Second NAV source <Sim /></>}
+          {fund.kind === "spiko" ? "Second NAV, last copy of Chainlink's feed" : <>Second NAV source <Sim /></>}
         </span>
         <span className={referenceAge.ok === false ? "bad" : undefined}>
           {v?.referenceFeed === null

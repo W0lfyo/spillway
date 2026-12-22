@@ -41,7 +41,8 @@ export function Header({ route }: { route: Route }) {
       </nav>
       <div className="tools">
         <span className="pill net">● Testnet</span>
-        {signer ? (
+        {/* The payment page pays from its own demo company: the visitor's account would look like the payer. */}
+        {route === "pay" ? null : signer ? (
           <button className="pill" onClick={() => setOpen(!open)} aria-expanded={open}>
             {signer.kind === "demo" ? "Demo " : ""}
             {shortAddress(signer.address)} ▾
@@ -59,7 +60,7 @@ export function Header({ route }: { route: Route }) {
         <button className="pill" onClick={toggleTheme} aria-label="Toggle dark mode">
           {dark ? "☀" : "☾"}
         </button>
-        {open && signer && (
+        {open && signer && route !== "pay" && (
           <div className="menu" onMouseLeave={() => setOpen(false)}>
             <div className="small mut">
               {signer.kind === "demo" ? (

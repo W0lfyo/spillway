@@ -25,9 +25,29 @@ describe("parseAmount", () => {
     expect(parseAmount("0.0000001")).toBe(1n);
     expect(parseAmount(" 42. ")).toBe(420_000_000n);
   });
-  it("refuses invalid input", () => {
-    for (const bad of ["", ".", "abc", "1.2.3", "-1", "1e5", "0.00000001"]) {
-      expect(parseAmount(bad)).toBeUndefined();
+  it("reads a comma as thousands in strict groups of three, as the decimal sign otherwise", () => {
+    const read = (typed: string): string | undefined => {
+      const amount = parseAmount(typed);
+      return amount === undefined ? undefined : toInputValue(amount);
+    };
+    // Thousands.
+    expect(read("1,000")).toBe("1000");
+    expect(read("50,000.00")).toBe("50000");
+    expect(read("1,234,567.89")).toBe("1234567.89");
+    // Decimals: 500,00 once became 50,000.
+    expect(read("500,00")).toBe("500");
+    expect(read("5,00")).toBe("5");
+    expect(read("1,5")).toBe("1.5");
+    expect(read("0,500")).toBe("0.5");
+    expect(read(",25")).toBe("0.25");
+    expect(read("500,")).toBe("500");
+    expect(read("1500,505")).toBe("1500.505");
+  });
+  it("refuses invalid or ambiguous input", () => {
+    const invalid = ["", ".", ",", "abc", "1.2.3", "-1", "1e5", "0.00000001", "0,00000001"];
+    const ambiguous = ["1.500,50", "1,500,50", "1,00,000", "1,000,", "0,500.5", "1500,000.5", "1 500"];
+    for (const bad of [...invalid, ...ambiguous]) {
+      expect(parseAmount(bad), bad).toBeUndefined();
     }
   });
   it("round-trips with toInputValue", () => {

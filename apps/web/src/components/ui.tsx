@@ -55,6 +55,12 @@ export function Check({ state, children }: { state: CheckState; children: ReactN
   );
 }
 
+/** An amount as it was understood, with every decimal typed and two at least. */
+function readBack(amount: bigint, decimals: number): string {
+  const typed = toInputValue(amount, decimals).split(".")[1]?.length ?? 0;
+  return formatAmount(amount, decimals, Math.max(2, typed));
+}
+
 /** A token amount input with a balance hint and a Max button. */
 export function AmountField({
   label,
@@ -77,7 +83,8 @@ export function AmountField({
   decimals?: number;
   extra?: ReactNode;
 }) {
-  const invalid = text !== "" && parseAmount(text, decimals) === undefined;
+  const amount = parseAmount(text, decimals);
+  const invalid = text !== "" && amount === undefined;
   return (
     <div className="field">
       <label>{label}</label>
@@ -93,7 +100,9 @@ export function AmountField({
         <span className="tok">{token}</span>
       </div>
       <div className="mut small">
-        {invalid && <span className="bad">Not a valid amount. </span>}
+        {invalid && <span className="bad">Not a valid amount: write it like 1500.50 or 1,500.50. </span>}
+        {/* A comma means thousands to some and decimals to others: say how it was read. */}
+        {amount !== undefined && text.includes(",") && <b>Read as {readBack(amount, decimals)} {token}. </b>}
         {balance !== undefined && (
           <>
             {balanceLabel} {formatAmount(balance, decimals)}

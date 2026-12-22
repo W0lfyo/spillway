@@ -47,6 +47,7 @@ export class ActivityFeed {
   private cursor?: string;
   private items: Activity[] = [];
   private lastSettlement?: Activity;
+  private reading: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly fund: Fund) {
     if (fund.kind === "spiko") {
@@ -57,7 +58,14 @@ export class ActivityFeed {
     this.filters = [{ type: "contract", contractIds: [fund.ids.vault, ...(this.issuer ? [this.issuer.id] : [])] }];
   }
 
-  async load(): Promise<VaultActivity> {
+  /** One read at a time: two at once would start from the same cursor and add the same events twice. */
+  load(): Promise<VaultActivity> {
+    const next = this.reading.then(() => this.read());
+    this.reading = next.catch(() => undefined);
+    return next;
+  }
+
+  private async read(): Promise<VaultActivity> {
     const { filters } = this;
     let request: rpc.Api.GetEventsRequest;
     if (this.cursor === undefined) {

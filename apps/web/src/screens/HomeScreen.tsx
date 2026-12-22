@@ -27,7 +27,7 @@ const SPIKO_PARTS: Part[] = [
     part: "Fund token, permission manager, redemption contract",
     status: "Bytecode eurSAFO runs on mainnet; our own fund, no assets",
   },
-  { part: "NAV", status: "eurSAFO's official one, copied to testnet by our keeper" },
+  { part: "NAV", status: "eurSAFO's official one, copied to testnet by our keeper, sometimes many hours late" },
   { part: "Issuer: approvals, burns and payments", status: "Simulated by our contract; T+1 compressed to 60 s" },
   { part: "Stablecoin (ctEUR)", status: "Faucet token" },
 ];
@@ -83,7 +83,7 @@ export function HomeScreen() {
         <Stat label="Vault total assets (live)" value={<Amount value={v?.totalAssets} digits={0} />} sub={fund.cash} />
         <Stat label="Free liquidity for exits (live)" value={<Amount value={v?.freeLiquidity} digits={0} />} sub={fund.cash} />
         <Stat
-          label={fund.kind === "spiko" ? "eurSAFO's official NAV (live)" : "Fund NAV (live, simulated)"}
+          label={fund.kind === "spiko" ? "eurSAFO's official NAV, our last copy" : "Fund NAV (simulated)"}
           value={v?.nav ? formatAmount(v.nav.price, 7, 6) : "–"}
           sub={navAge !== undefined ? `${fund.kind === "spiko" ? "copied to testnet" : "published"} ${formatDuration(navAge)} ago` : `${fund.cash} per ${fund.share}`}
         />
