@@ -16,7 +16,7 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 2. **Get 10,000 dEON.** The simulated issuer approves you and gives you test fund shares.
 3. **Sell to Spillway.** The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, the largest tokenized fund on Stellar, minus 0.20%.
 
-Every step links to its transaction. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*: one more click, three transactions, about a minute.
+dEON is a fund we simulate, with no assets, and we are not affiliated with Spiko, eurSAFO's issuer. Every step links to its transaction. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*: one more click, three transactions, about a minute.
 
 **In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no Rust, no secret, no environment variable.
 
@@ -142,6 +142,7 @@ npm run check:classic           # the same vault with a classic asset: about 4 m
 
 - **Unit and integration tests**: every guard, error and role; the vault against the whole simulated environment, for the three kinds of fund.
 - **Property tests and fuzzing** on one random model: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote. A new LP never gains from a deposit and withdrawal around someone else's exit.
+- **Browser test** (Playwright) against live testnet: a new visitor becomes a holder, sells to the vault and finishes the redemption. It depends on a public network, so it runs [on its own](.github/workflows/browser.yml), not on every push.
 - **[CI](.github/workflows/ci.yml)** on every push: format, lints as errors, all tests, release build, two minutes of fuzzing, web tests and build.
 
 ## Repository
