@@ -53,7 +53,10 @@ It deploys a vault and a fund that runs **eurSAFO's own contract code**, then go
 
 **What speaks against us.** That service costs its clients about 0.01%; we charge 0.20%, too much for someone who can wait one night. RedStone writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/). SWEEP, a fund on Stellar, redeems in PYUSD [at any hour while its own cash lasts](https://digitalmoneytimes.com/2026/12/06/sweep-stellar-pyusd-redemption-terms/). And no issuer, holder or LP has committed to using Spillway yet. [ECONOMICS.md](docs/ECONOMICS.md#when-not-to-use-spillway) says when not to use it.
 
-Enzo Eynard, who worked on tokenized funds during an internship, gave us his personal opinion in a call on 22 December 2026, quoted with his permission (our translation): "There is a need, and it is what makes Spiko's success today." He added that issuers do it "in-house, for their own fund", that large funds are starting to build it themselves, and that a launch in France would need licences.
+**Two outside opinions**, personal, given on 22 December 2026 and quoted with permission (our translation). Neither is a commitment.
+
+- **Cyprien Gibault**, blockchain and smart contract engineer, wrote that instant redemption is "very interesting, notably for the corporate use cases Spiko targets". On the price he separates two cases: for a placement of a few hours or a weekend, 0.20% is "prohibitive"; for a holder with an urgent need of cash, "one is much less particular about fees". He also named a risk we have added to the [security model](docs/SECURITY.md#known-limits): a hacked fund that mints shares backed by nothing.
+- **Enzo Eynard**, who worked on tokenized funds during an internship, told us in a call: "There is a need, and it is what makes Spiko's success today." He added that issuers do it "in-house, for their own fund", that large funds are starting to build it themselves, and that a launch in France would need licences.
 
 ## How it works
 
