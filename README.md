@@ -142,7 +142,7 @@ The keeper runs on GitHub Actions, which often starts scheduled jobs late or ski
 
 Spillway is not connected to any real fund. For the two largest families on Stellar:
 
-- **Spiko's eurSAFO**: the code is ready and runs on its bytecode. What is missing is Spiko's decision: approve the vault and its adapter as holders, and pay their redemptions in a stablecoin on Stellar.
+- **Spiko's eurSAFO**: the code is ready and runs on its bytecode. What is missing is Spiko's decision to approve the vault and its adapter as holders. Being paid in a stablecoin is already foreseen: the fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets an investor choose USDC or EURC for its redemptions, an option the management company may suspend. The part we read does not say on which network. The same prospectus allows an adjusted NAV on days of heavy redemptions, up to 0.50% lower, which can cost LPs more than the 0.20% fee: [what that means](docs/ECONOMICS.md#swing-pricing-more-than-the-fee).
 - **Franklin's BENJI** is a classic asset of the kind Spillway supports, but it is redeemed by KYC'd investors through Franklin's own channel, which a contract cannot use today.
 
 So the first step is an **issuer** that accepts the vault as a holder. Then: a second NAV source run by another party, USDC as the stablecoin, a multisig or timelocked admin, an audit.

@@ -43,4 +43,4 @@ What differs from the funds Spillway already supports:
 - The live vaults are not touched. Only new deployments have this code.
 - Rust tests use small stand-ins with the same interface (`integration-tests/src/spiko.rs`). The real bytecode runs in the testnet demo only.
 - New risks, in [`SECURITY.md`](../SECURITY.md): the operator's payment is off chain and unreported; between the burn and the payment the vault still counts the shares at the latest NAV, slightly above what will be paid (about 0.01% a day); a payment short by more than the tolerance waits until the admin raises it.
-- What is still missing for the real fund: Spiko's approval of the vault and the adapter as holders, and its agreement to pay redemptions in a stablecoin on Stellar.
+- What is still missing for the real fund: Spiko's approval of the vault and the adapter as holders, and its agreement to pay redemptions in a stablecoin on Stellar (the fund's prospectus lets investors choose USDC or EURC).

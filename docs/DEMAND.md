@@ -37,7 +37,7 @@ On 17 November 2026 OpenZeppelin published its [audit of Spiko's `InstantRedempt
 
 - **That holders would pay for speed.** They redeem; whether they would pay 0.20% to be paid at once is not known.
 - **How long they waited.** Holders place orders off chain. The two events are minutes apart because both belong to the issuer's daily execution. For the SAFO funds, Spiko's documentation gives a [3 pm Paris cut-off](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle/) and [access the next business day](https://docs.spiko.io/documentation/product_overview/smart_cash/funds/).
-- **That they want stablecoins.** The three holder accounts we looked at hold no XLM and no trustline: another account pays their network fees, and they are most likely paid in a bank account.
+- **That they want stablecoins.** The fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets investors choose to be paid in USDC or EURC; we do not know how many do. The three holder accounts we looked at hold no XLM and no trustline: another account pays their network fees, and they are most likely paid in a bank account.
 - **A normal week.** This is one week, just before Christmas. A public RPC only keeps seven days, so running the command later measures another week.
 - **That a holder has no alternative.** Spiko offers a [free instant bank withdrawal](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), up to €500,000 a day, for "Spiko Euro" and "Spiko T-Bills Euro" (EUTBL). The page does not name the SAFO funds.
 

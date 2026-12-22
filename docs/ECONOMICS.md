@@ -32,8 +32,27 @@ Exit fees are released to the LPs over the redemption delay ([decision 0010](dec
 ## What can go wrong for the LP
 
 - **The fund loses value or the issuer does not pay.** LPs bear the loss. A fee of 0.20% does not pay for that risk; it is priced for money-market funds only.
-- **The gate.** When the issuer defers redemptions, the cash stays tied up longer: the shares still earn the fund's yield, but fewer exits are served.
+- **The issuer adjusts the NAV on a day of heavy redemptions (swing pricing).** It can cost more than the fee: see [below](#swing-pricing-more-than-the-fee).
+- **The gate.** When the issuer defers redemptions, the cash stays tied up longer: the shares still earn the fund's yield, but fewer exits are served. For the SAFO funds the prospectus limits this to 20 valuation days over 3 months.
 - **Everyone exits at once.** Caps per exit, per holder and per day slow it down. Once the free cash is used, exits stop until redemptions are paid.
+
+## Swing pricing: more than the fee
+
+Spiko's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) (1 September 2026, page 70) lets the management company lower the NAV of the SAFO fund, by up to **0.50%**, on a day when net redemptions pass a threshold. The reason is fair: those who leave pay the cost of selling the assets. The prospectus does not give the threshold, and we do not know whether an adjustment was ever made. No such rule is given for the T-bill funds.
+
+The vault buys at the last NAV minus 0.20%, and is paid at the NAV of the day its redemption is executed. For 1,000,000 of shares bought the day before a full adjustment:
+
+| | |
+|---|---|
+| Paid to the holder | 998,000 |
+| One day of yield at 4% | about + 110 |
+| Paid by the issuer, at NAV − 0.50% | about 995,110 |
+| **Loss for the LPs** | **about 2,890, or 0.29% of the shares bought** |
+
+- **For the whole vault** the loss is 0.29% of the part held in shares that day: 0.02% of the vault at the break-even use of 7.4%, 0.07% at 25%, 0.29% if all of it is in shares. An adjustment of up to 0.21% is covered by the fee and the day's yield.
+- **It draws exits at the wrong moment.** A holder who expects the adjustment does better selling to the vault at −0.20% than redeeming at −0.50%. So exits would be highest just before the loss.
+- **What limits it today:** the caps per day and per holder bound how many shares are bought before the NAV is known. A tight jump guard also helps: this fund's NAV normally moves about 0.01% a day, so a limit of 0.10% (the setting exists; it is 0.50% by default) would close exits as soon as an adjusted NAV is published. Neither recovers a loss on shares already bought.
+- **What a real deployment needs:** the threshold from the issuer, and a fee, a reserve or an agreement that covers the adjustment. This is one more reason to start with the issuer.
 
 ## What is left out on purpose
 
