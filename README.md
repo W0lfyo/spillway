@@ -53,6 +53,14 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 
 **The first customer is the issuer, or the custodian that runs the holders' accounts, not the holder alone.** We read the 1,885 accounts above on mainnet: none has a trustline, 96% hold no XLM, and another account pays the reserve of 97% of them. They could not follow the path our web app shows by themselves. Whoever runs these accounts would offer the exit in its own product and pay for the trustline and the fee; that part is not built.
 
+**What someone from the field told us.** Enzo Eynard, who worked on tokenized funds during an internship, gave us his personal opinion in a call on 22 December 2026, quoted with his permission (our translation):
+
+> "There is a need, and it is what makes Spiko's success today." (*« Il y a besoin et c'est ce qui fait le succès de Spiko aujourd'hui. »*)
+>
+> "They do not do it in an external format, they do it in-house, for their own fund." (*« Ils le font pas sur un format externe, ils le font en interne pour leur propre fonds. »*)
+
+He also warned us: according to him, Spiko advances the cash to its clients without a fee, a launch in France would need licences, and large funds are starting to build this themselves. So Spillway's place is the funds whose issuer does not advance the cash. This is one opinion, not a commitment to use Spillway.
+
 What the fee has to pay for, and how much exit volume an LP needs, is worked out in [`docs/ECONOMICS.md`](docs/ECONOMICS.md). No issuer, holder or LP has committed to using Spillway yet.
 
 ## How it works
