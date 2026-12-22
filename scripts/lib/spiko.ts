@@ -8,12 +8,12 @@
  * (https://github.com/spiko-tech/stellar-contracts), then checked on chain.
  */
 import { errorText } from "./errors.ts";
-import { rpc } from "@stellar/stellar-sdk";
+import { patientServer } from "./rpc.ts";
 
 /** A public RPC of Stellar mainnet. It keeps the last 7 days of events. */
 export const MAINNET_RPC_URL = process.env.STELLAR_MAINNET_RPC_URL ?? "https://mainnet.sorobanrpc.com";
 
-export const mainnet = new rpc.Server(MAINNET_RPC_URL);
+export const mainnet = patientServer(MAINNET_RPC_URL);
 
 /** Explorer links for Stellar mainnet. */
 export const mainnetExplorer = {

@@ -70,11 +70,15 @@ export function flowBy(
   return new Map([...groups].map(([name, group]) => [name, flowOf(group)]));
 }
 
+const DAY_MS = 86_400_000;
+
 /** A UTC calendar day of the period measured. */
 export interface Day {
   /** `YYYY-MM-DD`. */
   date: string;
   weekend: boolean;
+  /** Whether the period covers all of it: the first and last days of a rolling window rarely are. */
+  whole: boolean;
 }
 
 /** Every UTC day from the day of `from` to the day of `to`, so days without any redemption show too. */
@@ -84,8 +88,38 @@ export function daysBetween(from: string, to: string): Day[] {
   for (const day = new Date(`${from.slice(0, 10)}T00:00:00Z`); ; day.setUTCDate(day.getUTCDate() + 1)) {
     const date = day.toISOString().slice(0, 10);
     if (date > last) return days;
-    days.push({ date, weekend: day.getUTCDay() === 0 || day.getUTCDay() === 6 });
+    const whole = day.getTime() >= Date.parse(from) && day.getTime() + DAY_MS <= Date.parse(to);
+    days.push({ date, weekend: day.getUTCDay() === 0 || day.getUTCDay() === 6, whole });
   }
+}
+
+/** The flow of each business day seen in full: a whole day on which some fund was redeemed. */
+export function businessDays(redemptions: readonly RedemptionEvent[], days: readonly Day[], token: string): { date: string; flow: Flow }[] {
+  const on = (date: string) => redemptions.filter((r) => r.closedAt.startsWith(date));
+  return days
+    .filter(({ date, whole }) => whole && on(date).length > 0)
+    .map(({ date }) => ({ date, flow: flowOf(on(date).filter((r) => r.token === token)) }));
+}
+
+/** What a holder's account has of its own on Stellar. */
+export interface HolderAccount {
+  /** In stroops. */
+  xlm: bigint;
+  /** Whether another account pays its minimum balance. */
+  sponsored: boolean;
+  /** Trustlines, offers and data entries. */
+  entries: number;
+}
+
+/** How many of `accounts` could receive a stablecoin, or pay for a trustline, by themselves. */
+export function holderMeans(accounts: readonly HolderAccount[]) {
+  const count = (test: (account: HolderAccount) => boolean) => accounts.filter(test).length;
+  return {
+    accounts: accounts.length,
+    withoutXlm: count(({ xlm }) => xlm === 0n),
+    sponsored: count(({ sponsored }) => sponsored),
+    withoutTrustline: count(({ entries }) => entries === 0),
+  };
 }
 
 /** Business days in a year, as in `docs/ECONOMICS.md`. */

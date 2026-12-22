@@ -11,6 +11,13 @@
   },
   "redemptions": 2626,
   "accounts": 1885,
+  "accountsNow": {
+    "readAt": "2026-12-22T14:02:00Z",
+    "accounts": 1885,
+    "withoutXlm": 1818,
+    "sponsored": 1820,
+    "withoutTrustline": 1885
+  },
   "days": [
     {
       "date": "2026-12-15",

@@ -14,7 +14,7 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 1. **Start with a demo account.** The page makes a throwaway testnet key and funds it.
 2. **Get 10,000 dEON.** The simulated issuer approves you and gives you test fund shares.
-3. **Sell to Spillway.** The form offers 1,000 of them. The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, the largest tokenized fund on Stellar, minus 0.20%.
+3. **Sell to Spillway.** The form offers 1,000 of them. The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are), minus 0.20%.
 
 dEON is a fund we simulate, with no assets, and we are not affiliated with Spiko, eurSAFO's issuer. Every step links to its transaction. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*: one more click, three transactions, about a minute.
 
@@ -45,11 +45,13 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 
 [RedStone's October 2026 research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) finds that **83% of the RWA value on Stellar has no on-chain market**. The largest family, Spiko's SAFO funds (about $1.5B), pays out the next business day, and [may defer redemptions](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) above 25% of the fund.
 
-**The need can be measured.** In the week of 15 to 21 December 2026, Spiko's funds had 2,626 redemptions by 1,885 accounts on Stellar mainnet, none on the weekend. eurSAFO alone: €144.7M. A €10M vault would break even with 2.6% of that. `npm run demand` reads it again from mainnet; [`docs/DEMAND.md`](docs/DEMAND.md) says what it shows and what it does not.
+**The need can be measured.** In the week of 15 to 21 December 2026, Spiko's funds had 2,626 redemptions by 1,885 accounts on Stellar mainnet, none on the weekend. eurSAFO alone: €144.7M. A €10M vault would break even with 2.6% of that week's daily average. `npm run demand` reads the last seven days again from mainnet; [`docs/DEMAND.md`](docs/DEMAND.md) says what it shows and what it does not.
 
 - **Holders** who need cash today have no buyer.
 - **Liquidity providers** cannot earn anything from that need.
 - **Issuers** would like faster exits without opening their allowlist to a public market.
+
+**The first customer is the issuer, or the custodian that runs the holders' accounts, not the holder alone.** We read the 1,885 accounts above on mainnet: none has a trustline, 96% hold no XLM, and another account pays the reserve of 97% of them. They could not follow the path our web app shows by themselves. Whoever runs these accounts would offer the exit in its own product and pay for the trustline and the fee; that part is not built.
 
 What the fee has to pay for, and how much exit volume an LP needs, is worked out in [`docs/ECONOMICS.md`](docs/ECONOMICS.md). No issuer, holder or LP has committed to using Spillway yet.
 
@@ -76,7 +78,7 @@ Paying a holder early and redeeming the shares later is not a new idea. Here is 
 
 - **It runs on eurSAFO's own contract code.** `npm run demo` deploys the exact bytecode of the fund's token, permission manager and redemption contract on testnet, and a vault that buys, redeems and gets paid through them, at eurSAFO's official NAV. These contracts follow no shared standard, so a small [adapter](contracts/spiko-adapter) translates ([decision 0011](docs/decisions/0011-spiko-adapter.md)).
 - **Three kinds of fund share, one vault contract.** A token behind an adapter, a SEP-57 token with an identity verifier, or a classic asset whose issuer approves each trustline ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)). The vault detects which from the fund's contract.
-- **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
+- **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)). The account needs the 0.5 XLM of reserve this costs.
 - **Exits for a custodian's client.** The holder can be a muxed address, for an account (`M…`) or, since Protocol 30, a contract (`W…`, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)): the payment and the event carry the client's ID.
 
 Two more choices matter, and others make them too: the fund's own on-chain rule decides who may sell, so there is no second allowlist to keep in step, and anyone can provide the liquidity or run the redemption.
@@ -145,7 +147,7 @@ Spillway is not connected to any real fund. For the two largest families on Stel
 - **Spiko's eurSAFO**: the code is ready and runs on its bytecode. What is missing is Spiko's decision to approve the vault and its adapter as holders. Being paid in a stablecoin is already foreseen: the fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets an investor choose USDC or EURC for its redemptions, an option the management company may suspend. The part we read does not say on which network. The same prospectus allows an adjusted NAV on days of heavy redemptions, up to 0.50% lower, which can cost LPs more than the 0.20% fee: [what that means](docs/ECONOMICS.md#swing-pricing-more-than-the-fee).
 - **Franklin's BENJI** is a classic asset of the kind Spillway supports, but it is redeemed by KYC'd investors through Franklin's own channel, which a contract cannot use today.
 
-So the first step is an **issuer** that accepts the vault as a holder. Then: a second NAV source run by another party, USDC as the stablecoin, a multisig or timelocked admin, an audit.
+So the first step is an **issuer** that accepts the vault as a holder and offers the exit to its clients, or a custodian that does so with the issuer's approval. Then: sponsored trustlines and fees for accounts without XLM, a second NAV source run by another party, USDC as the stablecoin, a multisig or timelocked admin, an audit.
 
 ## Build and test
 

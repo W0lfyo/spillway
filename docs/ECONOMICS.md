@@ -25,7 +25,7 @@ LP return per year ≈ u × 250 × 0.20%  +  u × 4%
 | 10% | 5.0% | 0.4% | 5.4% |
 | 25% | 12.5% | 1.0% | 13.5% |
 
-Below about 7% of use, an LP would do better by holding the fund directly, if the LP is eligible for it. Each unit of cash must serve about **19 exits a year** to break even. A vault of €10M therefore needs about €185M of exits a year, €0.74M per business day. In the week of 15 to 21 December 2026, eurSAFO holders redeemed about €28.9M per business day, so the vault would need 2.6% of it ([DEMAND.md](DEMAND.md)). Whether those holders would pay 0.20% to be paid at once is not known: it is the first thing to check with an issuer.
+Below about 7% of use, an LP would do better by holding the fund directly, if the LP is eligible for it. Each unit of cash must serve about **19 exits a year** to break even. A vault of €10M therefore needs about €185M of exits a year, €0.74M per business day. In the week of 15 to 21 December 2026, eurSAFO holders redeemed about €28.9M per business day, so the vault would need 2.6% of it; the figure moves with the week ([DEMAND.md](DEMAND.md)). Whether those holders would pay 0.20% to be paid at once is not known: it is the first thing to check with an issuer.
 
 Exit fees are released to the LPs over the redemption delay ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)), so they go to the LPs whose money carries the shares, not to one who arrives just before a large exit.
 

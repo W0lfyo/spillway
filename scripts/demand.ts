@@ -5,15 +5,26 @@
  * Every Spiko fund on Stellar sends its redemptions to one contract, which
  * emits an event when a holder hands shares over and another when the issuer
  * burns them. This script reads the events a public RPC still has (7 days),
- * adds them up by fund and by day, and prints the result. What the numbers
- * show, and what they do not: `docs/DEMAND.md`.
+ * adds them up by fund and by day, looks at what the accounts that redeemed
+ * hold of their own, and prints the result. What the numbers show, and what
+ * they do not: `docs/DEMAND.md`.
  *
  * Usage: npm run demand [-- --json <file>]
  */
 import { writeFileSync } from "node:fs";
-import { Networks, type rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Keypair, Networks, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient } from "@stellar/stellar-sdk/contract";
-import { breakEvenShare, daysBetween, executedRedemptions, flowBy, flowOf, type RedemptionEvent } from "./lib/demand.ts";
+import {
+  breakEvenShare,
+  businessDays,
+  daysBetween,
+  executedRedemptions,
+  flowBy,
+  flowOf,
+  type HolderAccount,
+  holderMeans,
+  type RedemptionEvent,
+} from "./lib/demand.ts";
 import { say } from "./lib/demo.ts";
 import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
@@ -32,6 +43,8 @@ import {
 const SHARE_DECIMALS = 5;
 /** Ledgers skipped at the start of the RPC's window, which moves on while we read. */
 const WINDOW_MARGIN = 60;
+/** Ledger entries a public RPC returns per request. */
+const ENTRIES_PER_REQUEST = 200;
 /** The vault size used for the break-even comparison, in euros. */
 const EXAMPLE_VAULT = 10_000_000;
 
@@ -67,12 +80,32 @@ async function readEvents(): Promise<{ events: RedemptionEvent[]; from: number; 
   }
 }
 
+/** Reads the accounts among `holders`, without the ones that no longer exist. */
+async function readAccounts(holders: readonly string[]): Promise<HolderAccount[]> {
+  const keys = holders
+    .filter((holder) => StrKey.isValidEd25519PublicKey(holder))
+    .map((holder) => xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(holder).xdrAccountId() })));
+  const accounts: HolderAccount[] = [];
+  for (let i = 0; i < keys.length; i += ENTRIES_PER_REQUEST) {
+    const { entries } = await mainnet.getLedgerEntries(...keys.slice(i, i + ENTRIES_PER_REQUEST));
+    for (const { val } of entries) {
+      if (val.type !== "account") continue;
+      const { balance, numSubEntries, signers, ext } = val.account;
+      const sponsoredReserves = ext.type === "v1" && ext.v1.ext.type === "v2" ? ext.v1.ext.v2.numSponsored : 0;
+      // An account's own minimum balance is two reserves.
+      accounts.push({ xlm: balance, sponsored: sponsoredReserves >= 2, entries: numSubEntries - signers.length });
+    }
+  }
+  return accounts;
+}
+
 /** Name, symbol and supply of a fund token. */
 async function readFund(contractId: string) {
   const token = await ContractClient.from<FundToken>({
     contractId,
     rpcUrl: MAINNET_RPC_URL,
     networkPassphrase: Networks.PUBLIC,
+    server: mainnet,
   });
   const [symbol, name, decimals, supply] = await Promise.all([
     token.symbol(),
@@ -122,18 +155,28 @@ async function main(): Promise<void> {
   if (!eur) throw new Error("no eurSAFO redemption in the period");
   const nav = await readPublishedNav(EURSAFO_NAV.spiko);
   const navValue = Number(nav.price) / 10 ** nav.decimals;
-  const euros = (Number(eur.flow.shares) / 10 ** SHARE_DECIMALS) * navValue;
-  const businessDays = days.filter((day) => day.flow.redemptions > 0).length;
-  const share = breakEvenShare(EXAMPLE_VAULT, euros / businessDays, {
-    fee: DEFAULT_VAULT_PARAMS.fee_bps / 10_000,
-    fundYield: DEFAULT_FUND_APY_BPS / 10_000,
-  });
+  const inEuros = (value: bigint) => (Number(value) / 10 ** SHARE_DECIMALS) * navValue;
   const million = (value: number) => `€${(value / 1e6).toFixed(1)}M`;
   say(heading("The largest fund, eurSAFO, in euros"));
-  say(`  NAV ${navValue} (${EURSAFO_NAV.spiko.name}, ${new Date(nav.updatedAt * 1_000).toISOString()})`);
-  say(`  redeemed ${million(euros)} over ${businessDays} days with redemptions: ${million(euros / businessDays)} a day`);
+  say(`  NAV ${navValue} (${EURSAFO_NAV.spiko.name}, ${new Date(nav.updatedAt * 1_000).toISOString()}), size ${million(inEuros(eur.supply))}`);
+  say(`  redeemed ${million(inEuros(eur.flow.shares))} in the whole period`);
   say(`  median redemption ${shares(eur.flow.medianShares)} shares; the 10 largest are ${percent(eur.flow.top10Shares, eur.flow.shares)}% of the total`);
-  say(`  a ${million(EXAMPLE_VAULT)} Spillway vault breaks even for its LPs with ${(share * 100).toFixed(1)}% of that flow`);
+  const daily = businessDays(redemptions, days, EURSAFO).map(({ date, flow }) => ({ date, euros: inEuros(flow.shares) }));
+  if (daily.length > 0) {
+    const average = daily.reduce((sum, day) => sum + day.euros, 0) / daily.length;
+    const share = breakEvenShare(EXAMPLE_VAULT, average, {
+      fee: DEFAULT_VAULT_PARAMS.fee_bps / 10_000,
+      fundYield: DEFAULT_FUND_APY_BPS / 10_000,
+    });
+    say(`  business days seen in full: ${daily.map((day) => `${day.date.slice(5)} ${million(day.euros)}`).join(", ")}`);
+    say(`  average ${million(average)} a day: a ${million(EXAMPLE_VAULT)} Spillway vault breaks even for its LPs with ${(share * 100).toFixed(1)}% of it`);
+  }
+
+  say(heading("The accounts that redeemed, now"));
+  const means = holderMeans(await readAccounts([...new Set(redemptions.map((r) => r.holder))]));
+  const part = (value: number) => `${amount(BigInt(value), 0, 0)} (${((100 * value) / means.accounts).toFixed(0)}%)`;
+  say(`  ${amount(BigInt(means.accounts), 0, 0)} accounts: ${part(means.withoutXlm)} hold no XLM at all, ${part(means.sponsored)} have their reserve paid by another account,`);
+  say(`  ${part(means.withoutTrustline)} have no trustline, so they cannot receive a stablecoin yet`);
   say("\n  What this shows and what it does not: docs/DEMAND.md");
 
   const fileFlag = process.argv.indexOf("--json");
@@ -147,6 +190,7 @@ async function main(): Promise<void> {
     period: { from: start, to: end },
     redemptions: total.redemptions,
     accounts: total.wallets,
+    accountsNow: means,
     days: days.map(({ date, flow }) => ({ date, redemptions: flow.redemptions })),
     funds: funds.map(({ contractId, symbol, name, supply, flow }) => ({
       contract: contractId,

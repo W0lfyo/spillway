@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breakEvenShare, daysBetween, executedRedemptions, flowBy, flowOf, type RedemptionEvent } from "./demand.ts";
+import { breakEvenShare, businessDays, daysBetween, executedRedemptions, flowBy, flowOf, holderMeans, type RedemptionEvent } from "./demand.ts";
 import { abiWords, parseLatestRound, scaleNav } from "./spiko.ts";
 
 function event(stage: RedemptionEvent["stage"], holder: string, shares: bigint, salt: string, day = "18"): RedemptionEvent {
@@ -35,13 +35,36 @@ test("flows are grouped by day", () => {
   assert.equal(byDay.get("2026-12-19"), undefined);
 });
 
-test("days without a redemption are listed, weekends marked", () => {
+test("days without a redemption are listed, weekends and days seen in part marked", () => {
   assert.deepEqual(daysBetween("2026-12-18T10:00:00Z", "2026-12-21T01:00:00Z"), [
-    { date: "2026-12-18", weekend: false },
-    { date: "2026-12-19", weekend: true },
-    { date: "2026-12-20", weekend: true },
-    { date: "2026-12-21", weekend: false },
+    { date: "2026-12-18", weekend: false, whole: false },
+    { date: "2026-12-19", weekend: true, whole: true },
+    { date: "2026-12-20", weekend: true, whole: true },
+    { date: "2026-12-21", weekend: false, whole: false },
   ]);
+  assert.deepEqual(daysBetween("2026-12-18T00:00:00Z", "2026-12-19T00:00:00Z").map((day) => day.whole), [true, false]);
+});
+
+test("the daily average leaves out days seen in part, weekends and days without redemptions", () => {
+  // A rolling week from Tuesday afternoon to Tuesday afternoon: the two Tuesdays are partial.
+  const days = daysBetween("2026-12-15T14:00:00Z", "2026-12-22T14:00:00Z");
+  const other = { ...event("EXEC", "D", 9n, "d", "17"), token: "OTHER" };
+  const seen = [event("EXEC", "A", 100n, "a", "15"), event("EXEC", "B", 10n, "b", "16"), other, event("EXEC", "C", 30n, "c", "21")];
+  const flows = businessDays([...seen, event("EXEC", "E", 100n, "e", "22")], days, "FUND");
+  assert.deepEqual(flows.map(({ date, flow }) => [date, flow.shares]), [
+    ["2026-12-16", 10n],
+    ["2026-12-17", 0n],
+    ["2026-12-21", 30n],
+  ]);
+});
+
+test("accounts without XLM, sponsored or without a trustline are counted", () => {
+  const accounts = [
+    { xlm: 0n, sponsored: true, entries: 0 },
+    { xlm: 5n, sponsored: true, entries: 1 },
+    { xlm: 20_000_000n, sponsored: false, entries: 0 },
+  ];
+  assert.deepEqual(holderMeans(accounts), { accounts: 3, withoutXlm: 1, sponsored: 2, withoutTrustline: 2 });
 });
 
 test("the break-even share follows docs/ECONOMICS.md", () => {

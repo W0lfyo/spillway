@@ -34,11 +34,11 @@ npm run check:classic   # classic-asset fund, about 4 minutes, 33 testnet transa
 ## Demand measurement (mainnet, read-only, no key)
 
 ```sh
-npm run demand                    # about 15 seconds
+npm run demand                    # about 25 seconds
 npm run demand -- --json out.json # also writes the figures
 ```
 
-Reads the redemption events of Spiko's funds that a public mainnet RPC still has (7 days) and adds them up. The recorded week and its limits are in `docs/DEMAND.md`.
+Reads the redemption events of Spiko's funds that a public mainnet RPC still has (7 days), adds them up, and reads the XLM balance, sponsorship and trustlines of the accounts that redeemed. The recorded week and its limits are in `docs/DEMAND.md`.
 
 ## Contracts
 
