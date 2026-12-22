@@ -6,6 +6,8 @@
 
 Only approved wallets may hold the shares of a tokenized money-market fund, so they cannot be sold on a market: the way out is the issuer's redemption, paid the next business day. [83% of the RWA value on Stellar](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) has no on-chain market. Spillway is a vault the issuer approves as one more holder. It buys the shares at once, at the fund's NAV minus 0.20%, then redeems them with the issuer on the normal schedule. A company can also pay a supplier straight from its shares, on a Sunday if needed. The people who fund the vault earn the fee, plus the fund's yield while the shares wait.
 
+**Why not Spiko's own service, or a similar project?** Spiko issues eurSAFO, the largest of these funds, and already pays euro holders at once, for free, up to €500,000 a day and into a bank account. Spillway is for larger amounts, funds in dollars, pounds and francs, and holders who want a stablecoin. The closest project, [Curb](https://github.com/0xdopewilly/curb), was built to liquidate loans; Spillway runs on eurSAFO's own contract code and pays an exact invoice out of the shares ([comparison](#what-is-different)).
+
 > **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). The vault is the product. No tokenized money-market fund exists on testnet, so the fund, its issuer and the stablecoin are **simulated**: see [What's real vs simulated](#whats-real-vs-simulated).
 
 ## How to run
@@ -14,9 +16,11 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 1. **Start with a demo account.** The page makes a throwaway testnet key and funds it.
 2. **Get 10,000 dEON.** The simulated issuer approves you and gives you test fund shares.
-3. **Sell to Spillway.** The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are), minus 0.20%.
+3. **Sell to Spillway.** The vault pays you test euros in that same transaction, at our last copy of the official NAV of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are), minus 0.20%.
 
 Then follow *Finish that redemption yourself* to see the vault get its money back, or open [Pay from the fund](https://w0lfyo.github.io/spillway/#/pay): two clicks pay an invoice out of fund shares, and the paying company holds no XLM. dEON is a fund we simulate, with no assets; we are not affiliated with Spiko, eurSAFO's issuer.
+
+That public vault buys at most 250,000 ctEUR a day from all visitors together. If the cap is used up, the app says so until it starts again at 00:00 UTC; `npm run demo` does not depend on it, because it deploys its own vault.
 
 **In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no Rust, no secret.
 
@@ -66,7 +70,7 @@ It deploys a vault and a fund that runs **eurSAFO's own contract code**, then go
          ◄────────────────────────    vault   ◄───────────────────  redemption desk
           stablecoin now: NAV − 0.20%  ▲  │     stablecoin at T+1, at the next NAV
                                        │  ▼
-                                       LPs: deposit stablecoin, hold vault shares (spLP)
+                                       LPs: deposit stablecoin, hold shares of the vault
 ```
 
 1. **Exit** (`instant_exit`). In one transaction the vault checks that the fund itself accepts the holder, that the NAV is fresh, has not jumped and agrees with a second feed, that the exit is within the caps and the free cash, and pays.
@@ -96,7 +100,7 @@ Paying a holder early and redeeming the shares later is not a new idea. This is 
 | [Octarine](https://communityfund.stellar.org/submissions/recbRpXosPJ3lhhgr) ([code](https://github.com/mystic-finance/Stellar-RFQ), testnet) | Quotes and curated pools, at an oracle price minus a daily rate. |
 | [Spiko's `InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit) | The issuer's own cash buffer, meant for Ethereum only according to its audit (November 2026). |
 
-We searched the READMEs of 858 public repositories that mention this hackathon by keyword; others may be missing. Also in this field: [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar) and [Upshift](https://docs.upshift.finance/vault-architecture/stellar-vaults) on Stellar, [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/) elsewhere.
+We found these by keyword searches of the public repositories that mention this hackathon, and by web searches; others may be missing. Also in this field: [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar) and [Upshift](https://docs.upshift.finance/vault-architecture/stellar-vaults) on Stellar, [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/) elsewhere.
 
 ## What a real deployment needs
 
@@ -106,14 +110,14 @@ After an issuer's agreement: a second NAV source run by another party, USDC or E
 
 ## On-chain evidence
 
-Runs of 2026-12-22, on testnet. All contracts and transactions: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
+Runs of 2026-12-22, on testnet; the "Demo" lines come from one run of `npm run demo`. All contracts and transactions: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
 
 | What it shows | Transaction |
 |---|---|
-| **Demo.** A holder sells 5,000 dEON and receives 5,090.63 ctEUR at NAV 1.020167 | [`e0f430ea…`](https://stellar.expert/explorer/testnet/tx/e0f430ead8a22c98474080d54928aa7c96cfb1fdd37b0c9b5d5957c9fbc7d766) |
-| **Demo.** A company with 0 XLM pays a supplier **exactly 500 ctEUR** out of its fund shares, with one signature; another account pays the network fee | [`74407e23…`](https://stellar.expert/explorer/testnet/tx/74407e234d7fd975ce02ddabcf1af372ea314a46ee0216bf398e02ca3349309f) |
-| **Demo.** An exit is **refused**: the issuer revoked the holder's role (`NotEligible`, #2) | [`21007910…`](https://stellar.expert/explorer/testnet/tx/21007910d539766ad77bc33e69010868a64713c9b3aea28d407f7ebbf4832b8e) |
-| **Demo.** The vault's shares enter the fund's own `redeem`, are [burned](https://stellar.expert/explorer/testnet/tx/7646f6aa798d61de4be3e9bd45f5af97a836fe1743fc2ccb59f30958fb0df2c6) and [paid](https://stellar.expert/explorer/testnet/tx/5632b2d7778ed30ee9ceee3b7710c7c7838fff162f3af19523a5ff790233779e), and the money [reaches the vault](https://stellar.expert/explorer/testnet/tx/4e9d339e3eaa37e89b4fbc6a2a02178fe8cf4a147f8e9d519ec5cb9cd4bf7363) | [`272d249f…`](https://stellar.expert/explorer/testnet/tx/272d249f17a5f222734e19377da13cfc8fd17a8b504af7dd377dfd63914fac46) |
+| **Demo.** A holder sells 5,000 dEON and receives 5,091.02 ctEUR at NAV 1.020245 | [`a6520e2c…`](https://stellar.expert/explorer/testnet/tx/a6520e2c0e551c577c421f2822bb0c0270d4d5bffc2a73a370c1cb5f0e25da47) |
+| **Demo.** A company with 0 XLM pays a supplier **exactly 500 ctEUR** out of its fund shares, with one signature; another account pays the network fee | [`7aaeb42e…`](https://stellar.expert/explorer/testnet/tx/7aaeb42e49747574248f74c092063e1b257ca37b805be280fd9b202ecd3fd211) |
+| **Demo.** An exit is **refused**: the issuer revoked the holder's role (`NotEligible`, #2) | [`df0b6708…`](https://stellar.expert/explorer/testnet/tx/df0b6708c3183dc8abd9f0a7ce74ef2ec99b40d682ae4e1021fd18674027d236) |
+| **Demo.** The vault's shares enter the fund's own `redeem`, are [burned](https://stellar.expert/explorer/testnet/tx/af6ca8e3016d3594a14556423bac704160221123cfdee266c1a0c8173f26e56b) and [paid](https://stellar.expert/explorer/testnet/tx/5ecce58cc2839b98cc12dc2780fc9b90172e2f7c2a92d3770f5a508b7283f902), and the money [reaches the vault](https://stellar.expert/explorer/testnet/tx/f4dfdc912cbe886061fd5a043019e992db9d9491ad12ec611dd77899cf9c54b4) | [`393f72dd…`](https://stellar.expert/explorer/testnet/tx/393f72dd14c8ddb8a39de7b79f763e1ca5882631524406c825ded38d6ffc98cd) |
 | **Web app.** A visitor finishes a redemption alone: [sent](https://stellar.expert/explorer/testnet/tx/ec31a7ad7ff0d895f818841d1e3f76365d1c373dfa155fec09047e8d3c093c7c), [burned and paid](https://stellar.expert/explorer/testnet/tx/1ef9bfc44f02f89021018c5d2968d8733a62bbdb6d6a4b43ceab300452ad4326), collected | [`854b2e86…`](https://stellar.expert/explorer/testnet/tx/854b2e861a14e798a6fda448716b47faefe659d3e73917e9967191c88b4dd7e8) |
 | **SEP-57 token** (dOVN, a second simulated fund). Exit **refused**: the two NAV feeds are 0.5% apart (`NavDivergence`, #23) | [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27e6cf93e8a1efc28afef7187c3052708413b30b6b5d26f5ade0a5b0e20d03c) |
 | **SEP-57 token.** Exit paid to a custodian's client #1042 (muxed address) | [`71ae4f1a…`](https://stellar.expert/explorer/testnet/tx/71ae4f1a4e99e63d42c753b30be84a52cb4cf268a77656cc3f159f9ad08a4dc3) |
@@ -137,13 +141,13 @@ Runs of 2026-12-22, on testnet. All contracts and transactions: [`docs/DEPLOYMEN
 | Vault ([`spillway-vault`](contracts/spillway-vault)), Spiko adapter ([`spiko-adapter`](contracts/spiko-adapter)), supplier payments ([`fund-pay`](contracts/fund-pay)) | **Real** | The product, on testnet. Not audited, and not reviewed by Spiko. |
 | Web app, demo, keeper, tests, CI | **Real** | The app covers the dEON and dOVN vaults, not dGOV. |
 | dEON fund share | Real code, simulated fund | New testnet instances of the bytecode eurSAFO runs on mainnet, with no assets. We play the issuer: an account in the demo, the [`mock-operator`](contracts/mock-operator) contract, which any visitor may call, on the long-lived deployment. |
-| dEON's NAV | Real value, copied | eurSAFO's official NAV, from Spiko's and Chainlink's feeds on other networks. If neither answers, the demo says so and uses the NAV of 2026-12-21. |
+| dEON's NAV | Real value, copied | eurSAFO's official NAV, from Spiko's and Chainlink's feeds on other networks. The demo reads it during its run; if neither feed answers, it says so and uses the NAV of 2026-12-21. The web app shows the keeper's last copy, with its age. |
 | dOVN and dGOV: shares, KYC, NAV (4% a year), [redemption desk](contracts/redemption-desk) | Simulated | A real OpenZeppelin RWA token and a real classic asset, with no fund behind them. On the long-lived deployment anyone can pass the KYC. |
 | Second NAV source | Simulated | One keeper key publishes both feeds of the long-lived deployment, so they are not independent there. |
 | T+1 | Shortened | To 60 seconds, with no business days or cut-off times. |
 | Stablecoins tUSD, ctUSD, ctEUR | Simulated | Faucet tokens. ctUSD and ctEUR are classic assets, as USDC and EURC are on Stellar. |
 
-The keeper runs on GitHub Actions, which often skips scheduled jobs. The long-lived vaults therefore accept a NAV up to 7 days old instead of 26 hours ([decision 0008](docs/decisions/0008-live-nav-age.md)).
+The keeper runs on GitHub Actions, which skips most scheduled jobs: a few runs a day are normal. So a new official NAV can take many hours to reach the web app, and exits there are priced at the older one, usually a little lower. For the same reason the long-lived vaults accept a NAV up to 7 days old instead of 26 hours ([decision 0008](docs/decisions/0008-live-nav-age.md)).
 
 ## Build and test
 

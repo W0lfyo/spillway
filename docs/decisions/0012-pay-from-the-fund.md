@@ -8,7 +8,7 @@ A company leaves the fund because it needs cash, often to pay somebody. With the
 
 The need is described by others. The Stellar Development Foundation wants tokenized funds to be ["spent in a payment"](https://stellar.org/blog/foundation-news/stellar-2026-year-in-review), and [HSBC, Franklin Templeton, Tradeweb and Uber](https://www.about.us.hsbc.com/newsroom/press-releases/uber-completes-pilot-of-a-first-ever-on-chain-liquidity-and-settlement-solution-on-a-public-network) ran a pilot on another network where cash earns yield until it is paid out. No company has asked us for it.
 
-**What we found elsewhere** (public code read on 22 December 2026, 858 repositories that mention this hackathon searched by keyword, about 100 web searches; others may be missing):
+**What we found elsewhere** (public code read on 22 December 2026; projects found by keyword searches of the public repositories that mention this hackathon and by web searches; others may be missing):
 
 | Project | How it pays from fund shares |
 |---|---|
