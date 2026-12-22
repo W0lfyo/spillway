@@ -13,11 +13,11 @@ test("a visitor becomes a holder, sells to the vault and finishes the redemption
 
   await page.getByRole("button", { name: "Start with a demo account" }).click();
   await page.getByRole("button", { name: /^Get 10,000 dEON/ }).click();
-  await expect(page.getByLabel("You sell")).toHaveValue("10000");
+  await expect(page.getByLabel("You sell")).toHaveValue("1000");
 
   await page.getByRole("button", { name: "Sell to Spillway" }).click();
   await expect(page.getByText(/^You received [\d,.]+ ctEUR/)).toBeVisible();
-  const sale = page.getByRole("row", { name: /^Sell 10,000/ });
+  const sale = page.getByRole("row", { name: /^Sell 1,000/ });
   await expect(sale.getByRole("link")).toHaveAttribute("href", /\/explorer\/testnet\/tx\/[0-9a-f]{64}$/);
 
   // The keeper or another visitor may make some of these calls first: what counts is that the vault ends with cash only.

@@ -14,7 +14,7 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 
 1. **Start with a demo account.** The page makes a throwaway testnet key and funds it.
 2. **Get 10,000 dEON.** The simulated issuer approves you and gives you test fund shares.
-3. **Sell to Spillway.** The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, the largest tokenized fund on Stellar, minus 0.20%.
+3. **Sell to Spillway.** The form offers 1,000 of them. The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, the largest tokenized fund on Stellar, minus 0.20%.
 
 dEON is a fund we simulate, with no assets, and we are not affiliated with Spiko, eurSAFO's issuer. Every step links to its transaction. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*: one more click, three transactions, about a minute.
 

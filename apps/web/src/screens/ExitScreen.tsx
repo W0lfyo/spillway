@@ -3,7 +3,7 @@ import { GuardsCard } from "../components/GuardsCard.tsx";
 import { AmountField, ConnectCard, RecentTxs } from "../components/ui.tsx";
 import { cashText, sharesText } from "../funds.ts";
 import { explainError } from "../lib/errors.ts";
-import { exitProblem, minimumPayout } from "../lib/exit.ts";
+import { exitProblem, minimumPayout, suggestedSale } from "../lib/exit.ts";
 import { formatAmount, formatBps, formatDuration, parseAmount, shortAddress, toInputValue } from "../lib/format.ts";
 import { canMux, muxedAddress, parseSubAccount } from "../lib/muxed.ts";
 import { useApp } from "../state/app.tsx";
@@ -71,8 +71,8 @@ export function ExitScreen() {
     }
   };
 
-  // Shares just received are what the visitor came to sell: offer them, unless an amount is typed already.
-  const offer = (received: bigint): void => setText((typed) => typed || toInputValue(received, fund.shareDecimals));
+  // Offer some of the shares just received, unless an amount is typed already.
+  const offer = (received: bigint): void => setText((typed) => typed || toInputValue(suggestedSale(fund, received), fund.shareDecimals));
 
   return (
     <div className="two">
