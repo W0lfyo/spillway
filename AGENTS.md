@@ -104,7 +104,7 @@ Keeps the long-lived deployment usable: the vault refuses exits once either NAV 
 - `packages/contracts/`: generated TypeScript clients (`@spillway/contracts`).
 - `scripts/`: `demo.ts`, `check-sep57.ts`, `check-classic.ts`, `demand.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.
 - `deployments/`: `testnet.json` and the deployed Wasm.
-- `docs/`: decision records, `DEPLOYMENTS.md` (contract IDs and transaction hashes), UX mockups.
+- `docs/`: decision records, `DEPLOYMENTS.md` (contract IDs and transaction hashes), screenshots.
 
 ## Conventions
 

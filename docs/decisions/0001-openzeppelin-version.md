@@ -20,8 +20,8 @@ Depend on OpenZeppelin through git, **pinned to commit `a3725b8`**, together wit
 
 ## Consequences
 
-- We follow the organisers' recommended stack, and we can use Protocol 30 features later (muxed contract addresses, PLAN step 8a).
-- The pinned commit is not a tagged release. Between `0.8.0` and `a3725b8`, `main` adds the SDK bump, vesting wallets and an RWA document-size fix. The audits in the OpenZeppelin repo cover released versions, so `docs/SECURITY.md` (step 7) must say so.
+- We follow the organisers' recommended stack, and we can use Protocol 30 features later (muxed contract addresses).
+- The pinned commit is not a tagged release. Between `0.8.0` and `a3725b8`, `main` adds the SDK bump, vesting wallets and an RWA document-size fix. The audits in the OpenZeppelin repo cover released versions, and `docs/SECURITY.md` says so.
 - `Cargo.lock` is committed, so builds are reproducible.
 - If OpenZeppelin publishes a crates.io release on `soroban-sdk` 30 before the deadline, we switch to it.
 

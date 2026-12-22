@@ -1,4 +1,4 @@
-/* Spillway web app. Colours, type and layout follow docs/mockups/index.html. */
+/* Spillway web app: colours, type and layout. */
 :root {
   --bg: #f4f7fb; --panel: #fff; --panel2: #eef3fa; --line: #d9e2ef;
   --text: #0f1b33; --muted: #5d6f8f; --accent: #0f766e; --accent2: #2f5fe0;

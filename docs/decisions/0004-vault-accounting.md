@@ -28,6 +28,6 @@ Fee 0.20%; NAV at most 26 hours old and within 0.5% of the previous one; caps 50
 
 ## Consequences
 
-- If the NAV feed stops while the vault holds fund shares, LP deposits and withdrawals pause by themselves (claims still work). To be documented in `docs/SECURITY.md` (step 7).
+- If the NAV feed stops while the vault holds fund shares, LP deposits and withdrawals pause by themselves (claims still work). `docs/SECURITY.md` documents it.
 - `total_assets` makes one cross-contract read per open desk request; the bound of 16 keeps the cost predictable.
 - `submit_redemptions` records the desk's request id after the call (the desk is the issuer's trusted contract); this is the one place where checks-effects-interactions is relaxed.

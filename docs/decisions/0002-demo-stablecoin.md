@@ -17,5 +17,5 @@ The Spillway vault does not depend on `test-usd`: it takes the stablecoin addres
 ## Consequences
 
 - The one-command demo and the web app's demo mode work without any manual faucet step.
-- About one hour of work for a small contract and its tests (PLAN step 3).
+- About one hour of work for a small contract and its tests.
 - The README lists `test-usd` in the "What's real vs simulated" table.

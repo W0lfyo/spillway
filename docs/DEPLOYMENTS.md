@@ -4,11 +4,11 @@ Every contract ID and transaction hash below comes from our own runs. Explorer: 
 
 The fund, its KYC registry and compliance, its two NAV feeds, its redemption desk and the tUSD stablecoin are **simulated** by our own contracts, and so are the classic assets dGOV, ctUSD and ctEUR and the fund dEON, which runs Spiko's bytecode (no tokenized money-market fund exists on testnet). `spillway-vault` is the product.
 
-The dOVN vault and desk of the long-lived deployment run the builds kept in [`deployments/wasm/v1`](../deployments/wasm/v1) (commit `7f2505e`), and so do the demo runs of steps 8 and 9 below. The classic-asset vault and desk, and the demo runs of step 8c, run those of [`deployments/wasm/v2`](../deployments/wasm/v2) (commit `d79e936`). The demo runs of step 9b run the vault build of commit `44abbcd` ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)); the current one adds funds behind an adapter ([decision 0011](decisions/0011-spiko-adapter.md)). All other Wasm files are the release builds committed in [`deployments/wasm`](../deployments/wasm) (built with `stellar contract build`, Stellar CLI 30.0.1, `soroban-sdk` 30.0.0, OpenZeppelin `stellar-contracts` at commit `a3725b8`). The Wasm hash on chain is the SHA-256 of the committed file.
+The dOVN vault and desk of the long-lived deployment run the builds kept in [`deployments/wasm/v1`](../deployments/wasm/v1) (commit `7f2505e`), and so do the demo runs of 2026-12-21 below. The classic-asset vault and desk, the `npm run demo:classic` run and the runs of both demos from a fresh clone (2026-12-22) use those of [`deployments/wasm/v2`](../deployments/wasm/v2) (commit `d79e936`). One pair of demo runs uses the vault build of commit `44abbcd` ([decision 0010](decisions/0010-fee-release-redemption-size-weekends.md)); the current build adds funds behind an adapter ([decision 0011](decisions/0011-spiko-adapter.md)). All other Wasm files are the release builds committed in [`deployments/wasm`](../deployments/wasm) (built with `stellar contract build`, Stellar CLI 30.0.1, `soroban-sdk` 30.0.0, OpenZeppelin `stellar-contracts` at commit `a3725b8`). The Wasm hash on chain is the SHA-256 of the committed file.
 
 **Names of the runs.** Until 2026-12-22 the demo on eurSAFO's bytecode was `npm run demo:spiko`, the SEP-57 run was `npm run demo` and the classic-asset run was `npm run demo:classic`. They are now `npm run demo`, `npm run check:sep57` and `npm run check:classic`. The records below keep the names of their day.
 
-## Testnet: the official demo, `npm run demo` (step 9d, 2026-12-22)
+## Testnet: the official demo, `npm run demo` (2026-12-22)
 
 38 transactions in 260 s, exit code 0, on fresh accounts, with the current builds. Both NAVs were read live: 1.020167 from Spiko's feed (published 2026-12-21 19:42 UTC) and from Chainlink's (17:49 UTC). The bytecode hashes were those eurSAFO ran on mainnet at that moment. The fund is ours, has no assets, and is not affiliated with Spiko.
 
@@ -80,7 +80,7 @@ Two more runs, the same day, tested the demo when things go wrong: one with ever
 | keeper passes the payment on to the vault (`settle`) | [`2ff75ccb…`](https://stellar.expert/explorer/testnet/tx/2ff75ccb48abfd1607494fe2f8ce6b8256c8164444fedd75ff61babba9bff692) |
 | LP redeems all its spLP | [`0e085840…`](https://stellar.expert/explorer/testnet/tx/0e0858408e20d9e112ebb690f3b330038f53ead352f2c01f3b1286f4562d8fbf) |
 
-## Testnet: the web app with two funds (step 9d, 2026-12-22)
+## Testnet: the web app with two funds (2026-12-22)
 
 From a local build of the app with a new demo account (`GDZSFFFYVAF43EWGD34Q4KIDPRF5XU5XHEOZNP36IL4IJ6RDMHA3ZWBA`), on the long-lived vaults. The dEON redemption was finished from the page alone: neither the keeper key nor an issuer key signed anything.
 
@@ -98,12 +98,12 @@ From a local build of the app with a new demo account (`GDZSFFFYVAF43EWGD34Q4KID
 | dOVN: send the vault's shares to the desk (#4, 47.23 dOVN: the rest of the daily gate) | [`e83f08c8…`](https://stellar.expert/explorer/testnet/tx/e83f08c8b98a263809bde428ca1cb1fb5f9c610add0998898219503e93e263e2) |
 | dEON: LP deposit of 500 ctEUR | [`489398e3…`](https://stellar.expert/explorer/testnet/tx/489398e39f2e2ffa6ad8f60c7451a574545401f0f62c0d8ff1ef804d4d8fa9dc) |
 
-## Testnet: long-lived deployment (step 5, 2026-12-15; new vault and reference NAV feed in step 8, 2026-12-21)
+## Testnet: long-lived deployment (2026-12-15; new vault and reference NAV feed on 2026-12-21)
 
 Made by `npm run deploy` and recorded in [`deployments/testnet.json`](../deployments/testnet.json). The web app and the keeper use it.
 
 - Admin of every contract and simulated issuer (NAV publisher, tUSD minter): `GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ` (testnet only).
-- Settings: settlement delay 60 s (T+1 compressed for testnet), daily gate 10% of the fund supply, `self_verify` on (anyone can join the simulated KYC allowlist), vault fee 0.20%, NAV at most 7 days old (26 h until 2026-12-21, [decision 0008](decisions/0008-live-nav-age.md)), within 0.5% of the previous one and (since step 8) within 0.10% of the reference NAV feed, caps 50,000 / 100,000 / 250,000 tUSD (per exit, per holder per day, per vault per day).
+- Settings: settlement delay 60 s (T+1 compressed for testnet), daily gate 10% of the fund supply, `self_verify` on (anyone can join the simulated KYC allowlist), vault fee 0.20%, NAV at most 7 days old (26 h until 2026-12-21, [decision 0008](decisions/0008-live-nav-age.md)), within 0.5% of the previous one and (since 2026-12-21) within 0.10% of the reference NAV feed, caps 50,000 / 100,000 / 250,000 tUSD (per exit, per holder per day, per vault per day).
 
 | Contract | ID | Wasm hash |
 |---|---|---|
@@ -111,14 +111,14 @@ Made by `npm run deploy` and recorded in [`deployments/testnet.json`](../deploym
 | `mock-compliance` | [`CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2`](https://stellar.expert/explorer/testnet/contract/CBECQQO4INYZCP5LGTUHWFI65QJLAB2GOIDWQEWW7Z5YJV3NPK3UBMD2) | `5f571831cc486dcf3430292b009005ae50be20c643cdadf5900b3f8568ace816` |
 | `mock-fund (dOVN)` | [`CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ`](https://stellar.expert/explorer/testnet/contract/CCJRGYEYN4DPMKJKBJCIN2FQ5KJFOP5Y4HN2J4FYEHCEXJGGB7IALQRJ) | `01f11f9d77a0cb873203e5f9ae75c7b8f193e49f94780b87b156d91ea9b83aaf` |
 | `nav-oracle` (the fund's NAV feed) | [`CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G`](https://stellar.expert/explorer/testnet/contract/CDADI3RVTVV7ICC6E5SVBM5TRGF4OCVVI2DFJC7PSPDVXQM7IW5QFK2G) | `0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815` |
-| `nav-oracle` (reference NAV feed, step 8) | [`CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63`](https://stellar.expert/explorer/testnet/contract/CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63) | `0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815` |
+| `nav-oracle` (reference NAV feed, 2026-12-21) | [`CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63`](https://stellar.expert/explorer/testnet/contract/CAGL3BMDCXKZZR44PFN2CNRSKY55FBURVFEN2YNCTY63EMEKOEVXME63) | `0e98efbd6a4e25d668e590be10e192013b7f361585495c45d8c4ef1b272ff815` |
 | `test-usd (tUSD)` | [`CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX`](https://stellar.expert/explorer/testnet/contract/CABAPDQR3ELMLIZA6YYSVNNV7B7LHYFHC2KBKZXEFEOQKDMSEVLJAQPX) | `99dad24499afcb143a102b678c80f465f6d02edcc4c26409a45e7482c547963c` |
 | `redemption-desk` | [`CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE`](https://stellar.expert/explorer/testnet/contract/CBPNKYWK7U5NWDE4BGTXBV2PUM33S4GLH5IX3FFANKESQDPUT2VFL3SE) | `7c62e3d59e5760e665ce03eb93f05c7a0df59ba4bb98cb0b39e9b6e551476034` |
-| `spillway-vault` (step 8) | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) | `23542494c55e0b1fbde8791a182842fe1680ae78ed269e19a3b74a873b32a399` |
+| `spillway-vault` (2026-12-21) | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) | `23542494c55e0b1fbde8791a182842fe1680ae78ed269e19a3b74a873b32a399` |
 
-The step 5 vault, `CDFQK3FIAUMYTAPJXYTW2QS5XF45TFQCD4HZLQGHUDIXJISSTSI2MJFN` (Wasm `70a5ed97…`), is retired: it stays on testnet with its balances, but the web app and the keeper no longer use it. Its transactions below are kept as evidence of steps 5 and 6.
+The first vault (2026-12-15), `CDFQK3FIAUMYTAPJXYTW2QS5XF45TFQCD4HZLQGHUDIXJISSTSI2MJFN` (Wasm `70a5ed97…`), is retired: it stays on testnet with its balances, but the web app and the keeper no longer use it. Its transactions below are kept as evidence of the first runs.
 
-Step 5 transactions (`mock_compliance` and `mock_fund` Wasm were already uploaded by the step 1 spike, with the same hashes):
+Transactions of 2026-12-15 (`mock_compliance` and `mock_fund` Wasm were already uploaded by the first test on testnet, at the end of this page, with the same hashes):
 
 | Step | Transaction |
 |---|---|
@@ -141,7 +141,7 @@ Step 5 transactions (`mock_compliance` and `mock_fund` Wasm were already uploade
 | oracle.publish(NAV 1.0000000) | [`5495931d…`](https://stellar.expert/explorer/testnet/tx/5495931d51aab4472e5eefa71e68a3b4677259f821ae9db346eb500e82a852fa) |
 | kyc.set_self_verify_enabled(true) | [`e5458ef3…`](https://stellar.expert/explorer/testnet/tx/e5458ef395c6e8cbf20c7c35b26c833d1114a77d37a2ff964136d98bf671f759) |
 
-### Step 8 redeploy: custodial payouts and a second NAV source (2026-12-21)
+### New vault: custodial payouts and a second NAV source (2026-12-21)
 
 The vault's Wasm changed ([decision 0007](decisions/0007-custodial-payouts-and-second-nav-source.md)), so `npm run deploy` deployed a new vault and a second `nav-oracle` instance as the reference feed, and reused the other five contracts. The new vault Wasm had already been uploaded by a `npm run demo` run of the same code (upload [`cd15fd6e…`](https://stellar.expert/explorer/testnet/tx/cd15fd6e3c7f7214f43f95375385052a8dfe05d7ff5dedd9f2821dd5fd910e75)); uploads are by content hash, so the deployer reused it.
 
@@ -155,7 +155,7 @@ The vault's Wasm changed ([decision 0007](decisions/0007-custodial-payouts-and-s
 | reference.grant_role(keeper, publisher) | [`ff784310…`](https://stellar.expert/explorer/testnet/tx/ff7843101c7e590bba72979e3d7d7ac937e80c897717c1d5c41d37e5d583ebf8) |
 | keeper: oracle.publish_accrued (NAV 1.0007230) | [`fcb43235…`](https://stellar.expert/explorer/testnet/tx/fcb432354d81cd19d03ea931044a3417f9e354d10a5734524017e18f34cba208) |
 
-Then from the web app on a local dev server, with the same demo account as in step 6 (`GDVGY5W34V34PXIVXDXL4O4TFFU54DWVHHY5D5HFFY2MVOJXOOSDJY23`), on the new vault:
+Then from the web app on a local dev server, with the same demo account as in the first run of the web app below (`GDVGY5W34V34PXIVXDXL4O4TFFU54DWVHHY5D5HFFY2MVOJXOOSDJY23`), on the new vault:
 
 | Step | Transaction |
 |---|---|
@@ -175,7 +175,7 @@ GitHub ran the keeper's 30-minute schedule only once in the first 15 hours, so `
 | keeper: oracle.publish_accrued (NAV 1.0007267) | [`a65de698…`](https://stellar.expert/explorer/testnet/tx/a65de698cdf9c04624e3eac3ae72bcdd602b0b9d29637e2be385107a299572d7) |
 | keeper: reference.publish_accrued (NAV 1.0006862) | [`4b362ca0…`](https://stellar.expert/explorer/testnet/tx/4b362ca0bc3141eff64a92eef8e3c38157eaf8962694a276e421afa05f8b0cec) |
 
-### Keeper (step 6, 2026-12-21)
+### Keeper (2026-12-21)
 
 `npm run deploy` gave the oracle's `publisher` role, and nothing else, to a dedicated keeper key, `GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN` (testnet only), so the NAV can be kept fresh from CI without the admin key. `npm run keeper` (scheduled by [`.github/workflows/keeper.yml`](../.github/workflows/keeper.yml)) publishes the next simulated NAV, settles mature redemptions and sends the vault's fund shares to the desk.
 
@@ -186,7 +186,7 @@ GitHub ran the keeper's 30-minute schedule only once in the first 15 hours, so `
 | keeper: publish_accrued (NAV 1.0006552) | [`fdb1b6f3…`](https://stellar.expert/explorer/testnet/tx/fdb1b6f39bf93dadea912099e4dd2be3a72118f0978b02459827a43c0edbe232) |
 | keeper: vault.settle(#1), 999.3464274 dOVN redeemed for 1,000.0011991 tUSD | [`9a596bda…`](https://stellar.expert/explorer/testnet/tx/9a596bdac5514c94ee2ad6f1fdd626a19b51587efeaa5eda344c0c197f76d3a4) |
 
-### First run of the web app (step 6, 2026-12-21)
+### First run of the web app (2026-12-21)
 
 From the web app on a local dev server (`npm run dev -w @spillway/web`), with a demo account (`GDVGY5W34V34PXIVXDXL4O4TFFU54DWVHHY5D5HFFY2MVOJXOOSDJY23`, a throwaway testnet key created in the browser), on the long-lived deployment above:
 
@@ -200,7 +200,7 @@ From the web app on a local dev server (`npm run dev -w @spillway/web`), with a 
 | Instant exit: 5,000 dOVN → 4,993.26 tUSD (fee 10.00) | [`3034af7e…`](https://stellar.expert/explorer/testnet/tx/3034af7e10606e9538c99d36ce4dff4ed8291aecc89c62c231bc2da6769f0e62) |
 | Run keeper: submit_redemptions (999.35 dOVN, the desk's daily gate) | [`ed7cae3e…`](https://stellar.expert/explorer/testnet/tx/ed7cae3e88b56c5d97198fd1cbabde8423ad9f0f95458afc60f0fcef8944d9dd) |
 
-### Live web app on GitHub Pages (step 6, 2026-12-21)
+### Live web app on GitHub Pages (2026-12-21)
 
 From https://w0lfyo.github.io/spillway/ with a fresh demo account, on the long-lived deployment:
 
@@ -213,7 +213,7 @@ From https://w0lfyo.github.io/spillway/ with a fresh demo account, on the long-l
 | Subscribe 10,000 tUSD at the desk | [`0484774b…`](https://stellar.expert/explorer/testnet/tx/0484774bf58e47088b814fd82d965aa513e28bd384b1ba07e3f9cc3787bb7212) |
 | Instant exit: 3,000 dOVN | [`7d53faac…`](https://stellar.expert/explorer/testnet/tx/7d53faac041081df525f6f8b23df0b0c34200331a2940ac892f1c58a215cc09b) |
 
-### Full redemption cycles on the live vault (step 9b, 2026-12-22)
+### Full redemption cycles on the live vault (2026-12-22)
 
 The desk's daily gate (10% of the fund's supply, counted from 00:00 UTC) was used up on 2026-12-21, so 3,700 dOVN waited in the vault. When the gate reset, they were sent with the web app's "Run keeper" button, from the demo account of our own test session (`GCBIEYWT5KRPVEOR47HIGNQM45T7DM7R3I6RHVBCOWESHDUQ7I7IWLS2`), which has no role on any contract: anyone may do this. The keeper then collected the money:
 
@@ -222,7 +222,7 @@ The desk's daily gate (10% of the fund's supply, counted from 00:00 UTC) was use
 | web app, demo account: vault.submit_redemptions (#2), 3,700 dOVN | [`d3e6e777…`](https://stellar.expert/explorer/testnet/tx/d3e6e7778e3437eb66bbd7c44b66dfbb76fd1fc2a43e65b8e8b33ab15b43e99e) |
 | keeper: vault.settle(#2), 3,702.8290200 tUSD received | [`2ad86263…`](https://stellar.expert/explorer/testnet/tx/2ad86263a31674790a45bf24dcf5c516949c98460bcbcc87b74bee1b120c942a) |
 
-Since step 9b one keeper run does the whole cycle. Checked with an exit made in the web app:
+Since 2026-12-22 one keeper run does the whole cycle. Checked with an exit made in the web app:
 
 | Step | Transaction |
 |---|---|
@@ -232,7 +232,7 @@ Since step 9b one keeper run does the whole cycle. Checked with an exit made in 
 | keeper: reference.publish_accrued (NAV 1.0007248) | [`813fdda0…`](https://stellar.expert/explorer/testnet/tx/813fdda0ea4c715e559b28c36ff50f71d8dff729392a3b6c6d7f7d0041f00fef) |
 | keeper: vault.settle(#3), 150.1147950 tUSD received | [`ce82f726…`](https://stellar.expert/explorer/testnet/tx/ce82f726980e5fe9d7c2db29f7aefb8ee42752ab1f92787e54d17080928a578b) |
 
-## Testnet: long-lived classic-asset deployment (step 8c, 2026-12-22)
+## Testnet: long-lived classic-asset deployment (2026-12-22)
 
 Made by the same `npm run deploy`, next to the deployment above, and recorded in the `classic` section of [`deployments/testnet.json`](../deployments/testnet.json). It runs the builds of that day (the vault and desk are kept in [`deployments/wasm/v2`](../deployments/wasm/v2)), has the same admin and settings, and uses the same two NAV feeds. The keeper serves it; the web app does not use it. The run sent nothing to the dOVN vault and desk ("already deployed").
 
@@ -285,7 +285,7 @@ The Wasm of the desk, vault and faucet was uploaded by demo runs just before: `r
 | keeper: reference.publish_accrued(dGOV, 4% a year) | [`b6c54285…`](https://stellar.expert/explorer/testnet/tx/b6c54285ee7fa3057ff57f6637000e3c54cfa17a9cbd29ca8a3dcfce9849fe97) |
 | keeper: vault.settle(#1) | [`8f342a26…`](https://stellar.expert/explorer/testnet/tx/8f342a26902709ca43773c0d007f4231d86f12e9e724cab8386698121c310f70) |
 
-## Testnet: long-lived Spiko-type deployment (step 9c, 2026-12-22)
+## Testnet: long-lived Spiko-type deployment (2026-12-22)
 
 Made by `npm run deploy` next to the two others, which it left as they were. The fund `dEON` is ours and has no assets, but its three contracts run the bytecode of eurSAFO, and its NAV is eurSAFO's official one: the keeper copies it from Spiko's feed on Arbitrum One to the fund's feed, and from Chainlink's on Ethereum to the reference feed, when they publish a new one. One keeper key signs both copies. The issuer's operator is a contract, [`mock-operator`](../contracts/mock-operator): anyone can become a holder with 10,000 test shares (`join`) and have a due redemption burned and paid (`pay`). Settlement delay 60 s, payment tolerance 0.50%, vault settings as the dOVN vault. Not affiliated with Spiko.
 
@@ -351,7 +351,7 @@ A full cycle, run by a new account and the keeper:
 
 Time to live: seven days after their creation, three simulated contracts of the dOVN stack (fund token, compliance, tUSD) had been archived by the network, as entries nobody extends are. `npm run deploy` now restores such entries and gives every contract and Wasm of the three stacks at least 35 days: restored in [`9d0ea4c2…`](https://stellar.expert/explorer/testnet/tx/9d0ea4c2c222b7a82112b9487f39d13d7680cdcee56741ce74d83049f12ef3cb), extended in [`4eb002c6…`](https://stellar.expert/explorer/testnet/tx/4eb002c6e216e4004221defc8e09e59589c1c76cad1ba6ca71f382689941fd8c) and the five transactions after it. This pays rent only: code, addresses and balances do not change.
 
-## Testnet: `npm run demo:spiko` on eurSAFO's contract code (step 9c, 2026-12-22)
+## Testnet: `npm run demo:spiko` on eurSAFO's contract code (2026-12-22)
 
 43 transactions in 284 s, exit code 0, on fresh accounts. The fund token, the redemption contract and the permission manager are new instances of the bytecode eurSAFO runs on Stellar mainnet (the demo compared the hashes with mainnet in the same run): token `83bf0a7f…`, redemption `ebad9a30…`, permission manager `f4de70f6…` ([`spiko-stack.ts`](../scripts/lib/spiko-stack.ts)). The fund is ours: `dEON` is not eurSAFO and has no assets. Our own account plays the issuer. Not affiliated with Spiko. NAV: 1.020167, eurSAFO's official value that day on [Spiko's feed](https://arbiscan.io/address/0x385d443ffa5b6fb462b988d023a5dc3b37ef1644) and [Chainlink's](https://etherscan.io/address/0x799fdc55150583b5Baa0b47065E1C901862c95d5), copied by the demo to two `nav-oracle` contracts. Vault Wasm `8bb51e9e69e411666b2c86c0ad79e2ac8d5d7afbaee9054183a46ac3ff57e1c3`, adapter Wasm `d9dcc1c1c005f70ce605f29f2d4292641a5c6cfe602a079b23b15cf24ca75d70`.
 
@@ -415,7 +415,7 @@ Refused on chain: [`8c6c5c71…`](https://stellar.expert/explorer/testnet/tx/8c6
 | keeper passes the payment on to the vault (settle) | [`8bc9ba09…`](https://stellar.expert/explorer/testnet/tx/8bc9ba09eff4f588a4f6aee54e918f25d6f37fbb4e813ef7b4f2307d82b104c4) |
 | LP redeems all its spLP | [`938954a7…`](https://stellar.expert/explorer/testnet/tx/938954a7e19c4fe4cf02ebbabc73e17fbb471f90fb5c877cdfafed2c0b630520) |
 
-## Testnet: both demos with the vault build of step 9b (2026-12-22)
+## Testnet: both demos with the vault build of commit `44abbcd` (2026-12-22)
 
 Both run at the same time, exit code 0. Vault Wasm `86b0f3814999935a840137df38ccbcc6898874a0b8d9ccb79ecde6f8be486f42`. Each run has its own accounts, and a separate account for the simulated fund administrator, who runs the second NAV feed. Each sends one exit that was signed while still valid and that the vault must refuse once sent: a failed transaction, with the vault's error code in its diagnostic events.
 
@@ -547,7 +547,7 @@ Clone of commit `c57c95c` into an empty folder, `npm ci`, then both demos and `n
 | keeper collects the redemption (settle) | [`06a73615…`](https://stellar.expert/explorer/testnet/tx/06a7361516f8db5f397191e03564b0a21ffcffb26fd83511909c3700d10face5) |
 | LP redeems all its spLP | [`e7574f74…`](https://stellar.expert/explorer/testnet/tx/e7574f744be8c4608786522d96c3fab6a0ab1aadcd17e7cc7ca057ebac41b1bb) |
 
-## Testnet: `npm run demo:classic` (step 8c, 2026-12-22)
+## Testnet: `npm run demo:classic` (2026-12-22)
 
 31 transactions in 231 s, exit code 0.
 
@@ -598,7 +598,7 @@ Clone of commit `c57c95c` into an empty folder, `npm ci`, then both demos and `n
 | keeper collects the redemption (settle) | [`3af3a36e…`](https://stellar.expert/explorer/testnet/tx/3af3a36efd1e0aa542ce06123b18b0703b4ff2cab262a9edb3e0c37800c5dc4f) |
 | LP redeems all its spLP | [`4486d814…`](https://stellar.expert/explorer/testnet/tx/4486d81426563387c26d732864903df01bad000a182a5ae0761f452bb97f699f) |
 
-## Testnet: both demos from a fresh clone (step 8c, 2026-12-22)
+## Testnet: both demos from a fresh clone (2026-12-22)
 
 `git clone` of commit `895f2c1` into an empty folder, `npm install`, then `npm run demo` and `npm run demo:classic` at the same time, both with exit code 0. Key transactions:
 
@@ -624,7 +624,7 @@ Clone of commit `c57c95c` into an empty folder, `npm ci`, then both demos and `n
 | keeper collects the redemption (settle) | [`d90e453f…`](https://stellar.expert/explorer/testnet/tx/d90e453f9fbdc1be8ee032865d92a40775229210968dd96190ccf6e1622718b6) |
 | LP redeems all its spLP | [`8114341f…`](https://stellar.expert/explorer/testnet/tx/8114341f21b4b2d8d40de9a1b05a04087221de9228b69e5e8e94cec97298825a) |
 
-## Testnet: `npm run demo` from a fresh clone (step 9, 2026-12-21)
+## Testnet: `npm run demo` from a fresh clone (2026-12-21)
 
 `git clone https://github.com/W0lfyo/spillway.git` into an empty folder (commit `a507295`), then `npm install` (99 s) and `npm run demo` with Node 26.13.1 and no `.env`: **28 transactions in 215 s, exit code 0**. Selected transactions (the run printed all 28):
 
@@ -640,9 +640,9 @@ Clone of commit `c57c95c` into an empty folder, `npm ci`, then both demos and `n
 
 Vault of this run: [`CBGLVRGYIUTSWB2K32ANWAHTDUZ7OYXFMVEJDF43U3IT4QRP5OFG7WBG`](https://stellar.expert/explorer/testnet/contract/CBGLVRGYIUTSWB2K32ANWAHTDUZ7OYXFMVEJDF43U3IT4QRP5OFG7WBG).
 
-## Testnet: `npm run demo` with custodial payouts and two NAV sources (step 8, 2026-12-21)
+## Testnet: `npm run demo` with custodial payouts and two NAV sources (2026-12-21)
 
-`npm run demo -- --markdown` on the step 8 code: exit code 0, 28 transactions in 214 s. Each demo run deploys its own contracts with throwaway Friendbot accounts, so these IDs belong to this run only.
+`npm run demo -- --markdown` on the code of 2026-12-21: exit code 0, 28 transactions in 214 s. Each demo run deploys its own contracts with throwaway Friendbot accounts, so these IDs belong to this run only.
 
 | Account (throwaway) | Role | Address |
 |---|---|---|
@@ -700,7 +700,7 @@ Outcome:
 | LP redeems all its spLP | [`ff12954c…`](https://stellar.expert/explorer/testnet/tx/ff12954cd853533fa96142efe61a88ec83e4693bd413c2b23f5ee6746365ae82) |
 exit=0
 
-## Testnet: `npm run demo` from a fresh clone (step 5, 2026-12-15)
+## Testnet: `npm run demo` from a fresh clone (2026-12-15)
 
 `git clone` into an empty folder, then `npm install && npm run demo`: exit code 0, 22 transactions in 192 s. Each demo run deploys its own contracts with throwaway Friendbot accounts, so these IDs belong to this run only.
 
@@ -748,9 +748,9 @@ Outcome: the holder sold 5,000 dOVN and received 4,990 tUSD in one transaction (
 | keeper collects the redemption (settle) | [`96d92b9e…`](https://stellar.expert/explorer/testnet/tx/96d92b9eb3c973efa5dda8ade4f0634157165020dbd9135f373311b42c911355) |
 | LP redeems all its spLP | [`bc47d718…`](https://stellar.expert/explorer/testnet/tx/bc47d71879664b27b7464097dae02fa162dbb82e4307c1115cb1e4f89dd7e559) |
 
-## Testnet: step 1 spike (2026-12-15, superseded)
+## Testnet: first test of the gated token (2026-12-15, superseded)
 
-Purpose: prove that the OpenZeppelin RWA token builds with `soroban-sdk` 30.0.0 and works on testnet (Protocol 30). These contracts are **simulated** stand-ins for a real fund's infrastructure and are superseded by the step 3 deployment.
+Purpose: prove that the OpenZeppelin RWA token builds with `soroban-sdk` 30.0.0 and works on testnet (Protocol 30). These contracts are **simulated** stand-ins for a real fund's infrastructure and are superseded by the deployments above.
 
 Built with `stellar contract build` (Stellar CLI 30.0.1), OpenZeppelin `stellar-contracts` at commit `a3725b8`.
 
