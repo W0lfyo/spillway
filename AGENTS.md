@@ -12,11 +12,11 @@ Run steps and conventions for this repository.
 
 ```sh
 npm install
-npm run demo                 # about 5 minutes, 38 testnet transactions (1 refused on purpose)
+npm run demo                 # about 5 minutes, 43 testnet transactions (1 refused on purpose)
 npm run demo -- --markdown   # same, plus a Markdown table of the transactions
 ```
 
-The demo creates Friendbot-funded throwaway accounts and deploys its own contracts from Wasm hashes already on testnet (it uploads a missing file first, one more transaction each). The fund runs the bytecode of Spiko's eurSAFO: token, redemption contract, permission manager. Steps: compare the bytecode hashes with mainnet and read eurSAFO's NAV from Arbitrum One and Ethereum (public RPCs, read-only), holder approval, a transfer refused by the token, LP deposit, the holder's role revoked and its exit refused by the network (`NotEligible`, a failed transaction), an instant exit, `submit_redemptions` (calls the token's `redeem`), `execute_redemptions` and a plain stablecoin payment by the issuer's account, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
+The demo creates Friendbot-funded throwaway accounts and deploys its own contracts from Wasm hashes already on testnet (it uploads a missing file first, one more transaction each). The fund runs the bytecode of Spiko's eurSAFO: token, redemption contract, permission manager. Steps: compare the bytecode hashes with mainnet and read eurSAFO's NAV from Arbitrum One and Ethereum (public RPCs, read-only), holder approval, a transfer refused by the token, LP deposit, the holder's role revoked and its exit refused by the network (`NotEligible`, a failed transaction), an instant exit, a payment of exactly 500 ctEUR to a supplier out of a second holder's shares (`fund-pay`; the holder has 0 XLM, another account pays the network fee), a second payment of the same invoice refused in simulation, `submit_redemptions` (calls the token's `redeem`), `execute_redemptions` and a plain stablecoin payment by the issuer's account, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
 
 If a NAV source does not answer, the demo prints which one and uses the other's NAV on both feeds; if neither answers, the NAV recorded on 2026-12-21. Requests to the Stellar RPC are retried (`scripts/lib/rpc.ts`).
 
@@ -49,7 +49,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-Build the release Wasm with `npm run build:contracts` (runs `stellar contract build --out-dir deployments/wasm`); a plain `cargo build` to Wasm is refused by `soroban-sdk` 30. The committed files were built on Windows with rustc 1.100.0; CI builds them again the same way and fails if one byte differs. On Linux three of the ten come out different (`mock_fund`, `redemption_desk`, `spillway_vault`).
+Build the release Wasm with `npm run build:contracts` (runs `stellar contract build --out-dir deployments/wasm`); a plain `cargo build` to Wasm is refused by `soroban-sdk` 30. The committed files were built on Windows with rustc 1.100.0; CI builds them again the same way and fails if one byte differs. On Linux `mock_fund`, `redemption_desk` and `spillway_vault` come out different (`fund_pay` was not compared there).
 
 ## TypeScript
 
@@ -68,7 +68,7 @@ npm test            # script tests (node:test), then web app tests (Vitest)
 npm run deploy
 ```
 
-Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN), the classic-asset stack (dGOV, `classic` section) and the Spiko-type stack (dEON, `spiko` section). The vaults and desks of the first two keep the pinned builds of `deployments/wasm/v1` and `deployments/wasm/v2`; the third, the demo and the checks run the current builds of `deployments/wasm`. It also restores or extends contract entries that have less than 35 days to live (`scripts/lib/ttl.ts`).
+Needs a deployer key: `SPILLWAY_DEPLOYER_SECRET` in `.env`, or a Stellar CLI identity named by `SPILLWAY_DEPLOYER` (default `spillway-deployer`). It is idempotent and writes `deployments/testnet.json`: the main stack (dOVN), the classic-asset stack (dGOV, `classic` section) and the Spiko-type stack (dEON, `spiko` section). The vaults and desks of the first two keep the pinned builds of `deployments/wasm/v1` and `deployments/wasm/v2`; the third, the demo and the checks run the current builds of `deployments/wasm`. It also restores or extends contract entries that have less than 35 days to live (`scripts/lib/ttl.ts`), unless that costs more than 400 XLM at that moment: it then says so and leaves it for the next run.
 
 ## Web app
 
@@ -82,9 +82,9 @@ npx playwright install --only-shell chromium   # once, for the browser tests
 npm run test:e2e -w @spillway/web              # browser tests on testnet, about 2 minutes, no key needed
 ```
 
-The browser tests build the app and drive it with a throwaway demo account against the live vaults. `SPILLWAY_URL=https://w0lfyo.github.io/spillway/` makes them drive the published site instead.
+The browser tests build the app and drive it with throwaway demo accounts against the live contracts. `SPILLWAY_URL=https://w0lfyo.github.io/spillway/` makes them drive the published site instead.
 
-Vite + React + TypeScript in `apps/web`. It covers the dEON and dOVN vaults (`src/funds.ts`; the fund is part of the address, `#/exit?fund=deon`). It reads contract IDs from `deployments/testnet.json` at build time and talks to Stellar testnet from the browser. Visitors sign with a demo account (a throwaway testnet key kept in localStorage, funded by Friendbot) or with a wallet through Stellar Wallets Kit. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it on GitHub Pages.
+Vite + React + TypeScript in `apps/web`. It covers the dEON and dOVN vaults, and `fund-pay` for dEON (`src/funds.ts`; the fund is part of the address, `#/exit?fund=deon`). It reads contract IDs from `deployments/testnet.json` at build time and talks to Stellar testnet from the browser. Visitors sign with a demo account (a throwaway testnet key kept in localStorage, funded by Friendbot) or with a wallet through Stellar Wallets Kit. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it on GitHub Pages.
 
 ## Keeper
 
@@ -99,7 +99,7 @@ Keeps the long-lived deployment usable: the vault refuses exits once either NAV 
 
 ## Layout
 
-- `contracts/`: Cargo workspace. `spillway-vault` and `spiko-adapter` are the product; `mock-*`, `nav-oracle`, `redemption-desk`, `test-usd` and `sac-faucet` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`, `ClassicEnv`, `SpikoEnv`) and cross-contract tests.
+- `contracts/`: Cargo workspace. `spillway-vault`, `spiko-adapter` and `fund-pay` are the product; `mock-*`, `nav-oracle`, `redemption-desk`, `test-usd` and `sac-faucet` simulate the fund issuer's side; `integration-tests` holds the shared fixture (`FundEnv`, `SpillwayEnv`, `ClassicEnv`, `SpikoEnv`) and cross-contract tests.
 - `apps/web/`: the web app.
 - `packages/contracts/`: generated TypeScript clients (`@spillway/contracts`).
 - `scripts/`: `demo.ts`, `check-sep57.ts`, `check-classic.ts`, `demand.ts`, `deploy.ts`, `keeper.ts`, `bindings.ts`; shared code in `scripts/lib/`.

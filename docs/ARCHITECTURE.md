@@ -1,6 +1,6 @@
 # Architecture
 
-Spillway has one product contract, the **vault**, and a simulated fund environment around it, because no tokenized money-market fund exists on Stellar testnet. Everything off-chain (scripts, keeper, web app) uses TypeScript clients generated from the deployed Wasm.
+Spillway has one main contract, the **vault**, two small ones around it (an adapter for Spiko's funds, and a contract that pays suppliers), and a simulated fund environment around it, because no tokenized money-market fund exists on Stellar testnet. Everything off-chain (scripts, keeper, web app) uses TypeScript clients generated from the deployed Wasm.
 
 ## Contracts
 
@@ -38,6 +38,7 @@ flowchart LR
 |---|---|---|
 | [`spillway-vault`](../contracts/spillway-vault) | The product. Prices LP shares on `cash + fund shares × NAV − queue debt − exit fees not released yet`, buys fund shares from eligible holders behind NAV guards (age, jump, divergence from a reference feed) and caps, pays custodians on a muxed address, redeems them at the desk, queues LP withdrawals when the cash is at the desk. Talks to the fund, verifier and desk through minimal interfaces (`interfaces.rs`): a fund with the same interfaces works, whether its share is a SEP-57 token or a classic asset ([below](#three-kinds-of-fund-share)); another one goes through an adapter. | yes |
 | [`spiko-adapter`](../contracts/spiko-adapter) | Part of the product. Stands for the redemption desk of a fund that runs Spiko's contracts: reads the holder role in Spiko's permission manager, redeems through the token's `redeem`, recognises the issuer's payment by its amount and passes it to the vault ([decision 0011](decisions/0011-spiko-adapter.md)). Not affiliated with Spiko. | yes |
+| [`fund-pay`](../contracts/fund-pay) | Part of the product. Pays a supplier an exact stablecoin amount out of the payer's fund shares, through one vault, with one signature ([below](#paying-a-supplier-from-fund-shares), [decision 0012](decisions/0012-pay-from-the-fund.md)). No admin, no upgrade, holds no money. | yes |
 | [`mock-fund`](../contracts/mock-fund) | Fund share token, an OpenZeppelin RWA token: every transfer checks the identity verifier and the compliance contract. | yes (simulated) |
 | [`mock-kyc`](../contracts/mock-kyc) | Allowlist the issuer manages; testnet-only `self_verify`. | yes (simulated) |
 | [`mock-compliance`](../contracts/mock-compliance) | OpenZeppelin compliance contract bound to the fund, no module. | yes (simulated) |
@@ -99,6 +100,28 @@ sequenceDiagram
   A-->>V: the payment
 ```
 
+## Paying a supplier from fund shares
+
+The company has no XLM: its payment platform opened its account and pays the network fee. The vault sees an ordinary exit.
+
+```mermaid
+sequenceDiagram
+  participant C as Company (0 XLM)
+  participant P as Payment platform
+  participant Y as fund-pay
+  participant V as Vault
+  participant S as Supplier
+  C->>P: signed pay(company, supplier, 500.00, max_shares, invoice hash)
+  P->>Y: the same transaction, in a fee-bump that pays the network fee
+  Y->>V: quote_exit(1), params: NAV and fee
+  Note over Y: fewest shares that cover 500.00, invoice not paid yet
+  Y->>V: instant_exit(company, shares, min_out = 500.00)
+  V-->>C: 500.00 and the rounding
+  C-->>S: 500.00 exactly (covered by the company's signature)
+```
+
+All of it is one transaction: if a step fails, nothing happened.
+
 ## The life of an exit
 
 ```mermaid
@@ -134,8 +157,8 @@ sequenceDiagram
 | [`scripts/check-classic.ts`](../scripts/check-classic.ts) | `npm run check:classic`: the same vault contract with a classic-asset fund (`dGOV`) and a classic stablecoin. |
 | [`scripts/demand.ts`](../scripts/demand.ts) | `npm run demand`: adds up the redemptions of Spiko's funds on Stellar mainnet, and the withdrawals paid at once before them ([DEMAND.md](DEMAND.md)). |
 | [`scripts/keeper.ts`](../scripts/keeper.ts) | For each of the three vaults: publishes the NAVs (simulated for `dOVN` and `dGOV`; eurSAFO's official one, copied from its two public feeds, for `dEON`), submits the vault's shares, waits the one-minute settlement delay and settles, so one run completes a redemption. Its decisions are pure functions ([`keeper-plan.ts`](../scripts/lib/keeper-plan.ts), unit tested). Scheduled in GitHub Actions (GitHub may delay or skip runs, see decision 0008) with a key that only holds the `publisher` role of the NAV feeds. |
-| [`apps/web`](../apps/web) | Static React app on GitHub Pages, for the `dEON` and `dOVN` vaults ([`funds.ts`](../apps/web/src/funds.ts) describes each one): reads through RPC simulations and `getEvents`, writes with a demo account or a wallet (Stellar Wallets Kit). On `dEON` a visitor can finish a redemption alone: send it, have the simulated issuer pay it, collect it. |
+| [`apps/web`](../apps/web) | Static React app on GitHub Pages, for the `dEON` and `dOVN` vaults ([`funds.ts`](../apps/web/src/funds.ts) describes each one): reads through RPC simulations and `getEvents`, writes with a demo account or a wallet (Stellar Wallets Kit). On `dEON` a visitor can finish a redemption alone (send it, have the simulated issuer pay it, collect it) and pay a supplier from fund shares, as a demo company whose platform pays the network fees. A transaction that fails on chain because someone else used the vault in between is simulated and sent once more. |
 
 ## Decisions
 
-[0001 OpenZeppelin version](decisions/0001-openzeppelin-version.md) · [0002 demo stablecoin](decisions/0002-demo-stablecoin.md) · [0003 simulated fund](decisions/0003-simulated-fund-environment.md) · [0004 vault accounting](decisions/0004-vault-accounting.md) · [0005 testnet deployment and demo](decisions/0005-testnet-deploy-and-demo.md) · [0006 web app and keeper](decisions/0006-web-app-and-keeper.md) · [0007 custodial payouts and a second NAV source](decisions/0007-custodial-payouts-and-second-nav-source.md) · [0008 NAV age limit of the live deployment](decisions/0008-live-nav-age.md) · [0009 classic regulated assets](decisions/0009-classic-regulated-assets.md) · [0010 fee release, redemption size, weekends](decisions/0010-fee-release-redemption-size-weekends.md) · [0011 adapter for Spiko's funds](decisions/0011-spiko-adapter.md). Security model and known limits: [SECURITY.md](SECURITY.md). Fee, LP return and break-even: [ECONOMICS.md](ECONOMICS.md).
+[0001 OpenZeppelin version](decisions/0001-openzeppelin-version.md) · [0002 demo stablecoin](decisions/0002-demo-stablecoin.md) · [0003 simulated fund](decisions/0003-simulated-fund-environment.md) · [0004 vault accounting](decisions/0004-vault-accounting.md) · [0005 testnet deployment and demo](decisions/0005-testnet-deploy-and-demo.md) · [0006 web app and keeper](decisions/0006-web-app-and-keeper.md) · [0007 custodial payouts and a second NAV source](decisions/0007-custodial-payouts-and-second-nav-source.md) · [0008 NAV age limit of the live deployment](decisions/0008-live-nav-age.md) · [0009 classic regulated assets](decisions/0009-classic-regulated-assets.md) · [0010 fee release, redemption size, weekends](decisions/0010-fee-release-redemption-size-weekends.md) · [0011 adapter for Spiko's funds](decisions/0011-spiko-adapter.md) · [0012 pay from the fund](decisions/0012-pay-from-the-fund.md). Security model and known limits: [SECURITY.md](SECURITY.md). Fee, LP return and break-even: [ECONOMICS.md](ECONOMICS.md).

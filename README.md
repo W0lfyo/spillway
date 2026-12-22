@@ -4,7 +4,7 @@
 
 **Instant exits for gated tokenized funds on Stellar.**
 
-Only approved wallets may hold the shares of a tokenized money-market fund, so they cannot be sold on a market: the way out is the issuer's redemption, paid the next business day. Spillway is a vault the issuer approves as one more holder. It buys the shares at once, at the fund's NAV minus 0.20%, then redeems them with the issuer on the fund's normal schedule. The people who fund the vault earn the fee, plus the fund's yield while the shares wait.
+Only approved wallets may hold the shares of a tokenized money-market fund, so they cannot be sold on a market: the way out is the issuer's redemption, paid the next business day. Spillway is a vault the issuer approves as one more holder. It buys the shares at once, at the fund's NAV minus 0.20%, then redeems them with the issuer on the fund's normal schedule. A company can also pay a supplier straight from its shares, on a Sunday if needed. The people who fund the vault earn the fee, plus the fund's yield while the shares wait.
 
 > **Status: hackathon MVP on Stellar testnet** (Stellar Hacks: Full Orbit, December 2026). The vault is the product. No tokenized money-market fund exists on testnet, so the fund, its issuer and the stablecoin are **simulated**: see [What's real vs simulated](#whats-real-vs-simulated).
 
@@ -16,17 +16,17 @@ Only approved wallets may hold the shares of a tokenized money-market fund, so t
 2. **Get 10,000 dEON.** The simulated issuer approves you and gives you test fund shares.
 3. **Sell to Spillway.** The vault pays you test euros in that same transaction, at the official NAV of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are), minus 0.20%.
 
-dEON is a fund we simulate, with no assets, and we are not affiliated with Spiko, eurSAFO's issuer. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*.
+dEON is a fund we simulate, with no assets, and we are not affiliated with Spiko, eurSAFO's issuer. To see the vault get its money back from the issuer, follow *Finish that redemption yourself*. To pay an invoice from fund shares, open [Pay from the fund](https://w0lfyo.github.io/spillway/#/pay): two clicks, and the paying company holds no XLM.
 
 **In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no Rust, no secret.
 
 ```sh
 git clone https://github.com/W0lfyo/spillway.git && cd spillway
 npm install
-npm run demo    # about 5 minutes, 38 testnet transactions
+npm run demo    # about 5 minutes, 43 testnet transactions
 ```
 
-The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, then goes through the whole story: a deposit, an exit the vault refuses (on purpose, on chain), an exit it pays, the redemption with the issuer, the liquidity provider's profit. It prints an explorer link per transaction.
+The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, then goes through the whole story: a deposit, an exit the vault refuses (on purpose, on chain), an exit it pays, a supplier paid from fund shares, the redemption with the issuer, the liquidity provider's profit. It prints an explorer link per transaction.
 
 | Instant exit | Vault dashboard |
 |---|---|
@@ -39,7 +39,7 @@ The demo deploys a vault and a fund that runs **eurSAFO's own contract code**, t
 | **Working product** | The [live app](https://w0lfyo.github.io/spillway/#/exit?fund=deon), `npm run demo`, and the [transactions](#on-chain-evidence). |
 | **Innovation** | The vault buys from, and redeems with, a fund that runs [eurSAFO's own bytecode](#what-is-different). What similar projects do: [the table](#what-is-different). |
 | **Market fit** | `npm run demand` reads Stellar mainnet: 64% of eurSAFO's redemptions had already been paid at once by somebody ([DEMAND.md](docs/DEMAND.md)). What it costs, and when not to use us: [ECONOMICS.md](docs/ECONOMICS.md). |
-| **Code quality** | 186 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. CI also rebuilds the contracts and compares them, byte for byte, with [`deployments/wasm`](deployments/wasm). [Security model](docs/SECURITY.md), [decisions](docs/decisions). |
+| **Code quality** | 199 Rust tests with property tests, and fuzzing, in [CI](.github/workflows/ci.yml) on every push. CI also rebuilds the contracts and compares them, byte for byte, with [`deployments/wasm`](deployments/wasm). [Security model](docs/SECURITY.md), [decisions](docs/decisions). |
 
 ## Who it is for
 
@@ -71,6 +71,8 @@ The wider problem: [RedStone's October 2026 research](https://www.redstone.finan
 2. **Redemption** (`submit_redemptions`, `settle`). Anyone can send the vault's shares to the issuer's desk and collect the money, which can only go back to the vault.
 3. **Liquidity** (`deposit`, `redeem`, `request_withdraw`, `claim`). An ERC-4626 vault (OpenZeppelin). When its cash is at the desk, LPs queue: the amount is fixed at the request and paid first in, first out.
 
+4. **Payment** (`fund-pay`). A company names a supplier, an exact amount and an invoice. In one transaction, with one signature, the contract sells just enough shares to the vault and sends the supplier that amount. An invoice cannot be paid twice, and the company's platform can pay the network fee ([decision 0012](docs/decisions/0012-pay-from-the-fund.md)).
+
 A guardian can pause deposits and exits, never withdrawals. The vault has no function that lets its admin take funds, and no upgrade function. The admin sets the risk parameters without a delay: the fee, the NAV's age, its jump and the gap between the two feeds have fixed maximums, the exit caps have none. On the long-lived deployment the same key also administers the simulated NAV feeds, so there it has to be trusted. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md).
 
 ## What is different
@@ -80,6 +82,7 @@ Paying a holder early and redeeming the shares later is not a new idea. This is 
 - **It runs on eurSAFO's own contract code.** The demo deploys the exact bytecode of the fund's token, permission manager and redemption contract, and a vault that buys, redeems and gets paid through them, at eurSAFO's official NAV. These contracts follow no shared standard, so a small [adapter](contracts/spiko-adapter) translates ([decision 0011](docs/decisions/0011-spiko-adapter.md)).
 - **Three kinds of fund share, one vault contract:** a token behind an adapter, a SEP-57 token, or a classic asset whose issuer approves each trustline ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)). The vault detects which.
 - **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
+- **An exact payment out of fund shares.** The caller gives the invoice amount, and the contract finds the shares at the guarded NAV. It is a twist on known parts: Tenor and afterhours answer the same need with a loan, and [Ballast](https://github.com/DevTobis/ballast) and Octarine can send a sale's proceeds to another address.
 - **Exits for a custodian's client.** The holder can be a muxed address (`M…` or, since Protocol 30, `W…`, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)): the payment and the event carry the client's ID.
 
 | Similar project | What it does |
@@ -106,9 +109,10 @@ Runs of 2026-12-22, on testnet. All contracts and transactions: [`docs/DEPLOYMEN
 
 | What it shows | Transaction |
 |---|---|
-| **Demo.** A holder sells 5,000 dEON and receives 5,090.63 ctEUR at NAV 1.020167 | [`9f99b701…`](https://stellar.expert/explorer/testnet/tx/9f99b701b119ed740f47fac6e502377d7e4b664af33a8c3565fced7010f6d402) |
-| **Demo.** An exit is **refused**: the issuer revoked the holder's role (`NotEligible`, #2) | [`45e36bbb…`](https://stellar.expert/explorer/testnet/tx/45e36bbbbe3601fa58b0fa9f9ca3eb0170139aa47a1f7ab1552e83466d836816) |
-| **Demo.** The vault's shares enter the fund's own `redeem`, are [burned](https://stellar.expert/explorer/testnet/tx/c1539700b5add9b482d2317d9e6b8ae50645a899e0409bd1d43cfc69a28c64bc) and [paid](https://stellar.expert/explorer/testnet/tx/787224cab92d8965eda0e4d484aea5223a01cd0dd743869102dd53061e795f89), and the money [reaches the vault](https://stellar.expert/explorer/testnet/tx/4592224dd6eee6b22400906043e15885025c096b46834340ab18f1dc5a373471) | [`47ee5f5c…`](https://stellar.expert/explorer/testnet/tx/47ee5f5ced2c41e985ac62a6856918280c4754a349f256b50a29e1d971ab9e82) |
+| **Demo.** A holder sells 5,000 dEON and receives 5,090.63 ctEUR at NAV 1.020167 | [`e0f430ea…`](https://stellar.expert/explorer/testnet/tx/e0f430ead8a22c98474080d54928aa7c96cfb1fdd37b0c9b5d5957c9fbc7d766) |
+| **Demo.** A company with 0 XLM pays a supplier **exactly 500 ctEUR** out of its fund shares, with one signature; another account pays the network fee | [`74407e23…`](https://stellar.expert/explorer/testnet/tx/74407e234d7fd975ce02ddabcf1af372ea314a46ee0216bf398e02ca3349309f) |
+| **Demo.** An exit is **refused**: the issuer revoked the holder's role (`NotEligible`, #2) | [`21007910…`](https://stellar.expert/explorer/testnet/tx/21007910d539766ad77bc33e69010868a64713c9b3aea28d407f7ebbf4832b8e) |
+| **Demo.** The vault's shares enter the fund's own `redeem`, are [burned](https://stellar.expert/explorer/testnet/tx/7646f6aa798d61de4be3e9bd45f5af97a836fe1743fc2ccb59f30958fb0df2c6) and [paid](https://stellar.expert/explorer/testnet/tx/5632b2d7778ed30ee9ceee3b7710c7c7838fff162f3af19523a5ff790233779e), and the money [reaches the vault](https://stellar.expert/explorer/testnet/tx/4e9d339e3eaa37e89b4fbc6a2a02178fe8cf4a147f8e9d519ec5cb9cd4bf7363) | [`272d249f…`](https://stellar.expert/explorer/testnet/tx/272d249f17a5f222734e19377da13cfc8fd17a8b504af7dd377dfd63914fac46) |
 | **Web app.** A visitor finishes a redemption alone: [sent](https://stellar.expert/explorer/testnet/tx/ec31a7ad7ff0d895f818841d1e3f76365d1c373dfa155fec09047e8d3c093c7c), [burned and paid](https://stellar.expert/explorer/testnet/tx/1ef9bfc44f02f89021018c5d2968d8733a62bbdb6d6a4b43ceab300452ad4326), collected | [`854b2e86…`](https://stellar.expert/explorer/testnet/tx/854b2e861a14e798a6fda448716b47faefe659d3e73917e9967191c88b4dd7e8) |
 | **SEP-57 token** (dOVN, a second simulated fund). Holder sells 5,000 shares and receives 4,990 tUSD | [`611e11d3…`](https://stellar.expert/explorer/testnet/tx/611e11d3e484a5d20d48dfc87c2b375d31cb47474a22fa3c42163733d79f064d) |
 | **SEP-57 token.** Exit **refused**: the two NAV feeds are 0.5% apart (`NavDivergence`, #23) | [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27e6cf93e8a1efc28afef7187c3052708413b30b6b5d26f5ade0a5b0e20d03c) |
@@ -121,6 +125,7 @@ Runs of 2026-12-22, on testnet. All contracts and transactions: [`docs/DEPLOYMEN
 | Contract | ID |
 |---|---|
 | `spillway-vault` for dEON (eurSAFO's bytecode and NAV; the web app opens on it) | [`CCK4GDDUGO2TXCTZ6CQMND3JZ4M5VF5KCPZXLJGRG25TKQMZPJ33W7AM`](https://stellar.expert/explorer/testnet/contract/CCK4GDDUGO2TXCTZ6CQMND3JZ4M5VF5KCPZXLJGRG25TKQMZPJ33W7AM) |
+| `fund-pay` for dEON (pays suppliers through that vault) | [`CBYN24DLCFTBP7PE3CMM44ZM5ZLUJG7GGA3GJI7FGBKLDFC4MPE2PH7X`](https://stellar.expert/explorer/testnet/contract/CBYN24DLCFTBP7PE3CMM44ZM5ZLUJG7GGA3GJI7FGBKLDFC4MPE2PH7X) |
 | `spillway-vault` for dOVN (SEP-57 token; second fund of the web app) | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) |
 | `spillway-vault` for dGOV (classic asset; not in the web app) | [`CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU`](https://stellar.expert/explorer/testnet/contract/CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU) |
 
@@ -130,7 +135,7 @@ Runs of 2026-12-22, on testnet. All contracts and transactions: [`docs/DEPLOYMEN
 
 | Part | Status | Notes |
 |---|---|---|
-| Vault ([`spillway-vault`](contracts/spillway-vault)), Spiko adapter ([`spiko-adapter`](contracts/spiko-adapter)) | **Real** | The product, on testnet. Not audited, and not reviewed by Spiko. |
+| Vault ([`spillway-vault`](contracts/spillway-vault)), Spiko adapter ([`spiko-adapter`](contracts/spiko-adapter)), supplier payments ([`fund-pay`](contracts/fund-pay)) | **Real** | The product, on testnet. Not audited, and not reviewed by Spiko. |
 | Web app, demo, keeper, tests, CI | **Real** | The app covers the dEON and dOVN vaults, not dGOV. |
 | dEON fund share | Real code, simulated fund | New testnet instances of the bytecode eurSAFO runs on mainnet, with no assets. We play the issuer (approvals, burns, payments): an ordinary account in the demo, the [`mock-operator`](contracts/mock-operator) contract on the long-lived deployment, where any visitor may call it. |
 | dEON's NAV | Real value, copied | eurSAFO's official NAV, from Spiko's and Chainlink's feeds on other networks. When a feed does not answer, the demo says so and uses the other one's NAV, or the one recorded on 2026-12-21. |
@@ -143,10 +148,10 @@ The keeper runs on GitHub Actions, which often skips scheduled jobs. The long-li
 
 ## Build and test
 
-Contracts need Rust (target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md). **To rebuild the committed Wasm byte for byte, use `rustc` 1.100.0 on Windows**, as CI does: on Linux three of the ten files differ.
+Contracts need Rust (target `wasm32v1-none`) and Stellar CLI 30.0.1; all commands are in [`AGENTS.md`](AGENTS.md). **To rebuild the committed Wasm byte for byte, use `rustc` 1.100.0 on Windows**, as CI does: on Linux some files differ.
 
 ```sh
-(cd contracts && cargo test)    # 186 tests, about 3 minutes once built
+(cd contracts && cargo test)    # 199 tests, about 3 minutes once built
 npm test                        # keeper decisions, live vault addresses, web app logic and screens
 npm run check:sep57             # the same vault with a SEP-57 fund token: about 4 minutes on testnet
 npm run check:classic           # the same vault with a classic asset: about 4 minutes on testnet
@@ -154,12 +159,12 @@ npm run check:classic           # the same vault with a classic asset: about 4 m
 
 - **Unit and integration tests**: every guard, error and role; the vault against the whole simulated environment, for the three kinds of fund, and with a NAV that falls by up to the 0.50% a real prospectus allows.
 - **Property tests and fuzzing** on one random model, in which the NAV stays or rises: after every operation, the LP share price has not fallen (beyond the desk's own rounding), LPs cannot claim more than the vault owns, and every payment equals its quote.
-- **Browser test** (Playwright) against live testnet: a new visitor becomes a holder, sells to the vault and finishes the redemption. It runs [on its own](.github/workflows/browser.yml), not on every push.
+- **Browser test** (Playwright) against live testnet: a new visitor becomes a holder, sells to the vault and finishes the redemption; a company without XLM pays an invoice, once. It runs [on its own](.github/workflows/browser.yml), not on every push.
 
 ## Repository
 
 ```
-contracts/     Rust workspace: spillway-vault and spiko-adapter (the product), the simulated funds, tests, fuzzing
+contracts/     Rust workspace: spillway-vault, spiko-adapter and fund-pay (the product), the simulated funds, tests, fuzzing
 apps/web/      web app (Vite, React, Stellar Wallets Kit), published on GitHub Pages
 packages/      TypeScript clients generated from the contracts
 scripts/       demo, checks, keeper, deployment
