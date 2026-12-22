@@ -37,6 +37,6 @@ A second problem comes with classic stablecoins (USDC on Stellar is one). A Stel
 
 ## Consequences
 
-- One vault codebase covers both forms of regulated fund on Stellar. The SEP-57 path is unchanged: all earlier tests pass as they were.
+- One vault codebase covers SEP-57 fund tokens and classic regulated assets. The SEP-57 path is unchanged: all earlier tests pass as they were.
 - Tests: `classic_fund.rs` (13 tests: issuer flags, self-authorization with its auth tree, approval and freezing, SAC minting and burning, the counted supply and the gate, the faucet's trustline), `vault_classic.rs` (12 tests: fund standard, eligibility, the payout trustline with its auth tree, muxed and contract holders, frozen holder and frozen vault, the full scenario, XLM refused), `sac-faucet` unit tests (5). Holders are real Stellar accounts with trustlines in the test ledger (`integration_tests::classic::new_account`).
 - New risk, the same as for SEP-57 funds: the issuer controls the vault's position. It can freeze the vault's shares or claw them back, and LPs would bear the loss. See [`SECURITY.md`](../SECURITY.md).

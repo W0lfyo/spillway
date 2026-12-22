@@ -61,10 +61,10 @@ Others work on the same need. On Stellar, [Octarine](https://communityfund.stell
 What Spillway does that we did not find described in their public documents (read in December 2026):
 
 - **The fund decides who may sell.** The vault asks the fund's own on-chain rule at every exit, so a holder the issuer freezes can no longer exit. There is no second allowlist to keep in step.
-- **Both forms of regulated fund on Stellar, one contract.** A contract token with an identity verifier (SEP-57), or a classic asset whose issuer approves each trustline. The vault detects which from the token's address ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)).
+- **Two kinds of fund share, one contract.** A contract token with an identity verifier (SEP-57), or a classic asset whose issuer approves each trustline. The vault detects which from the token's address ([decision 0009](docs/decisions/0009-classic-regulated-assets.md)).
 - **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
 - **Exits for a custodian's client.** The holder can be a muxed address, for an account (`M…`) or, since Protocol 30, a contract (`W…`, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)): the payment and the event carry the client's ID.
-- **No operator to wait for.** Anyone can provide the liquidity, and anyone can run the redemption.
+- **No operator of ours to wait for.** Anyone can provide the liquidity, and anyone can run the redemption: only the issuer's NAV and schedule set the pace.
 
 ## On-chain evidence
 
