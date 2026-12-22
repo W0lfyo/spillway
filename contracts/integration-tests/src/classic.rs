@@ -227,6 +227,12 @@ impl Default for ClassicEnv {
 pub fn new_account(e: &Env, n: u32) -> Address {
     let mut key = [0x5a_u8; 32];
     key[..4].copy_from_slice(&n.to_be_bytes());
+    account_with_key(e, key)
+}
+
+/// Creates the Stellar account whose public key is `key`, like
+/// [`new_account`].
+pub fn account_with_key(e: &Env, key: [u8; 32]) -> Address {
     let account_id = xdr::AccountId(xdr::PublicKey::PublicKeyTypeEd25519(xdr::Uint256(key)));
     let ledger_key = xdr::LedgerKey::Account(xdr::LedgerKeyAccount {
         account_id: account_id.clone(),

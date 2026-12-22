@@ -10,6 +10,7 @@
 
 pub mod classic;
 pub mod model;
+pub mod signer;
 pub mod spiko;
 
 use mock_compliance::{MockCompliance, MockComplianceClient};
