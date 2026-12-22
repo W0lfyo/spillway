@@ -5,10 +5,12 @@
  * `npm run build:contracts`). They are committed so the demo can upload them
  * again if testnet no longer has them, without a Rust toolchain.
  *
- * `deployments/wasm/v1/` pins the older builds that contracts of the
- * long-lived dOVN stack still run (built from commit `7f2505e`). A contract's
- * address depends on its Wasm hash, so `npm run deploy` keeps using them for
- * that stack instead of replacing its vault and desk.
+ * The two long-lived vaults and their desks keep the builds they were
+ * deployed with, pinned in `deployments/wasm/v1/` (dOVN stack, commit
+ * `7f2505e`) and `deployments/wasm/v2/` (classic-asset stack, commit
+ * `d79e936`). A contract's address depends on its Wasm hash, so
+ * `npm run deploy` uses these instead of replacing the live contracts. The
+ * demos deploy the current builds.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -30,7 +32,7 @@ export interface ContractArtifact<Key extends string = string> {
   crate: string;
   /** Wasm file name in `deployments/wasm`. */
   wasm: string;
-  /** The older build the long-lived dOVN stack runs, when it differs from `wasm`. */
+  /** The older build this contract runs in the long-lived deployment, when it differs from `wasm`. */
   pinnedWasm?: string;
   /** Generated client module in `packages/contracts/src`. */
   module: string;
@@ -125,8 +127,8 @@ export const CLASSIC_CONTRACTS: readonly ContractArtifact<ClassicWasmKey>[] = [
     namespace: "sacFaucet",
     simulated: true,
   },
-  contractArtifact("desk"),
-  contractArtifact("vault"),
+  { ...contractArtifact("desk"), pinnedWasm: "v2/redemption_desk.wasm" },
+  { ...contractArtifact("vault"), pinnedWasm: "v2/spillway_vault.wasm" },
 ];
 
 /** One entry per current Wasm file (the first contract using it). */

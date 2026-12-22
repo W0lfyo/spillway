@@ -15,6 +15,8 @@ export interface TxRecord {
   hash: string;
   /** Ledger close time, in Unix seconds. */
   closedAt: number;
+  /** Set when the network was expected to refuse the transaction, and did. */
+  refused?: boolean;
 }
 
 /** Contract error names by code. */
@@ -26,10 +28,10 @@ export class Journal {
 
   constructor(private readonly log: (line: string) => void = console.log) {}
 
-  add(label: string, hash: string, closedAt: number): TxRecord {
-    const record = { label, hash, closedAt };
+  add(label: string, hash: string, closedAt: number, refused = false): TxRecord {
+    const record: TxRecord = refused ? { label, hash, closedAt, refused } : { label, hash, closedAt };
     this.records.push(record);
-    this.log(`    ✔ ${label}`);
+    this.log(`    ${refused ? "✖" : "✔"} ${label}`);
     this.log(`      ${explorer.tx(hash)}`);
     return record;
   }
@@ -104,6 +106,40 @@ export async function expectRefusal(
     return (tx && describeContractError(message, tx, names)) ?? message.split("\n")[0] ?? message;
   }
   throw new Error("expected the call to be refused, but its simulation succeeded");
+}
+
+/**
+ * Sends a call signed while it was still valid (`await tx.sign()`), which
+ * the vault must now refuse with contract error `code`: a failed transaction
+ * anyone can open in the explorer, not only a simulation. Returns the error,
+ * and throws if the transaction succeeds or fails for another reason.
+ */
+export async function sendRefused(
+  journal: Journal,
+  label: string,
+  tx: AssembledTransaction<unknown>,
+  code: number,
+): Promise<string> {
+  const sent = await tx.send();
+  const response = sent.getTransactionResponse;
+  const hash = sent.sendTransactionResponse?.hash;
+  if (!hash || response?.status !== rpc.Api.GetTransactionStatus.FAILED) {
+    throw new Error(`${label}: expected the network to refuse it (${response?.status ?? "not sent"})`);
+  }
+  // The refusal's reason is in the diagnostic events: `error` topics with the contract's code.
+  const codes = (response.diagnosticEventsXdr ?? []).flatMap((event) => contractErrorCodes(event));
+  if (!codes.includes(code)) {
+    throw new Error(`${label}: refused with ${codes.length > 0 ? `#${codes.join(", #")}` : "no contract error"}, expected #${code}`);
+  }
+  journal.add(label, hash, response.createdAt, true);
+  return describeContractError(`Error(Contract, #${code})`, tx) ?? `#${code}`;
+}
+
+/** The contract error codes in a diagnostic event's topics. */
+function contractErrorCodes(event: xdr.DiagnosticEvent): number[] {
+  return event.event.body.value.topics.flatMap((topic) =>
+    topic.type === "scvError" && topic.value.type === "sceContract" ? [topic.value.value] : [],
+  );
 }
 
 /**

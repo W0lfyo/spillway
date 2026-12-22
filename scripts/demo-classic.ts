@@ -5,21 +5,21 @@
  * fund on Stellar: a classic asset whose issuer approves every holder's
  * trustline, paid out in a classic stablecoin. Like the main demo it needs
  * no secret and no Rust toolchain. Each run:
- *   1. creates five throwaway accounts funded by Friendbot;
+ *   1. creates six throwaway accounts funded by Friendbot;
  *   2. issues its own regulated fund share (`dGOV`) and stablecoin (`ctUSD`),
  *      both SIMULATED, and deploys a vault for them;
  *   3. runs the scenario: Alice is approved by the issuer and subscribes →
  *      Bob is approved and receives fund shares, but has never held the
  *      stablecoin → an LP funds the vault → Bob exits in ONE transaction,
  *      which also opens his stablecoin trustline (CAP-73) → the issuer
- *      freezes Bob and his next exit is refused → the vault redeems at the
+ *      freezes Bob and the network refuses his next exit → the vault redeems at the
  *      issuer's desk at T+1 (one minute on testnet) → the LP withdraws with
  *      a profit;
  *   4. prints an explorer link for every transaction.
  *
  * Pass `--markdown` to also print the transactions as a Markdown table.
  */
-import { Asset } from "@stellar/stellar-sdk";
+import { Asset, Operation } from "@stellar/stellar-sdk";
 import { freshActor } from "./lib/accounts.ts";
 import { CLASSIC_CONTRACTS } from "./lib/artifacts.ts";
 import {
@@ -33,7 +33,7 @@ import {
 import { say, summary, waitUntil } from "./lib/demo.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
 import { DEFAULT_FUND_APY_BPS, DEFAULT_GATE_BPS, DEFAULT_VAULT_PARAMS, ensureWasm, fundAsset, ONE } from "./lib/stack.ts";
-import { expectRefusal, Journal, send } from "./lib/tx.ts";
+import { expectRefusal, Journal, send, sendClassic, sendRefused } from "./lib/tx.ts";
 
 /** T+1 compressed to one minute, so the whole demo runs in a few minutes. */
 const SETTLEMENT_DELAY = 60n;
@@ -45,6 +45,8 @@ const SUBSCRIPTION = 100_000n * ONE;
 /** The shares Alice transfers to Bob; Bob sells `EXIT_SHARES` of them and is frozen with the rest. */
 const TRANSFER_SHARES = 6_000n * ONE;
 const EXIT_SHARES = 5_000n * ONE;
+/** `VaultError::NotEligible`. */
+const NOT_ELIGIBLE = 2;
 
 async function main(): Promise<void> {
   const started = Date.now();
@@ -56,22 +58,24 @@ async function main(): Promise<void> {
   say("desk, its NAV feeds and the ctUSD stablecoin are SIMULATED. The vault is the product.");
 
   // 1. Accounts ------------------------------------------------------------
-  say(heading("1/8  Five throwaway accounts, funded by Friendbot"));
-  const [issuer, lp, alice, bob, keeper] = await Promise.all([
+  say(heading("1/8  Six throwaway accounts, funded by Friendbot"));
+  const [issuer, administrator, lp, alice, bob, keeper] = await Promise.all([
     freshActor("admin"),
+    freshActor("administrator"),
     freshActor("lp"),
     freshActor("alice"),
     freshActor("bob"),
     freshActor("keeper"),
   ]);
   for (const [actor, role] of [
-    [issuer, "simulated fund issuer's operator, NAV publisher"],
+    [issuer, "simulated fund issuer's operator, publishes the fund's NAV"],
+    [administrator, "simulated fund administrator: runs the second NAV feed"],
     [lp, "liquidity provider"],
     [alice, "fund investor"],
     [bob, "receives fund shares, has never held the stablecoin"],
     [keeper, "keeper: anyone can run the vault's keeper calls"],
   ] as const) {
-    say(`  ${actor.name.padEnd(7)} ${actor.address}  (${role})`);
+    say(`  ${actor.name.padEnd(13)} ${actor.address}  (${role})`);
   }
 
   // 2. Assets and contracts --------------------------------------------------
@@ -82,6 +86,7 @@ async function main(): Promise<void> {
     gateBps: DEFAULT_GATE_BPS,
     vaultParams: DEFAULT_VAULT_PARAMS,
     selfAuthorize: true,
+    administrator,
   });
   const [asIssuer, asLp, asAlice, asBob, asKeeper] = await Promise.all([
     connectClassic(ids, issuer),
@@ -111,10 +116,18 @@ async function main(): Promise<void> {
     "Alice subscribes 100,000 ctUSD at the fund's desk",
     await asAlice.desk.subscribe({ investor: alice.address, amount: SUBSCRIPTION }),
   );
-  say(`  Alice owns ${amount(shares)} ${FUND_CODE}. Sending some to Bob, whom the issuer has not approved, is`);
-  say("  refused by the asset itself (simulated only, nothing is sent):");
+  say(`  Alice owns ${amount(shares)} ${FUND_CODE}. Bob opens a ${FUND_CODE} trustline, which the issuer has not approved:`);
+  await sendClassic(
+    journal,
+    "Bob opens a dGOV trustline (not approved yet)",
+    bob,
+    Operation.changeTrust({ asset: new Asset(FUND_CODE, issuers.fund) }),
+  );
+  say("  Alice cannot send him any: the asset itself refuses (simulated only, nothing is sent):");
   const toBob = { from: alice.address, to: bob.address, amount: TRANSFER_SHARES };
-  say(`    ✖ ${await expectRefusal(() => asAlice.fund.transfer(toBob), SAC_ERRORS)}`);
+  const notApproved = await expectRefusal(() => asAlice.fund.transfer(toBob), SAC_ERRORS);
+  if (!notApproved.includes("#11")) throw new Error(`expected an unapproved holder, got ${notApproved}`);
+  say(`    ✖ ${notApproved}`);
   await send(journal, "Bob is approved as a dGOV holder (simulated KYC)", await asBob.desk.self_authorize({ account: bob.address }));
   await send(journal, `Alice transfers ${amount(TRANSFER_SHARES)} dGOV to Bob`, await asAlice.fund.transfer(toBob));
 
@@ -151,15 +164,16 @@ async function main(): Promise<void> {
 
   // 6. Freeze --------------------------------------------------------------
   say(heading("6/8  The issuer keeps control: a frozen holder cannot exit"));
+  const left = TRANSFER_SHARES - EXIT_SHARES;
+  const late = await asBob.vault.instant_exit({ holder: bob.address, shares: left, min_out: 0n });
+  await late.sign();
+  say(`  Bob signs an exit for his last ${amount(left)} dGOV. Before it reaches the network:`);
   await send(
     journal,
     "the issuer freezes Bob (desk.set_holder_authorized false)",
     await asIssuer.desk.set_holder_authorized({ account: bob.address, authorized: false }),
   );
-  const left = TRANSFER_SHARES - EXIT_SHARES;
-  const refusal = await expectRefusal(() => asBob.vault.instant_exit({ holder: bob.address, shares: left, min_out: 0n }));
-  say(`  Bob still has ${amount(left)} dGOV, and the vault refuses to buy them (simulated only):`);
-  say(`    ✖ ${refusal}`);
+  say(`      ${await sendRefused(journal, "Bob's exit, sent now: refused on chain", late, NOT_ELIGIBLE)}`);
 
   // 7. Redemption at the issuer ---------------------------------------------
   say(heading("7/8  The vault redeems the shares with the issuer, on the fund's own schedule"));

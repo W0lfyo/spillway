@@ -2,13 +2,14 @@
  * The one-command Spillway demo on Stellar testnet: `npm run demo`.
  *
  * It needs no secret and no Rust toolchain. Each run:
- *   1. creates four throwaway accounts funded by Friendbot (a simulated fund
- *      issuer, a liquidity provider, a fund holder and a keeper);
+ *   1. creates five throwaway accounts funded by Friendbot (a simulated fund
+ *      issuer, a simulated fund administrator who runs the second NAV feed, a
+ *      liquidity provider, a fund holder and a keeper);
  *   2. deploys its own copy of the simulated fund environment and of the
  *      Spillway vault, with the issuer as admin (from the Wasm already on
  *      testnet, or from `deployments/wasm` if testnet no longer has it);
- *   3. runs the full scenario: LP deposit → a second NAV source disagrees
- *      and the vault refuses to price exits until it agrees again → holder
+ *   3. runs the full scenario: LP deposit → the second NAV source disagrees
+ *      and the network refuses the holder's exit until it agrees again → holder
  *      instant exit, then a custodial exit paid to a client sub-account
  *      (muxed address) → keeper sends the shares to the issuer's desk → T+1
  *      (one minute on testnet) → issuer publishes the next NAV → keeper
@@ -32,7 +33,7 @@ import {
   fundAsset,
   ONE,
 } from "./lib/stack.ts";
-import { expectRefusal, Journal, send } from "./lib/tx.ts";
+import { expectRefusal, Journal, send, sendRefused } from "./lib/tx.ts";
 
 /** T+1 compressed to one minute, so the whole demo runs in about 3 minutes. */
 const SETTLEMENT_DELAY = 60n;
@@ -45,6 +46,8 @@ const CUSTODIAL_SHARES = 1_000n * ONE;
 const CLIENT_ID = 1042n;
 /** The wrong NAV the second source publishes to show the divergence guard: 0.5% low. */
 const WRONG_NAV = (ONE * 995n) / 1_000n;
+/** `VaultError::NavDivergence`. */
+const NAV_DIVERGENCE = 23;
 
 async function main(): Promise<void> {
   const started = Date.now();
@@ -55,20 +58,22 @@ async function main(): Promise<void> {
   say("because no tokenized money-market fund exists on testnet. The vault is the product.");
 
   // 1. Accounts ------------------------------------------------------------
-  say(heading("1/8  Four throwaway accounts, funded by Friendbot"));
-  const [issuer, lp, holder, keeper] = await Promise.all([
+  say(heading("1/8  Five throwaway accounts, funded by Friendbot"));
+  const [issuer, administrator, lp, holder, keeper] = await Promise.all([
     freshActor("issuer"),
+    freshActor("administrator"),
     freshActor("lp"),
     freshActor("holder"),
     freshActor("keeper"),
   ]);
   for (const [actor, role] of [
-    [issuer, "simulated fund issuer: admin, NAV publisher"],
+    [issuer, "simulated fund issuer: admin, publishes the fund's NAV"],
+    [administrator, "simulated fund administrator: runs the second NAV feed"],
     [lp, "liquidity provider"],
     [holder, "fund holder who passed the (simulated) KYC"],
     [keeper, "keeper: anyone can run the vault's keeper calls"],
   ] as const) {
-    say(`  ${actor.name.padEnd(7)} ${actor.address}  (${role})`);
+    say(`  ${actor.name.padEnd(13)} ${actor.address}  (${role})`);
   }
 
   // 2. Contracts -----------------------------------------------------------
@@ -79,8 +84,10 @@ async function main(): Promise<void> {
     gateBps: DEFAULT_GATE_BPS,
     vaultParams: DEFAULT_VAULT_PARAMS,
     selfVerify: false,
+    administrator,
   });
   const asIssuer = connect(ids, issuer);
+  const asAdministrator = connect(ids, administrator);
   const asLp = connect(ids, lp);
   const asHolder = connect(ids, holder);
   const asKeeper = connect(ids, keeper);
@@ -117,23 +124,25 @@ async function main(): Promise<void> {
   say(heading("5/8  Two NAV sources must agree before anyone can exit"));
   const asset = fundAsset(ids);
   const limit = DEFAULT_VAULT_PARAMS.max_nav_divergence_bps / 100;
-  say("  The vault prices exits at the fund's own NAV, and only while a second, independent NAV");
-  say(`  feed confirms it: fresh, and at most ${limit.toFixed(2)}% away. (Both feeds are simulated: the issuer`);
-  say("  account publishes them here; on a real fund the second one is another party.)");
+  say("  The vault prices exits at the fund's own NAV, and only while a second NAV feed confirms");
+  say(`  it: fresh, and at most ${limit.toFixed(2)}% away. Both feeds are simulated here, each with its own`);
+  say("  account and key; the issuer cannot publish on the administrator's feed.");
+  const early = await asHolder.vault.instant_exit({ holder: holder.address, shares: EXIT_SHARES, min_out: 0n });
+  await early.sign();
+  say("  The holder signs an exit. Before it reaches the network, the second source goes wrong:");
   await send(
     journal,
     "second source publishes a NAV 0.5% lower (a simulated fault)",
-    await asIssuer.reference.publish({ asset, price: WRONG_NAV, publisher: issuer.address }),
+    await asAdministrator.reference.publish({ asset, price: WRONG_NAV, publisher: administrator.address }),
   );
-  const divergence = await expectRefusal(() => asHolder.vault.quote_exit({ shares: EXIT_SHARES }));
-  say("  The vault now refuses to price any exit (simulated only, nothing is sent):");
-  say(`    ✖ ${divergence}`);
+  const divergence = await sendRefused(journal, "holder's exit, sent now: refused on chain", early, NAV_DIVERGENCE);
+  say(`      ${divergence}`);
   // A feed takes one price per ledger timestamp: wait for the next ledger.
   await nextLedger();
   await send(
     journal,
     "second source publishes the right NAV again",
-    await asIssuer.reference.publish({ asset, price: ONE, publisher: issuer.address }),
+    await asAdministrator.reference.publish({ asset, price: ONE, publisher: administrator.address }),
   );
   say("  The two sources agree again, so exits reopen.");
 
@@ -161,7 +170,9 @@ async function main(): Promise<void> {
   say(`  ${amount(custodialPayout)} tUSD paid to ${client}`);
   say(`  = the holder's own account with sub-account ${CLIENT_ID}: the tUSD transfer event and the vault's`);
   say("  InstantExit event both carry that ID, so the custodian credits the right client.");
-  say(`  Vault value for its LPs: ${amount((await asLp.vault.total_assets()).result)} tUSD (the fees are already theirs).`);
+  const totalFees = quote.fee + custodial.fee;
+  say(`  The ${amount(totalFees)} tUSD of fees go to the LPs gradually, over the desk's settlement delay, so nobody`);
+  say(`  can deposit just before an exit, take its fee and leave (${amount((await asLp.vault.locked_fees()).result)} tUSD still to come).`);
 
   // 7. Redemption at the issuer ---------------------------------------------
   say(heading("7/8  The vault redeems the shares with the issuer, on the fund's own schedule"));
@@ -196,11 +207,10 @@ async function main(): Promise<void> {
     await asLp.vault.redeem({ shares: allShares, receiver: lp.address, owner: lp.address, operator: lp.address }),
   );
   const profit = withdrawn - LP_DEPOSIT;
-  const fees = quote.fee + custodial.fee;
   const fundYield = received - quote.gross - custodial.gross;
-  const rounding = fees + fundYield - profit;
+  const rounding = totalFees + fundYield - profit;
   say(`  Deposited ${amount(LP_DEPOSIT)} tUSD, withdrew ${amount(withdrawn, 7)} tUSD: profit ${amount(profit, 7)} tUSD`);
-  say(`    = exit fees ${amount(fees)} tUSD`);
+  say(`    = exit fees ${amount(totalFees)} tUSD`);
   say(`    + fund yield earned while the shares waited at the desk ${amount(fundYield, 7)} tUSD`);
   if (rounding !== 0n) say(`    − ${amount(rounding, 7)} tUSD of rounding, always in the vault's favour`);
 

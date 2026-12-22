@@ -1,7 +1,12 @@
 # Keeps the long-lived testnet deployment running (scripts/keeper.ts):
 # publishes the next NAV on the simulated fund feed and on the reference
-# feed, settles matured redemptions and sends the vault's fund shares to
-# the simulated issuer's desk.
+# feed, sends the vaults' fund shares to the simulated issuer's desk and
+# collects the redemptions one minute later, in the same run.
+#
+# GitHub starts scheduled jobs when it has capacity: runs are often late and
+# many are skipped, so the schedule asks for more than is needed. Nothing
+# breaks between two runs: a NAV stays valid for 7 days on this deployment,
+# and anyone can run the same calls from the web app's dashboard.
 #
 # The SPILLWAY_KEEPER_SECRET repository secret holds a testnet key with the
 # `publisher` role of the two simulated NAV feeds only (granted by
@@ -11,7 +16,7 @@ name: Keeper
 
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
 
 permissions:

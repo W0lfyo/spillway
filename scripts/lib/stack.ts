@@ -42,13 +42,16 @@ export interface StackConfig {
   vaultParams: spillwayVault.VaultParams;
   /** Lets any account add itself to the simulated KYC allowlist (testnet only). */
   selfVerify: boolean;
+  /** Who runs the reference NAV feed (default: the issuer, who then runs both). */
+  administrator?: Actor;
 }
 
 /**
  * The vault's default risk parameters, the same as `default_params()` in
- * `contracts/integration-tests`: 0.20% fee, NAV at most 26 hours old, within
- * 0.5% of the previous one and within 0.10% of the reference feed, caps of
- * 50,000 / 100,000 / 250,000 tUSD.
+ * `contracts/integration-tests`: 0.20% fee, NAV at most 26 hours old
+ * (weekends do not count in the current build), within 0.5% of the previous
+ * one and within 0.10% of the reference feed, caps of 50,000 / 100,000 /
+ * 250,000 tUSD.
  */
 export const DEFAULT_VAULT_PARAMS: spillwayVault.VaultParams = {
   fee_bps: 20,
@@ -120,7 +123,7 @@ export async function contractExists(contractId: string): Promise<boolean> {
   return entries.length > 0;
 }
 
-/** Which committed builds to deploy: the current ones, or those pinned for the long-lived dOVN stack. */
+/** Which committed builds to deploy: the current ones, or those pinned for the long-lived deployment. */
 export type Builds = "current" | "pinned";
 
 /**
@@ -178,6 +181,11 @@ export function contractIdFor(deployer: string, salt: Uint8Array): string {
   return StrKey.encodeContract(hash(preimage.toXdr()));
 }
 
+/** The salt of a contract: it changes with the Wasm and the constructor arguments, so the address does too. */
+export function deploySalt(key: string, wasmHash: string, args: Record<string, unknown>): Uint8Array {
+  return hash(Buffer.from(`spillway:v1:${key}:${wasmHash}:${stableJson(args)}`));
+}
+
 /** Deploys one contract unless the same one (same Wasm and arguments) exists. */
 export async function deployContract(
   journal: Journal,
@@ -187,7 +195,7 @@ export async function deployContract(
   args: Record<string, unknown>,
   log: (line: string) => void,
 ): Promise<string> {
-  const salt = hash(Buffer.from(`spillway:v1:${artifact.key}:${wasmHash}:${stableJson(args)}`));
+  const salt = deploySalt(artifact.key, wasmHash, args);
   const id = contractIdFor(deployer.address, salt);
   if (await contractExists(id)) {
     log(`    = ${artifact.label} already deployed: ${id}`);
@@ -227,7 +235,7 @@ export async function deployStack(
     compliance,
     identity_verifier: kyc,
   });
-  const { oracle, reference } = await deployNavFeeds(journal, issuer, wasm, log);
+  const { oracle, reference } = await deployNavFeeds(journal, issuer, wasm, log, config.administrator);
   const usd = await deploy("usd", { admin });
   const desk = await deploy("desk", {
     admin,
@@ -244,17 +252,25 @@ export async function deployStack(
   return ids;
 }
 
-/** Deploys the two NAV feeds with `issuer` as admin and publisher. A feed holds the NAV of any number of funds. */
+/**
+ * Deploys the two NAV feeds: `issuer` is admin and publisher of the fund's
+ * own feed, `administrator` of the reference feed. A feed holds the NAV of
+ * any number of funds.
+ */
 export async function deployNavFeeds(
   journal: Journal,
   issuer: Actor,
   wasm: Record<"oracle" | "reference", string>,
   log = console.log,
+  administrator = issuer,
 ): Promise<NavFeedIds> {
-  const args = { admin: issuer.address, publisher: issuer.address, base: { tag: "Other", values: ["USD"] } };
-  const oracle = await deployContract(journal, issuer, contractArtifact("oracle"), wasm.oracle, args, log);
-  // Same contract and arguments, another instance (the salt includes the key).
-  const reference = await deployContract(journal, issuer, contractArtifact("reference"), wasm.reference, args, log);
+  const deploy = (key: "oracle" | "reference", owner: Actor) => {
+    const args = { admin: owner.address, publisher: owner.address, base: { tag: "Other", values: ["USD"] } };
+    // The salt includes the key: two instances even with the same arguments.
+    return deployContract(journal, issuer, contractArtifact(key), wasm[key], args, log);
+  };
+  const oracle = await deploy("oracle", issuer);
+  const reference = await deploy("reference", administrator);
   return { oracle, reference };
 }
 
@@ -288,7 +304,7 @@ async function wireStack(
       await c.fund.grant_role({ account: ids.desk, role: MANAGER_ROLE, caller: issuer.address }),
     );
 
-  await wireNavFeeds(journal, issuer, ids, log);
+  await wireNavFeeds(journal, issuer, ids, log, config.administrator);
 
   if (config.selfVerify) {
     if ((await c.kyc.self_verify_enabled()).result) skip("self_verify enabled");
@@ -305,9 +321,10 @@ export async function wireNavFeeds(
   issuer: Actor,
   ids: NavFeedIds & { fund: string; vault: string },
   log = console.log,
+  administrator = issuer,
 ): Promise<void> {
   const oracle = new navOracle.Client(issuer.clientOptions(ids.oracle));
-  const reference = new navOracle.Client(issuer.clientOptions(ids.reference));
+  const reference = new navOracle.Client(administrator.clientOptions(ids.reference));
   const vault = new spillwayVault.Client(issuer.clientOptions(ids.vault));
   const skip = (what: string) => log(`    = ${what}: already done`);
 
@@ -326,7 +343,7 @@ export async function wireNavFeeds(
     await send(
       journal,
       `reference.publish(NAV ${(Number(nav.price) / Number(ONE)).toFixed(7)})`,
-      await reference.publish({ asset, price: nav.price, publisher: issuer.address }),
+      await reference.publish({ asset, price: nav.price, publisher: administrator.address }),
     );
 
   if ((await vault.reference_feed()).result === ids.reference) skip("vault checks the reference feed");

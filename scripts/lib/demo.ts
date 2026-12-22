@@ -32,7 +32,11 @@ export function summary(
   started: number,
 ): void {
   say(heading("Done"));
-  say(`${journal.records.length} transactions in ${Math.round((Date.now() - started) / 1_000)}s. Contracts of this run:`);
+  const refused = journal.records.filter((record) => record.refused).length;
+  say(
+    `${journal.records.length} transactions in ${Math.round((Date.now() - started) / 1_000)}s, ` +
+      `${refused} of them refused by the vault on purpose. Contracts of this run:`,
+  );
   for (const { label, id, simulated } of contracts) {
     say(`  ${label.padEnd(16)} ${explorer.contract(id)}${simulated ? "  (simulated)" : ""}`);
   }

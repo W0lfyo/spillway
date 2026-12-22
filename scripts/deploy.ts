@@ -5,13 +5,14 @@
  * - the main one, which the web app uses, for the simulated SEP-57 fund
  *   `dOVN`. Its vault and desk keep the builds they were deployed with
  *   (`deployments/wasm/v1`);
- * - next to it, one for the simulated classic-asset fund `dGOV`, from the
- *   current builds. It shares the main stack's two NAV feeds.
+ * - next to it, one for the simulated classic-asset fund `dGOV`, whose vault
+ *   and desk are pinned too (`deployments/wasm/v2`). It shares the main
+ *   stack's two NAV feeds.
  *
  * Idempotent: Wasm already on the network is not uploaded again, a contract
  * with the same Wasm and constructor arguments is reused, and wiring steps
- * already done are skipped. Re-running it after a code change deploys only
- * what changed (and what depends on it).
+ * already done are skipped. A new vault build therefore never replaces a live
+ * vault: that takes a change of the pinned build.
  *
  * The deployer becomes the admin of every contract and plays the simulated
  * fund issuer (tUSD minter, first NAV). Its secret is read from
@@ -98,8 +99,8 @@ async function main(): Promise<void> {
   const previousSameAdmin = previous?.admin === deployer.address ? previous : undefined;
   const mainTransactions = journal.records.length;
 
-  console.log(heading("Wasm of the classic-asset stack"));
-  const classicWasm = await ensureWasm(journal, deployer, CLASSIC_CONTRACTS);
+  console.log(heading("Wasm of the classic-asset stack (pinned builds)"));
+  const classicWasm = await ensureWasm(journal, deployer, CLASSIC_CONTRACTS, "pinned");
 
   console.log(heading(`Classic-asset stack (${FUND_CODE}, ${STABLECOIN_CODE}): contracts and wiring`));
   const classicStack = await deployClassicStack(

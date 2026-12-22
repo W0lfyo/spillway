@@ -3,7 +3,7 @@
 #   property tests, release Wasm build with the Stellar CLI, and a
 #   comparison of the built Wasm with the committed (deployed) Wasm;
 # - fuzz: two minutes of cargo-fuzz on random vault operation sequences;
-# - typescript: strict typecheck, ESLint, web unit tests and build.
+# - typescript: strict typecheck, ESLint, script tests, web tests and build.
 name: CI
 
 on:
@@ -112,6 +112,8 @@ jobs:
         run: npm run typecheck
       - name: ESLint
         run: npm run lint
+      - name: Script tests (keeper decisions, live vault addresses)
+        run: npm run test:scripts
       - name: Web app typecheck, tests and build
         run: |
           npm run typecheck -w @spillway/web

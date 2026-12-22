@@ -26,6 +26,10 @@ export default tseslint.config(
   {
     files: ["scripts/**/*.ts"],
     languageOptions: { globals: globals.node },
+    rules: {
+      // The test runner itself awaits the promise `test()` returns.
+      "@typescript-eslint/no-floating-promises": ["error", { allowForKnownSafeCalls: [{ from: "package", name: "test", package: "node:test" }] }],
+    },
   },
   {
     files: ["apps/web/**/*.{ts,tsx}"],

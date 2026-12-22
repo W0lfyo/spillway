@@ -232,7 +232,7 @@ export async function deployClassicStack(
   const fund = await issueAsset(journal, admin, FUND_CODE, REGULATED_FLAGS, log);
   const usd = await issueAsset(journal, admin, STABLECOIN_CODE, 0, log);
 
-  const { oracle, reference } = feeds ?? (await deployNavFeeds(journal, admin, wasm, log));
+  const { oracle, reference } = feeds ?? (await deployNavFeeds(journal, admin, wasm, log, config.administrator));
   const faucet = await deploy("faucet", { admin: admin.address, asset: usd.sac });
   const desk = await deploy("desk", {
     admin: admin.address,
@@ -268,7 +268,7 @@ export async function deployClassicStack(
         await c.desk.set_holder_authorized({ account, authorized: true }),
       );
   }
-  await wireNavFeeds(journal, admin, ids, log);
+  await wireNavFeeds(journal, admin, ids, log, config.administrator);
   if (config.selfAuthorize) {
     if ((await c.desk.self_authorize_enabled()).result) log("    = self_authorize enabled: already done");
     else
