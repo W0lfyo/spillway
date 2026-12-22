@@ -1,9 +1,9 @@
 //! # Mock gated fund token (SIMULATED)
 //!
 //! **This contract is a simulation.** It stands in for the share token of a
-//! tokenized money-market fund (such as Spiko SAFO or Franklin BENJI), which
-//! does not exist on testnet. It is a standard OpenZeppelin RWA token
-//! (SEP-57 / ERC-3643 style):
+//! tokenized money-market fund, which does not exist on testnet. It is a
+//! standard OpenZeppelin RWA token (SEP-57 / ERC-3643 style); real funds may
+//! use their own contract instead:
 //!
 //! - every mint and transfer checks the receiver (and sender) against the
 //!   fund's identity verifier ([`mock_kyc`](../mock_kyc/index.html) on

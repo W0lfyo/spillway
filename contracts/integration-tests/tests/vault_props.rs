@@ -3,7 +3,8 @@
 //! invariants checked after every operation.
 //!
 //! Each case builds a fresh vault, runs 1 to 27 random operations, a
-//! deposit-and-redeem round trip by a new LP, then winds everything down.
+//! deposit-and-redeem round trip by a new LP around an instant exit, then
+//! winds everything down.
 //! Amounts range from one raw unit (rounding edge cases) to large positions.
 //! `PROPTEST_CASES` sets the number of cases (default 48).
 
@@ -39,12 +40,16 @@ proptest! {
     })]
 
     #[test]
-    fn vault_invariants_hold(ops in prop::collection::vec(op(), 1..28), tourist in amount(100_000)) {
+    fn vault_invariants_hold(
+        ops in prop::collection::vec(op(), 1..28),
+        tourist in amount(100_000),
+        exit in amount(40_000),
+    ) {
         let mut world = World::new();
         for op in &ops {
             world.step(op);
         }
-        world.round_trip(tourist);
+        world.round_trip(tourist, exit);
         world.wind_down();
     }
 }

@@ -44,9 +44,28 @@ pub struct DeskRequest {
     pub payout: i128,
 }
 
+/// The desk's configuration. Field names and types match the desk's
+/// `DeskConfig`, so the encoded values are identical.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeskConfig {
+    /// The fund share token.
+    pub fund: Address,
+    /// The stablecoin the desk pays in.
+    pub stablecoin: Address,
+    /// The fund's NAV feed.
+    pub oracle: Address,
+    /// Seconds between a request and its settlement.
+    pub settlement_delay: u64,
+    /// Daily redemption gate, in basis points of the fund's supply.
+    pub gate_bps: u32,
+}
+
 /// The fund's redemption desk (transfer agent).
 #[contractclient(name = "DeskClient")]
 pub trait DeskInterface {
+    /// The desk's configuration.
+    fn config(e: Env) -> DeskConfig;
     /// Hands `shares` to the desk; returns the request id.
     fn request_redemption(e: Env, holder: Address, shares: i128) -> u64;
     /// Settles a mature request; returns the payout.

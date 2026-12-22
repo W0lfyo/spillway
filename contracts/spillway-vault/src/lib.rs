@@ -15,7 +15,9 @@
 //!   [`SpillwayVault::submit_redemptions`] and collects the cash with
 //!   [`SpillwayVault::settle`].
 //! - LPs earn the exit fees plus the fund's yield while the shares wait for
-//!   redemption. An LP withdraws at once up to the free cash, or queues with
+//!   redemption. Each fee is released to them over the desk's settlement
+//!   delay, so nobody can deposit just before an exit, take its fee and
+//!   leave. An LP withdraws at once up to the free cash, or queues with
 //!   [`SpillwayVault::request_withdraw`] and is paid in order by
 //!   [`SpillwayVault::claim`].
 //!
@@ -24,7 +26,7 @@
 //! 1. Eligibility: the fund must accept the holder, by its own rule (the
 //!    identity verifier of a SEP-57 token, the issuer's trustline
 //!    authorization of a classic asset).
-//! 2. NAV: fresh (`max_nav_age`) and no jump above `max_nav_jump_bps` from
+//! 2. NAV: fresh (`max_nav_age`, not counting weekends) and no jump above `max_nav_jump_bps` from
 //!    the previous NAV. While a reference feed is set
 //!    ([`SpillwayVault::set_reference_feed`]), a second, independent NAV
 //!    must also be fresh and within `max_nav_divergence_bps`, so one wrong
@@ -67,7 +69,7 @@ mod standard;
 mod storage;
 mod types;
 
-pub use accounting::{SpillwayShares, DECIMALS_OFFSET};
+pub use accounting::{SpillwayShares, DECIMALS_OFFSET, MAX_FEE_RELEASE};
 pub use guards::{MAX_FEE_BPS, MAX_NAV_AGE, MAX_NAV_DIVERGENCE_BPS, MAX_NAV_JUMP_BPS, MIN_NAV_AGE};
 pub use interfaces::DeskRequest;
 pub use standard::FundStandard;
@@ -282,7 +284,8 @@ impl SpillwayVault {
     ///
     /// Requires the authorization of `holder`'s underlying account. The
     /// payout is the shares' value at the guarded NAV, minus the exit fee,
-    /// which stays in the vault for the LPs. When the stablecoin is a classic
+    /// which stays in the vault for the LPs and is released to them over the
+    /// desk's settlement delay ([`SpillwayVault::locked_fees`]). When the stablecoin is a classic
     /// asset and the account has no trustline for it, the exit opens one
     /// (CAP-73) under the same authorization. Emits [`InstantExit`].
     ///
@@ -322,6 +325,7 @@ impl SpillwayVault {
 
         // Effects.
         guards::charge_caps(e, &account, q.gross, &params);
+        accounting::lock_fee(e, &config, q.fee);
         storage::bump_instance(e);
 
         // Interactions.
@@ -356,6 +360,12 @@ impl SpillwayVault {
     /// is left of the desk's daily gate. Anyone can call it. Returns the
     /// desk's request id.
     ///
+    /// While another redemption is open, a new one must be worth at least
+    /// 1/[`MAX_OPEN_REDEMPTIONS`] of what the vault holds, or take all that
+    /// is left of the gate. So dust exits cannot use up the open slots and
+    /// hold back a real redemption; a smaller amount waits at most until the
+    /// open redemptions settle, then goes with everything the vault holds.
+    ///
     /// Emits [`RedemptionSubmitted`].
     ///
     /// # Errors
@@ -364,6 +374,8 @@ impl SpillwayVault {
     ///   or the desk's gate is used up for today.
     /// - [`VaultError::TooManyOpenRedemptions`] when
     ///   [`MAX_OPEN_REDEMPTIONS`] desk requests are already open.
+    /// - [`VaultError::RedemptionTooSmall`] when the redemption is too small
+    ///   to be sent while another one is open.
     /// - [`VaultError::VaultNotAuthorized`] when the issuer of a
     ///   classic-asset fund has frozen the vault.
     pub fn submit_redemptions(e: &Env) -> u64 {
@@ -371,15 +383,17 @@ impl SpillwayVault {
         standard::check_vault_authorized(e, &config);
         let vault = e.current_contract_address();
         let desk = DeskClient::new(e, &config.desk);
-        let shares = TokenClient::new(e, &config.fund)
-            .balance(&vault)
-            .min(desk.gate_remaining());
+        let gate = desk.gate_remaining();
+        let shares = TokenClient::new(e, &config.fund).balance(&vault).min(gate);
         if shares <= 0 {
             panic_with_error!(e, VaultError::NothingToSubmit);
         }
         let mut open = storage::open_redemptions(e);
         if open.len() >= MAX_OPEN_REDEMPTIONS {
             panic_with_error!(e, VaultError::TooManyOpenRedemptions);
+        }
+        if !open.is_empty() && shares < gate && !fills_a_slot(e, &config, shares) {
+            panic_with_error!(e, VaultError::RedemptionTooSmall);
         }
 
         // The desk pulls the shares with `fund.transfer(vault, desk, shares)`.
@@ -627,6 +641,13 @@ impl SpillwayVault {
         accounting::free_liquidity(e)
     }
 
+    /// Exit fees not released to the LPs yet. They are part of the vault's
+    /// cash but not of `total_assets`; each fee is released evenly over the
+    /// desk's settlement delay.
+    pub fn locked_fees(e: &Env) -> i128 {
+        accounting::locked_fees(e)
+    }
+
     /// Fund shares held by the vault or waiting at the desk.
     pub fn fund_exposure(e: &Env) -> i128 {
         accounting::fund_exposure(e, &storage::config(e))
@@ -724,6 +745,17 @@ fn quote(e: &Env, config: &VaultConfig, params: &VaultParams, shares: i128) -> E
         fee,
         payout: gross - fee,
     }
+}
+
+/// `true` when `shares` are worth at least 1/[`MAX_OPEN_REDEMPTIONS`] of
+/// what the vault holds: with redemptions of that size, the open slots only
+/// run out when all of it is already at the desk.
+fn fills_a_slot(e: &Env, config: &VaultConfig, shares: i128) -> bool {
+    let nav = guards::last_nav(e, config);
+    let value = accounting::fund_value(e, config, shares, nav.price);
+    value
+        .checked_mul(i128::from(MAX_OPEN_REDEMPTIONS))
+        .is_none_or(|slots| slots >= accounting::holdings(e, config))
 }
 
 /// `true` when the vault's cash covers `request` and every earlier unpaid

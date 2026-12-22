@@ -297,7 +297,12 @@ export const VaultError = {
    * balance, or has frozen it: the vault can neither buy nor redeem
    * shares.
    */
-  25 : { message: "VaultNotAuthorized" }
+  25 : { message: "VaultNotAuthorized" },
+  /**
+   * The redemption is worth less than 1/16 of what the vault holds while
+   * another one is open: it waits, and goes with the next one.
+   */
+  26 : { message: "RedemptionTooSmall" }
 }
 
 /**
@@ -360,7 +365,8 @@ export interface VaultParams {
    */
   max_exit_per_tx: bigint;
   /**
-   * Oldest NAV accepted, in seconds (1 hour to 7 days).
+   * Oldest NAV accepted, in seconds (1 hour to 7 days). Saturdays and
+   * Sundays (UTC) do not count: funds publish no NAV on weekends.
    */
   max_nav_age: bigint;
   /**

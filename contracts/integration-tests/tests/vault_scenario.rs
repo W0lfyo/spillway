@@ -24,14 +24,16 @@ fn lp_earns_the_exit_fee_and_the_fund_yield() {
     assert_eq!(paid, 19_960 * ONE);
     assert_eq!(env.usd.balance(&holder), 19_960 * ONE);
     assert_eq!(env.fund.balance(&env.vault.address), 20_000 * ONE);
-    // The fee is already the LPs': 100,000 - 19,960 cash + 20,000 at NAV.
-    assert_eq!(env.vault.total_assets(), 100_040 * ONE);
+    // The vault holds 80,040 in cash + 20,000 at NAV. The 40 of fee is
+    // released to the LPs over the settlement delay.
+    assert_eq!(env.vault.locked_fees(), 40 * ONE);
+    assert_eq!(env.vault.total_assets(), 100_000 * ONE);
 
     // 3. A keeper sends the shares to the desk (gate: 10% of 200,000).
     let id = env.vault.submit_redemptions();
     assert_eq!(env.fund.balance(&env.vault.address), 0);
     assert_eq!(env.vault.fund_exposure(), 20_000 * ONE);
-    assert_eq!(env.vault.total_assets(), 100_040 * ONE);
+    assert_eq!(env.vault.total_assets(), 100_000 * ONE);
 
     // 4. T+1: the issuer publishes the next NAV.
     let nav = env.pass_days(1);

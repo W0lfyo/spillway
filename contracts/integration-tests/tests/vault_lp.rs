@@ -1,7 +1,7 @@
 //! LP side: the ERC-4626 interface priced with Spillway's accounting,
 //! liquidity limits, the NAV guard on LP pricing, pause and admin.
 
-use integration_tests::{default_params, SpillwayEnv, ONE};
+use integration_tests::{default_params, SpillwayEnv, DAY, ONE};
 use soroban_sdk::{testutils::Address as _, Address, Error, InvokeError};
 use spillway_vault::{VaultError, VaultParams, DECIMALS_OFFSET};
 
@@ -78,10 +78,64 @@ fn exit_fees_raise_the_share_price() {
     let before = env.vault.convert_to_assets(&SHARE);
     let holder = env.holder(100_000 * ONE);
     env.vault.instant_exit(&holder, &(10_000 * ONE), &0);
+    // The fee (20 tUSD) is locked at first, then released evenly over the
+    // desk's settlement delay, one day here.
+    assert_eq!(env.vault.locked_fees(), 20 * ONE);
+    assert_eq!(env.vault.convert_to_assets(&SHARE), before);
+    env.advance(DAY / 4);
+    assert_eq!(env.vault.locked_fees(), 15 * ONE);
+    assert_eq!(env.vault.total_assets(), 100_005 * ONE);
+    env.advance(DAY * 3 / 4);
+    assert_eq!(env.vault.locked_fees(), 0);
+    assert_eq!(env.vault.total_assets(), 100_020 * ONE);
     let after = env.vault.convert_to_assets(&SHARE);
     assert!(after > before, "{before} -> {after}");
     // A later LP pays the higher price: fewer shares for the same cash.
     assert!(env.vault.preview_deposit(&(1_000 * ONE)) < 1_000 * SHARE);
+}
+
+/// A large deposit just before an exit, withdrawn right after it, used to
+/// take most of that exit's fee from the LPs who stay.
+#[test]
+fn a_last_second_lp_earns_no_fee() {
+    let env = SpillwayEnv::new();
+    let lp = env.lp(100_000 * ONE);
+    let holder = env.holder(500_000 * ONE);
+
+    let tourist = env.lp(900_000 * ONE);
+    env.vault.instant_exit(&holder, &(50_000 * ONE), &0);
+    let shares = env.vault.balance(&tourist);
+    let out = env.vault.redeem(&shares, &tourist, &tourist, &tourist);
+    assert_eq!(out, 900_000 * ONE);
+
+    // The LP who stayed gets the whole fee: 0.20% of 50,000.
+    env.pass_days(1);
+    let value = env.vault.convert_to_assets(&env.vault.balance(&lp));
+    assert!(value >= 100_100 * ONE - 1, "{value}");
+}
+
+#[test]
+fn a_tiny_exit_does_not_hold_back_earlier_fees() {
+    let env = SpillwayEnv::new();
+    env.lp(100_000 * ONE);
+    let holder = env.holder(100_000 * ONE);
+    env.vault.instant_exit(&holder, &(10_000 * ONE), &0);
+    env.advance(DAY / 2);
+    assert_eq!(env.vault.locked_fees(), 10 * ONE);
+    // A dust exit must not restart the day for the 10 tUSD still locked.
+    env.vault.instant_exit(&holder, &1_000, &0);
+    env.advance(DAY / 2);
+    assert!(env.vault.locked_fees() < ONE / 100);
+    // Two equal amounts, one half released, share the time left: 3/4 day.
+    let env = SpillwayEnv::new();
+    env.lp(100_000 * ONE);
+    let holder = env.holder(100_000 * ONE);
+    env.vault.instant_exit(&holder, &(10_000 * ONE), &0);
+    env.advance(DAY / 2);
+    env.vault.instant_exit(&holder, &(5_000 * ONE), &0);
+    assert_eq!(env.vault.locked_fees(), 20 * ONE);
+    env.advance(DAY * 3 / 4);
+    assert_eq!(env.vault.locked_fees(), 0);
 }
 
 #[test]
@@ -161,7 +215,8 @@ fn stale_nav_freezes_lp_pricing_only_with_fund_exposure() {
     env.pass_days(1);
     let holder = env.holder(1_000 * ONE);
     env.vault.instant_exit(&holder, &(100 * ONE), &0);
-    env.advance(27 * 3_600);
+    // Friday's NAV: the weekend does not age it, Monday and Tuesday do.
+    env.advance(4 * DAY);
     assert_eq!(env.vault.max_deposit(&lp), 0);
     assert_eq!(env.vault.max_withdraw(&lp), 0);
     assert_eq!(env.vault.max_redeem(&lp), 0);

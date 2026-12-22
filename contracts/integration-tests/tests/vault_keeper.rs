@@ -62,20 +62,71 @@ fn submit_respects_the_desk_gate() {
 
 #[test]
 fn open_redemptions_are_bounded() {
-    let env = after_exit(100_000 * ONE, 1_000_000 * ONE, 50_000 * ONE);
-    // Each day the gate is large; send small slices by exiting tiny amounts.
-    let holder = env.holder(1_000 * ONE);
-    env.vault.submit_redemptions();
-    for _ in 1..MAX_OPEN_REDEMPTIONS {
-        env.pass_days(1);
-        env.vault.instant_exit(&holder, &ONE, &0);
+    // A tight gate (5% of 100,000 shares a day) and nobody settling: each
+    // day's redemption takes the whole gate, so its size does not matter.
+    let env = after_exit(1_000_000 * ONE, 200_000 * ONE, 50_000 * ONE);
+    env.desk.set_schedule(&DAY, &50);
+    for _ in 0..MAX_OPEN_REDEMPTIONS {
         env.vault.submit_redemptions();
+        env.pass_days(1);
     }
-    env.vault.instant_exit(&holder, &ONE, &0);
     assert_eq!(
         env.vault.try_submit_redemptions(),
         err(VaultError::TooManyOpenRedemptions)
     );
+}
+
+#[test]
+fn dust_exits_cannot_hold_back_a_real_redemption() {
+    let env = SpillwayEnv::new();
+    env.lp(100_000 * ONE);
+    let griefer = env.holder(1_000 * ONE);
+    let holder = env.holder(1_000_000 * ONE);
+    // Nothing is open yet: even dust can be sent, so the vault can always
+    // empty itself.
+    env.vault.instant_exit(&griefer, &1_000, &0);
+    env.vault.submit_redemptions();
+    // More dust is refused while that one is open: one slot used, not 16.
+    for _ in 0..MAX_OPEN_REDEMPTIONS {
+        env.vault.instant_exit(&griefer, &1_000, &0);
+        assert_eq!(
+            env.vault.try_submit_redemptions(),
+            err(VaultError::RedemptionTooSmall)
+        );
+    }
+    // A real exit goes to the desk at once, and takes the dust with it.
+    env.vault.instant_exit(&holder, &(50_000 * ONE), &0);
+    env.vault.submit_redemptions();
+    assert_eq!(env.fund.balance(&env.vault.address), 0);
+    assert_eq!(env.vault.open_redemptions().len(), 2);
+}
+
+#[test]
+fn a_small_redemption_waits_for_the_open_ones_at_most() {
+    // The vault holds about 100,000 tUSD: the smallest second redemption is
+    // 1/16 of it, 6,250.
+    let env = after_exit(100_000 * ONE, 1_000_000 * ONE, 20_000 * ONE);
+    let id = env.vault.submit_redemptions();
+    let holder = env.holder(10_000 * ONE);
+    env.vault.instant_exit(&holder, &(6_000 * ONE), &0);
+    assert_eq!(
+        env.vault.try_submit_redemptions(),
+        err(VaultError::RedemptionTooSmall)
+    );
+    // Large enough together with the next exit...
+    env.vault.instant_exit(&holder, &(300 * ONE), &0);
+    env.vault.submit_redemptions();
+    // ...or alone, once nothing is open.
+    env.vault.instant_exit(&holder, &(100 * ONE), &0);
+    assert_eq!(
+        env.vault.try_submit_redemptions(),
+        err(VaultError::RedemptionTooSmall)
+    );
+    env.pass_days(1);
+    env.vault.settle(&id);
+    env.vault.settle(&(id + 1));
+    env.vault.submit_redemptions();
+    assert_eq!(env.fund.balance(&env.vault.address), 0);
 }
 
 #[test]
@@ -127,8 +178,10 @@ fn queued_withdrawal_is_paid_after_settlement() {
 
     // Not enough cash to redeem everything at once: queue it.
     let shares = env.vault.balance(&lp);
+    // The exit's fee is not released yet: the LP who leaves now goes
+    // without it.
     let owed = env.vault.preview_redeem(&shares);
-    assert_eq!(owed, 100_100 * ONE - 1);
+    assert_eq!(owed, 100_000 * ONE);
     let id = env.vault.request_withdraw(&lp, &lp, &shares);
     assert_eq!(env.vault.balance(&lp), 0);
     assert_eq!(env.vault.queue_debt(), owed);

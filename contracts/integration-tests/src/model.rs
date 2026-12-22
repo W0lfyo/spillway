@@ -29,7 +29,8 @@
 //!    amount fixed at request.**
 //!
 //! [`World::round_trip`] checks that a new LP who deposits and redeems at
-//! once never gets back more than the deposit, and [`World::wind_down`]
+//! once, with or without an instant exit in between, never gets back more
+//! than the deposit, and [`World::wind_down`]
 //! that everything settles: every redemption, every queued withdrawal and
 //! every LP is paid, and only LP share dust worth less than one stablecoin
 //! unit remains (the vault refuses to redeem it for zero, `ZeroAssets`).
@@ -231,10 +232,12 @@ impl World {
     }
 
     /// A new LP deposits `assets` and redeems at once, when deposits are
-    /// open: it must not get back more than it put in. What cannot be
+    /// open: it must not get back more than it put in, even when the holder
+    /// exits `exit` fund shares in between (the fee of that exit belongs to
+    /// the LPs who stay). What cannot be
     /// redeemed at once (cash at the desk) is counted at its share value
     /// and paid in [`World::wind_down`].
-    pub fn round_trip(&mut self, assets: i128) {
+    pub fn round_trip(&mut self, assets: i128, exit: i128) {
         if assets <= 0 || assets > FAUCET_MAX {
             return;
         }
@@ -250,6 +253,9 @@ impl World {
         };
         if shares == 0 {
             return;
+        }
+        if exit > 0 {
+            let _ = vault.try_instant_exit(&self.holder, &exit, &0);
         }
         let instant = vault.max_redeem(&tourist);
         let mut back = 0;

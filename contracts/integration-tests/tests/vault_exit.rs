@@ -1,6 +1,6 @@
 //! Instant exits: pricing, eligibility, NAV guards, caps, liquidity, pause.
 
-use integration_tests::{default_params, SpillwayEnv, ONE};
+use integration_tests::{default_params, SpillwayEnv, DAY, ONE};
 use soroban_sdk::{testutils::Address as _, Address, Error, InvokeError};
 use spillway_vault::{VaultError, VaultParams};
 
@@ -100,6 +100,48 @@ fn stale_nav_blocks_exits() {
     // A fresh NAV reopens exits.
     env.pass_days(1);
     assert!(env.vault.try_instant_exit(&holder, &ONE, &0).is_ok());
+}
+
+#[test]
+fn weekends_do_not_age_the_nav() {
+    // Every scenario starts on a Monday; go to Friday 18:00 UTC, when the
+    // issuer publishes its last NAV of the week.
+    let (env, holder) = setup();
+    let lp = env.lp(1_000 * ONE);
+    env.pass_days(3);
+    env.advance(DAY + 18 * 3_600);
+    env.publish_both(env.nav());
+    env.vault.instant_exit(&holder, &(1_000 * ONE), &0);
+
+    // Sunday 23:59, 54 hours later: exits and LP withdrawals are still open.
+    env.advance(53 * 3_600 + 59 * 60);
+    assert!(env.vault.try_instant_exit(&holder, &ONE, &0).is_ok());
+    assert!(env.vault.max_withdraw(&lp) > 0);
+
+    // 6 hours of Friday and 20 of Monday make 26: open until Monday 20:00.
+    env.advance(60 + 20 * 3_600);
+    assert!(env.vault.try_instant_exit(&holder, &ONE, &0).is_ok());
+    env.advance(1);
+    assert_eq!(
+        env.vault.try_instant_exit(&holder, &ONE, &0),
+        err(VaultError::NavStale)
+    );
+    assert_eq!(env.vault.max_withdraw(&lp), 0);
+}
+
+#[test]
+fn a_nav_published_on_a_weekend_ages_from_monday() {
+    let (env, holder) = setup();
+    env.pass_days(5);
+    env.advance(12 * 3_600);
+    env.publish_both(env.nav()); // Saturday, noon
+    env.advance(36 * 3_600 + 26 * 3_600); // Tuesday, 02:00
+    assert!(env.vault.try_instant_exit(&holder, &ONE, &0).is_ok());
+    env.advance(1);
+    assert_eq!(
+        env.vault.try_instant_exit(&holder, &ONE, &0),
+        err(VaultError::NavStale)
+    );
 }
 
 #[test]

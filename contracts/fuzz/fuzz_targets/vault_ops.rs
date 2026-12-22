@@ -45,6 +45,7 @@ enum RawOp {
 struct Input {
     ops: Vec<RawOp>,
     tourist: u64,
+    exit: u64,
 }
 
 /// `raw` mapped into 1..=max_whole whole tokens, keeping small raw values
@@ -88,6 +89,6 @@ fuzz_target!(|input: Input| {
     for raw in input.ops.iter().take(MAX_OPS) {
         world.step(&raw.to_op());
     }
-    world.round_trip(amount(input.tourist, 100_000));
+    world.round_trip(amount(input.tourist, 100_000), amount(input.exit, 40_000));
     world.wind_down();
 });

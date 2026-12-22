@@ -20,6 +20,10 @@ pub const MAX_NAV_JUMP_BPS: u32 = 500;
 pub const MAX_NAV_DIVERGENCE_BPS: u32 = 500;
 /// Length of a cap day, in seconds.
 pub const DAY: u64 = 86_400;
+const WEEK: u64 = 7 * DAY;
+const WEEKEND: u64 = 2 * DAY;
+/// Seconds from the Unix epoch, a Thursday, to its first Saturday.
+const FIRST_SATURDAY: u64 = 2 * DAY;
 
 /// Checks the bounds of every risk parameter.
 ///
@@ -70,7 +74,7 @@ pub(crate) fn last_nav(e: &Env, config: &VaultConfig) -> PriceData {
 /// it fails:
 ///
 /// - [`VaultError::NoNav`]: no positive NAV;
-/// - [`VaultError::NavStale`]: older than `max_nav_age`;
+/// - [`VaultError::NavStale`]: older than `max_nav_age`, weekends excluded;
 /// - [`VaultError::NavJump`]: more than `max_nav_jump_bps` away from the
 ///   previous NAV;
 /// - while a reference feed is set (see [`check_reference`]):
@@ -138,9 +142,21 @@ fn fund_asset(config: &VaultConfig) -> Asset {
     Asset::Stellar(config.fund.clone())
 }
 
-/// Seconds since `price` was published (0 if it is in the future).
+/// Seconds since `price` was published (0 if it is in the future), without
+/// Saturdays and Sundays (UTC). Funds publish no NAV on weekends, so Friday's
+/// NAV is still the latest one on Sunday; counting the weekend would close
+/// the vault exactly when the issuer's own desk is closed too.
 fn age(e: &Env, price: &PriceData) -> u64 {
-    e.ledger().timestamp().saturating_sub(price.timestamp)
+    let now = e.ledger().timestamp();
+    let elapsed = now.saturating_sub(price.timestamp);
+    let weekends = weekend_time(now).saturating_sub(weekend_time(price.timestamp));
+    elapsed.saturating_sub(weekends)
+}
+
+/// Seconds of Saturdays and Sundays (UTC) between the Unix epoch and `t`.
+fn weekend_time(t: u64) -> u64 {
+    let this_week = (t % WEEK).saturating_sub(FIRST_SATURDAY).min(WEEKEND);
+    t / WEEK * WEEKEND + this_week
 }
 
 /// `true` when `|value - base| / base > bps / 10,000`, computed without

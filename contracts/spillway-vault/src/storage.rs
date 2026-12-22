@@ -3,7 +3,8 @@
 use soroban_sdk::{contracttype, panic_with_error, Address, Env, Vec};
 
 use crate::types::{
-    DailyUsage, OpenRedemption, QueueTotals, VaultConfig, VaultError, VaultParams, WithdrawRequest,
+    DailyUsage, LockedFees, OpenRedemption, QueueTotals, VaultConfig, VaultError, VaultParams,
+    WithdrawRequest,
 };
 
 /// About 30 days of ledgers at 5 seconds per ledger.
@@ -35,6 +36,8 @@ enum DataKey {
     Withdraw(u64),
     /// The reference NAV feed's `Address`, when one is set (instance).
     ReferenceFeed,
+    /// [`LockedFees`] of the latest exits (instance).
+    LockedFees,
 }
 
 /// Keeps the contract instance (config, params, counters) alive.
@@ -117,6 +120,17 @@ pub(crate) fn queue(e: &Env) -> QueueTotals {
 
 pub(crate) fn set_queue(e: &Env, queue: &QueueTotals) {
     e.storage().instance().set(&DataKey::Queue, queue);
+}
+
+pub(crate) fn locked_fees(e: &Env) -> LockedFees {
+    e.storage()
+        .instance()
+        .get(&DataKey::LockedFees)
+        .unwrap_or_default()
+}
+
+pub(crate) fn set_locked_fees(e: &Env, fees: &LockedFees) {
+    e.storage().instance().set(&DataKey::LockedFees, fees);
 }
 
 /// Takes the next LP withdrawal id.

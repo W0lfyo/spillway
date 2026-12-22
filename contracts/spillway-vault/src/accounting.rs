@@ -12,7 +12,13 @@
 //! total_assets = cash
 //!              + (fund shares held + fund shares at the desk) × NAV
 //!              − LP withdrawal queue debt
+//!              − exit fees not released yet
 //! ```
+//!
+//! The fee of an exit is released to the LPs evenly over the desk's
+//! settlement delay, the time the vault carries the shares it bought. An LP
+//! who deposits just before a large exit and leaves right after therefore
+//! earns none of it: the fee goes to the LPs who stay.
 
 use soroban_sdk::{panic_with_error, token::TokenClient, Address, Env};
 use stellar_contract_utils::{
@@ -30,12 +36,15 @@ use stellar_tokens::{
 use crate::guards::{self, add, sub};
 use crate::interfaces::DeskClient;
 use crate::storage;
-use crate::types::{VaultConfig, VaultError};
+use crate::types::{LockedFees, VaultConfig, VaultError};
 
 /// Virtual decimals added to the LP share (OpenZeppelin's protection
 /// against the first-depositor inflation attack). The LP share has the
 /// stablecoin's decimals plus this offset.
 pub const DECIMALS_OFFSET: u32 = 3;
+/// Longest time over which an exit fee is released, whatever settlement
+/// delay the desk reports: seven days.
+pub const MAX_FEE_RELEASE: u64 = 7 * guards::DAY;
 
 /// Contract type of the LP share: an OpenZeppelin fungible token whose vault
 /// math uses [`total_assets`].
@@ -254,19 +263,84 @@ pub(crate) fn fund_value(e: &Env, config: &VaultConfig, shares: i128, nav: i128)
     )
 }
 
-/// Everything the LPs own, in stablecoin: cash, plus fund exposure at the
-/// latest NAV, minus the queue debt. Never negative.
-pub(crate) fn total_assets(e: &Env) -> i128 {
-    let config = storage::config(e);
-    let exposure = fund_exposure(e, &config);
+/// Everything the vault holds, in stablecoin: cash, plus fund exposure at
+/// the latest NAV.
+pub(crate) fn holdings(e: &Env, config: &VaultConfig) -> i128 {
+    let exposure = fund_exposure(e, config);
     let held_value = if exposure > 0 {
-        let nav = guards::last_nav(e, &config);
-        fund_value(e, &config, exposure, nav.price)
+        let nav = guards::last_nav(e, config);
+        fund_value(e, config, exposure, nav.price)
     } else {
         0
     };
-    let gross = add(e, cash(e, &config), held_value);
-    (gross - queue_debt(e)).max(0)
+    add(e, cash(e, config), held_value)
+}
+
+/// Everything the LPs own, in stablecoin: the vault's holdings, minus the
+/// queue debt and the exit fees not released yet. Never negative.
+pub(crate) fn total_assets(e: &Env) -> i128 {
+    let owned = sub(e, holdings(e, &storage::config(e)), queue_debt(e));
+    sub(e, owned, locked_fees(e)).max(0)
+}
+
+/// Exit fees not released to the LPs yet, rounded up.
+pub(crate) fn locked_fees(e: &Env) -> i128 {
+    let LockedFees {
+        amount,
+        from,
+        until,
+    } = storage::locked_fees(e);
+    let left = until.saturating_sub(e.ledger().timestamp());
+    if left == 0 {
+        return 0;
+    }
+    // `from` is a past ledger, so `left <= until - from` and the result is
+    // at most `amount`.
+    mul_div_with_rounding(
+        e,
+        amount,
+        i128::from(left),
+        i128::from(until - from),
+        Rounding::Ceil,
+    )
+}
+
+/// Locks the `fee` of an exit, released evenly over the desk's settlement
+/// delay. Fees still locked are merged with it: the new release time is the
+/// average of both, weighted by amount, so a tiny exit cannot hold back the
+/// fees of a large one.
+pub(crate) fn lock_fee(e: &Env, config: &VaultConfig, fee: i128) {
+    let period = DeskClient::new(e, &config.desk)
+        .config()
+        .settlement_delay
+        .min(MAX_FEE_RELEASE);
+    let now = e.ledger().timestamp();
+    let pending = locked_fees(e);
+    let left = storage::locked_fees(e).until.saturating_sub(now);
+    let amount = add(e, pending, fee);
+    let release = if amount == 0 {
+        0
+    } else {
+        let weighted = add(e, weight(e, pending, left), weight(e, fee, period));
+        // An average of `left` and `period`, so it fits in a `u64`.
+        u64::try_from(weighted / amount)
+            .unwrap_or_else(|_| panic_with_error!(e, VaultError::MathOverflow))
+    };
+    storage::set_locked_fees(
+        e,
+        &LockedFees {
+            amount,
+            from: now,
+            until: now.saturating_add(release),
+        },
+    );
+}
+
+/// `amount × seconds`, or [`VaultError::MathOverflow`].
+fn weight(e: &Env, amount: i128, seconds: u64) -> i128 {
+    amount
+        .checked_mul(i128::from(seconds))
+        .unwrap_or_else(|| panic_with_error!(e, VaultError::MathOverflow))
 }
 
 /// `10^DECIMALS_OFFSET`: the virtual shares.

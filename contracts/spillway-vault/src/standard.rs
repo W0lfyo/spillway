@@ -1,9 +1,8 @@
 //! The two kinds of regulated fund share on Stellar, and what each means for
 //! an exit.
 //!
-//! - A **SEP-57 token**, a Wasm contract such as an OpenZeppelin RWA token
-//!   (Spiko's funds are tokens of this kind): the token names an identity
-//!   verifier, which decides who may hold it.
+//! - A **SEP-57 token**, a Wasm contract such as an OpenZeppelin RWA token:
+//!   the token names an identity verifier, which decides who may hold it.
 //! - A **classic Stellar asset** whose issuer sets `AUTH_REQUIRED` (Franklin
 //!   Templeton's BENJI is one), used from contracts through its Stellar Asset
 //!   Contract (SAC): the issuer approves each holder's trustline, and the

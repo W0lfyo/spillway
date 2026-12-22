@@ -66,6 +66,9 @@ pub enum VaultError {
     /// balance, or has frozen it: the vault can neither buy nor redeem
     /// shares.
     VaultNotAuthorized = 25,
+    /// The redemption is worth less than 1/16 of what the vault holds while
+    /// another one is open: it waits, and goes with the next one.
+    RedemptionTooSmall = 26,
 }
 
 /// The contracts the vault works with. Fixed at construction.
@@ -90,7 +93,8 @@ pub struct VaultConfig {
 pub struct VaultParams {
     /// Instant exit fee, in basis points of the NAV value (at most 200).
     pub fee_bps: u32,
-    /// Oldest NAV accepted, in seconds (1 hour to 7 days).
+    /// Oldest NAV accepted, in seconds (1 hour to 7 days). Saturdays and
+    /// Sundays (UTC) do not count: funds publish no NAV on weekends.
     pub max_nav_age: u64,
     /// Largest move accepted between the two latest NAVs, in basis points
     /// (1 to 500).
@@ -145,6 +149,19 @@ pub struct OpenRedemption {
     pub id: u64,
     /// Fund shares sent.
     pub shares: i128,
+}
+
+/// Exit fees still being released to the LPs: `amount` was locked at `from`
+/// and is released evenly until `until`.
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct LockedFees {
+    /// Stablecoin locked at `from`.
+    pub amount: i128,
+    /// Ledger timestamp of the last exit.
+    pub from: u64,
+    /// Ledger timestamp at which everything is released.
+    pub until: u64,
 }
 
 /// One queued LP withdrawal.

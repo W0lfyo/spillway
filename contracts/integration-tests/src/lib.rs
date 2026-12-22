@@ -30,8 +30,8 @@ pub const ONE: i128 = 10_000_000;
 pub const DAY: u64 = 86_400;
 /// Yearly yield of the simulated fund, in basis points (4%).
 pub const FUND_APY_BPS: u32 = 400;
-/// First ledger timestamp of every scenario (a UTC midnight).
-pub const START: u64 = 20_000 * DAY;
+/// First ledger timestamp of every scenario: midnight UTC on a Monday.
+pub const START: u64 = 20_003 * DAY;
 
 /// The simulated fund environment.
 pub struct FundEnv {
