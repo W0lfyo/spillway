@@ -1,5 +1,6 @@
-import { type ReactNode, useMemo } from "react";
-import { Amount, Sim, Stat, TxLink } from "../components/ui.tsx";
+import { type ReactNode, useMemo, useState } from "react";
+import { Head } from "../components/Stage.tsx";
+import { Amount, Part, Sim, TxLink } from "../components/ui.tsx";
 import { explorer, REPO_URL } from "../config.ts";
 import { cashText, type ContractKind, sharesText } from "../funds.ts";
 import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from "../lib/format.ts";
@@ -27,66 +28,66 @@ export function VaultScreen() {
   const v = vault.data;
   const cash = v?.cash ?? 0n;
   const exposure = v?.exposureValue ?? 0n;
-  const whole = cash + exposure;
-  const cashPct = whole > 0n ? ratioBps(cash, whole) / 100 : 0;
+  const sharesPct = cash + exposure > 0n ? ratioBps(exposure, cash + exposure) / 100 : 0;
   return (
-    <section>
-      <h2>
-        Vault dashboard <span className="mut small">· live from testnet RPC, refreshed every 20 s</span>
-      </h2>
-      {vault.error !== undefined && !v && <div className="error-box">Cannot read the vault right now. Testnet RPC may be busy.</div>}
-      <div className="grid g4" style={{ margin: "16px 0" }}>
-        <Stat label="Total assets" value={<Amount value={v?.totalAssets} digits={0} />} sub={`${fund.cash}, owned by LPs`} />
-        <Stat label="Free liquidity" value={<Amount value={v?.freeLiquidity} digits={0} />} sub="ready for exits and withdrawals" />
-        <Stat
-          label="Fund shares at NAV"
-          value={<Amount value={v?.exposureValue} digits={0} />}
-          sub={`${fund.cash}: ${sharesText(fund, v?.fundExposure, 0)} held or at the issuer`}
-        />
-        <Stat label="Withdrawal queue" value={<Amount value={v?.queueDebt} digits={0} />} sub={`${fund.cash} owed to queued LPs`} />
-      </div>
-      <div className="bar" style={{ height: 14, marginBottom: 6 }}>
-        <i style={{ width: `${cashPct}%`, background: "var(--accent)" }} />
-        <i style={{ width: `${whole > 0n ? 100 - cashPct : 0}%`, background: "var(--accent2)" }} />
-      </div>
-      <div className="mut small" style={{ marginBottom: 20 }}>
-        <span className="good">■</span> cash {cashText(fund, cash, 0)} · <span style={{ color: "var(--accent2)" }}>■</span> fund shares
-        at NAV {cashText(fund, exposure, 0)}
-      </div>
-      <div className="grid g2">
-        <GuardStatus v={v} />
-        <Redemptions v={v} last={activity.data?.lastSettlement} />
-      </div>
-      <RecentActivity activity={activity} />
-      <div className="card" style={{ marginTop: 16 }}>
-        <h2>Contracts on testnet</h2>
-        {fund.olderBuild && (
-          <div className="note">
-            This vault runs an earlier build of Spillway, without{" "}
-            <a href={OLDER_BUILD_URL} target="_blank" rel="noreferrer">
-              three later improvements ↗
-            </a>
-            . The dEON vault runs the current one.
+    <>
+      <Head
+        route="vault"
+        level={
+          <div className="tank" aria-hidden="true">
+            {v && <i className="shares" style={{ width: `${sharesPct}%` }} />}
+            {v && <i className="cash" />}
           </div>
-        )}
-        <table>
-          <tbody>
-            {fund.contracts.map(({ name, id, kind }) => (
-              <tr key={id}>
-                <td>
-                  {name} {KIND_TAGS[kind]}
-                </td>
-                <td>
-                  <a className="mono" href={explorer.contract(id)} target="_blank" rel="noreferrer">
-                    {id.slice(0, 6)}…{id.slice(-6)} ↗
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+        }
+        captions={[
+          {
+            label: <>Fund shares at NAV: {sharesText(fund, v?.fundExposure, 0)} held or at the issuer</>,
+            value: cashText(fund, v?.exposureValue, 0),
+          },
+          { label: "Owed to providers in the queue", value: cashText(fund, v?.queueDebt, 0) },
+          { label: "Free liquidity, ready for exits and withdrawals", value: cashText(fund, v?.freeLiquidity, 0) },
+        ]}
+      >
+        <h1>
+          <Amount value={v?.totalAssets} digits={0} /> {fund.cash} <br />
+          in the vault.
+        </h1>
+        <div className="say">
+          <p>It belongs to the liquidity providers. Every figure on this page is read from testnet, again every 20 seconds.</p>
+          {vault.error !== undefined && !v && <div className="error-box">Cannot read the vault right now. Testnet RPC may be busy.</div>}
+        </div>
+      </Head>
+      <Redemptions v={v} last={activity.data?.lastSettlement} />
+      <GuardStatus v={v} />
+      <RecentActivity activity={activity} />
+      <Part
+        title="Contracts on testnet"
+        note={
+          fund.olderBuild ? (
+            <>
+              This vault runs an earlier build of Spillway, without{" "}
+              <a href={OLDER_BUILD_URL} target="_blank" rel="noreferrer">
+                three later improvements ↗
+              </a>
+              . The dEON vault runs the current one.
+            </>
+          ) : (
+            "Open any of them in a public explorer."
+          )
+        }
+      >
+        {fund.contracts.map(({ name, id, kind }) => (
+          <div className="row" key={id}>
+            <span>
+              {name} {KIND_TAGS[kind]}
+            </span>
+            <a className="mono" href={explorer.contract(id)} target="_blank" rel="noreferrer">
+              {id.slice(0, 6)}…{id.slice(-6)} ↗
+            </a>
+          </div>
+        ))}
+      </Part>
+    </>
   );
 }
 
@@ -97,8 +98,7 @@ function GuardStatus({ v }: { v?: VaultState }) {
   const mark = ({ ok }: Reading): string | undefined => (ok === undefined ? undefined : ok ? "good" : "bad");
   const reference = v?.referenceNav;
   return (
-    <div className="card">
-      <h2>Guard status</h2>
+    <Part title="Guards" note="The vault buys only while every one of these holds.">
       <div className="row">
         <span>{fund.kind === "spiko" ? "NAV, last copy of Spiko's feed" : "NAV"}</span>
         <span>{v?.nav ? `${formatAmount(v.nav.price, 7, 7)} ${fund.cash} per ${fund.share}` : "–"}</span>
@@ -151,7 +151,7 @@ function GuardStatus({ v }: { v?: VaultState }) {
           {v?.paused === undefined ? "–" : v.paused ? "Paused" : "Not paused"}
         </span>
       </div>
-    </div>
+    </Part>
   );
 }
 
@@ -169,14 +169,15 @@ function Caller({ item, mine }: { item: Activity; mine: boolean }) {
 }
 
 /** The vault's latest events from testnet RPC (about the last 7 days), with explorer links. */
+/** Lines of the activity table before the visitor asks for all of them. */
+const FIRST_LINES = 8;
+
 export function RecentActivity({ activity }: { activity: Polled<VaultActivity> }) {
   const { txs } = useApp();
+  const [all, setAll] = useState(false);
   const items = activity.data?.items ?? [];
   return (
-    <div className="card" style={{ marginTop: 16 }}>
-      <h2>
-        Recent activity <span className="mut small">· events from testnet RPC, last 7 days</span>
-      </h2>
+    <Part title="Recent activity" note="Events from testnet RPC, last 7 days.">
       {activity.loading && <p className="mut">Reading events…</p>}
       {!activity.loading && activity.error !== undefined && items.length === 0 && (
         <div className="error-box">Cannot read events right now. Testnet RPC may be busy.</div>
@@ -195,9 +196,9 @@ export function RecentActivity({ activity }: { activity: Polled<VaultActivity> }
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {(all ? items : items.slice(0, FIRST_LINES)).map((item) => (
                 <tr key={item.id}>
-                  <td className="mut small" title={new Date(item.at).toISOString()}>
+                  <td className="mut small nowrap" title={new Date(item.at).toISOString()}>
                     {new Date(item.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
                   </td>
                   <td>{item.label}</td>
@@ -205,15 +206,20 @@ export function RecentActivity({ activity }: { activity: Polled<VaultActivity> }
                     <Caller item={item} mine={txs.some((tx) => tx.hash === item.txHash)} />
                   </td>
                   <td className="small">{item.detail}</td>
-                  <td>
+                  <td className="nowrap">
                     <TxLink hash={item.txHash} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {items.length > FIRST_LINES && (
+            <button className="linkish" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all ${items.length.toString()}`}
+            </button>
+          )}
         </div>
       )}
-    </div>
+    </Part>
   );
 }

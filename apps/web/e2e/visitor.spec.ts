@@ -79,7 +79,7 @@ test("the account menu closes when the visitor changes page", async ({ page }) =
   await account.click();
   await expect(account).toHaveAttribute("aria-expanded", "true");
 
-  await page.getByRole("link", { name: "Provide liquidity" }).click();
+  await page.getByRole("link", { name: "Earn", exact: true }).click();
   await expect(page).toHaveURL(/#\/lp/);
   await expect(account).toHaveAttribute("aria-expanded", "false");
   await page.goBack();

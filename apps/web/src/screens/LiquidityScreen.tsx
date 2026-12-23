@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { AmountField, ConnectCard, RecentTxs, Sim } from "../components/ui.tsx";
+import { Head } from "../components/Stage.tsx";
+import { AmountBlank, AmountNote, Balance, Connect, Part, RecentTxs, Sim } from "../components/ui.tsx";
 import { SPLP_DECIMALS } from "../config.ts";
 import { cashText, type Fund } from "../funds.ts";
 import { explainError } from "../lib/errors.ts";
@@ -53,25 +54,13 @@ function usePreviews(fund: Fund) {
 
 export function LiquidityScreen() {
   const { signer, vault } = useApp();
-  if (!signer) {
-    return (
-      <div className="two">
-        <ConnectCard purpose="provide liquidity" />
-        <YieldCard vault={vault.data} />
-      </div>
-    );
-  }
   return (
-    <div className="two">
-      <div>
-        <LiquidityForm />
-        <RecentTxs />
-      </div>
-      <div>
-        <YieldCard vault={vault.data} />
-        <PositionCard />
-      </div>
-    </div>
+    <>
+      <LiquidityForm />
+      {signer && <PositionCard />}
+      <YieldCard vault={vault.data} />
+      <RecentTxs />
+    </>
   );
 }
 
@@ -79,13 +68,12 @@ function LiquidityForm() {
   const { fund, signer, account, vault, send, sending } = useApp();
   const previews = usePreviews(fund);
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
-  const [text, setText] = useState("");
+  const [text, setText] = useState("1000");
   const amount = parseAmount(text);
-  const me = account.data;
+  const me = signer ? account.data : undefined;
   const price = sharePrice(vault.data);
   const deposit = usePreview(tab === "deposit" ? amount : undefined, previews.deposit, vault.data?.totalAssets);
   const withdraw = usePreview(tab === "withdraw" ? amount : undefined, previews.withdraw, vault.data?.totalAssets);
-  if (!signer) return null;
 
   const instantMax = me?.maxWithdraw;
   const lpValue = me?.lpValue;
@@ -94,7 +82,7 @@ function LiquidityForm() {
   const queued = tab === "withdraw" && amount !== undefined && instantMax !== undefined && amount > instantMax;
 
   const onDeposit = async (): Promise<void> => {
-    if (amount === undefined || amount <= 0n) return;
+    if (!signer || amount === undefined || amount <= 0n) return;
     const sent = await send(`Deposit ${cashText(fund, amount)}`, (c) =>
       c.vault.deposit({ assets: amount, receiver: signer.address, from: signer.address, operator: signer.address }),
     );
@@ -102,7 +90,7 @@ function LiquidityForm() {
   };
 
   const onWithdraw = async (): Promise<void> => {
-    if (amount === undefined || amount <= 0n) return;
+    if (!signer || amount === undefined || amount <= 0n) return;
     if (queued) {
       // Shares for `amount` at today's price, never more than the account holds.
       const shares = withdraw.value === undefined || withdraw.value > lpShares ? lpShares : withdraw.value;
@@ -125,90 +113,97 @@ function LiquidityForm() {
     if (sent) setText("");
   };
 
+  const getCash = async (): Promise<void> => {
+    if (signer) await send(`Get 10,000 test ${fund.cash} (faucet)`, (c) => c.faucet(signer.address, FAUCET_AMOUNT));
+  };
+
   const preview = tab === "deposit" ? deposit : withdraw;
+  // Without any cash there is nothing to deposit yet: getting some comes first.
+  const newcomer = tab === "deposit" && me?.cash === 0n;
   const tooMuch =
     amount !== undefined && (tab === "deposit" ? me?.cash !== undefined && amount > me.cash : lpValue !== undefined && amount > lpValue);
-  const ready = !sending && amount !== undefined && amount > 0n && !tooMuch && preview.value !== undefined;
+  const ready = me !== undefined && !sending && amount !== undefined && amount > 0n && !tooMuch && preview.value !== undefined;
+  const action = tab === "deposit" ? "Deposit" : queued ? "Join the withdrawal queue" : "Withdraw";
+  const spLP = withdrawAll ? lpShares : preview.value;
 
   return (
-    <div className="card">
-      <h2>Provide liquidity</h2>
-      <div className="seg" role="tablist">
-        {(["deposit", "withdraw"] as const).map((name) => (
-          <button
-            key={name}
-            role="tab"
-            aria-selected={tab === name}
-            className={tab === name ? "on" : undefined}
-            onClick={() => {
-              setTab(name);
-              setText("");
-            }}
-          >
-            {name === "deposit" ? "Deposit" : "Withdraw"}
-          </button>
-        ))}
+    <Head
+      route="lp"
+      captions={[
+        { label: "Your position", value: cashText(fund, lpValue) },
+        { label: "Yours to withdraw now", value: cashText(fund, instantMax) },
+        { label: "Price of one spLP", value: price !== undefined ? `${formatAmount(price, 7, 6)} ${fund.cash}` : `1 ${fund.cash}` },
+      ]}
+    >
+      <div>
+        <h1 className="unseen">Earn as a liquidity provider</h1>
+        <div className="seg" role="tablist" aria-label="Deposit or withdraw">
+          {(["deposit", "withdraw"] as const).map((name) => (
+            <button
+              key={name}
+              role="tab"
+              aria-selected={tab === name}
+              onClick={() => {
+                setTab(name);
+                setText(name === "deposit" ? "1000" : "");
+              }}
+            >
+              {name === "deposit" ? "Deposit" : "Withdraw"}
+            </button>
+          ))}
+        </div>
+        <div className="sentence">
+          <div>
+            {tab === "deposit" ? "Put in" : "Take out"}{" "}
+            <AmountBlank label={tab === "deposit" ? "You deposit" : "You withdraw"} text={text} onText={setText} readOnly={sending} /> {fund.cash}
+          </div>
+          <div>
+            {tab === "deposit" ? "for" : "with"}{" "}
+            <output aria-label={tab === "deposit" ? "You receive" : "spLP burned"}>{spLP !== undefined ? formatAmount(spLP, SPLP_DECIMALS) : "0.00"}</output>{" "}
+            spLP
+          </div>
+        </div>
+        <AmountNote text={text} token={fund.cash}>
+          {tab === "deposit" ? <Balance value={me?.cash} onMax={setText} /> : <Balance label="Your position" value={lpValue} onMax={setText} />}
+        </AmountNote>
       </div>
-      {tab === "deposit" ? (
-        <>
-          <AmountField
-            label="You deposit"
-            token={fund.cash}
-            text={text}
-            onText={setText}
-            balance={me?.cash}
-            max={me?.cash}
-            extra={
-              <>
-                {" · "}
-                <button
-                  type="button"
-                  className="linkish"
-                  disabled={sending}
-                  onClick={() => void send(`Get 10,000 test ${fund.cash} (faucet)`, (c) => c.faucet(signer.address, FAUCET_AMOUNT))}
-                >
-                  Get 10,000 test {fund.cash}
-                </button>{" "}
+      <div className="next">
+        {signer ? (
+          <>
+            {newcomer ? (
+              <button className="btn full" disabled={sending} aria-busy={sending || undefined} onClick={() => void getCash()}>
+                {sending ? "Waiting for the network" : `Get 10,000 test ${fund.cash}`}
+              </button>
+            ) : (
+              <button className="btn full" disabled={!ready} aria-busy={sending || undefined} onClick={() => void (tab === "deposit" ? onDeposit() : onWithdraw())}>
+                {sending ? "Waiting for the network" : action}
+              </button>
+            )}
+            {preview.error !== undefined && <div className="error-box">{explainError(preview.error)}</div>}
+            {tooMuch && !newcomer && <div className="error-box">That is more than you have.</div>}
+            {tab === "deposit" ? (
+              <p className="note">
+                spLP is your share of the vault.{" "}
+                {!newcomer && (
+                  <button type="button" className="linkish" disabled={sending} onClick={() => void getCash()}>
+                    Get 10,000 test {fund.cash}
+                  </button>
+                )}{" "}
                 <Sim>faucet</Sim>
-              </>
-            }
-          />
-          <div className="field">
-            <label>You receive</label>
-            <div className="big">
-              <span>{deposit.value !== undefined ? formatAmount(deposit.value, SPLP_DECIMALS) : "0.00"}</span>
-              <span className="tok">spLP</span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <AmountField label="You withdraw" token={fund.cash} text={text} onText={setText} balance={lpValue} balanceLabel="Your position" max={lpValue} />
-          <div className="row">
-            <span className="mut">spLP burned</span>
-            <span>{withdrawAll ? formatAmount(lpShares, SPLP_DECIMALS) : withdraw.value !== undefined ? formatAmount(withdraw.value, SPLP_DECIMALS) : "–"}</span>
-          </div>
-          <div className="row">
-            <span className="mut">Paid</span>
-            <span>{queued ? "after the issuer redeems (queue, first in first out)" : "instantly"}</span>
-          </div>
-        </>
-      )}
-      {preview.error !== undefined && <div className="error-box">{explainError(preview.error)}</div>}
-      {tooMuch && <div className="error-box">That is more than you have.</div>}
-      <div className="row">
-        <span className="mut">Share price</span>
-        <span>{price !== undefined ? `${formatAmount(price, 7, 7)} ${fund.cash} per spLP` : `1 ${fund.cash} per spLP (empty vault)`}</span>
+              </p>
+            ) : (
+              <p className="note">
+                {queued
+                  ? "Above the vault's free cash: the amount is fixed now and paid after the issuer redeems, first in first out."
+                  : "Paid instantly, up to the vault's free cash. Beyond that you join a queue: the amount is fixed when you join."}
+              </p>
+            )}
+          </>
+        ) : (
+          <Connect />
+        )}
       </div>
-      <p>
-        <button className="btn full" disabled={!ready} onClick={() => void (tab === "deposit" ? onDeposit() : onWithdraw())}>
-          {tab === "deposit" ? "Deposit" : queued ? "Join the withdrawal queue" : "Withdraw"}
-        </button>
-      </p>
-      <div className="mut small">
-        <b>Withdraw:</b> instant up to the vault's free cash ({cashText(fund, instantMax)} for you now). Beyond that you join the queue: the amount is fixed now and paid once the issuer redeems the vault's fund shares.
-      </div>
-    </div>
+    </Head>
   );
 }
 
@@ -216,18 +211,16 @@ function YieldCard({ vault }: { vault?: VaultState }) {
   const { fund } = useApp();
   const fee = vault?.params?.fee_bps;
   return (
-    <div className="card">
-      <h2>Where the yield comes from</h2>
+    <Part
+      title="Where the yield comes from"
+      note="No APY is shown: this testnet vault has no track record yet."
+    >
       <div className="row">
-        <span>
-          <span className="good">■</span> Exit fees
-        </span>
+        <span>Exit fees</span>
         <span>{fee !== undefined ? formatBps(fee) : "–"} of every instant exit</span>
       </div>
       <div className="row">
-        <span>
-          <span style={{ color: "var(--accent2)" }}>■</span> Fund yield on shares held
-        </span>
+        <span>Fund yield on the shares held</span>
         <span>
           {fund.kind === "spiko" ? (
             <>
@@ -240,11 +233,11 @@ function YieldCard({ vault }: { vault?: VaultState }) {
           )}
         </span>
       </div>
-      <div className="mut small" style={{ marginTop: 6 }}>
-        The vault buys shares below NAV and redeems them at a later, higher NAV. LPs earn the fee plus the fund's yield while the
-        shares wait at the issuer. No APY is shown: this testnet vault has no track record yet.
-      </div>
-    </div>
+      <p className="note">
+        The vault buys shares below NAV and redeems them at a later, higher NAV. Liquidity providers earn the fee, plus the fund's yield
+        while the shares wait at the issuer.
+      </p>
+    </Part>
   );
 }
 
@@ -253,8 +246,7 @@ function PositionCard() {
   const me = account.data;
   const share = me?.lpShares !== undefined && vault.data?.totalSupply ? ratioBps(me.lpShares, vault.data.totalSupply) : undefined;
   return (
-    <div className="card">
-      <h2>Your position</h2>
+    <Part title="Your position">
       <div className="row">
         <span className="mut">Value</span>
         <span>{cashText(fund, me?.lpValue)}</span>
@@ -279,7 +271,7 @@ function PositionCard() {
           <span>
             {request.claimable ? (
               <button
-                className="btn small"
+                className="pill"
                 disabled={sending}
                 onClick={() => void send(`Claim withdrawal #${request.id}`, (c) => c.vault.claim({ id: request.id }))}
               >
@@ -291,6 +283,6 @@ function PositionCard() {
           </span>
         </div>
       ))}
-    </div>
+    </Part>
   );
 }

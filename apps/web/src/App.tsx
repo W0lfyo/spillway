@@ -1,5 +1,4 @@
 import { Fragment } from "react";
-import { FundSwitch } from "./components/FundSwitch.tsx";
 import { Header } from "./components/Header.tsx";
 import { Toasts } from "./components/ui.tsx";
 import { REPO_URL } from "./config.ts";
@@ -17,8 +16,6 @@ export function App() {
     <AppProvider fund={fund}>
       <Header route={route} />
       <main>
-        {/* The home page says what Spillway is before it offers a choice of fund. */}
-        {route !== "home" && <FundSwitch route={route} />}
         {/* A new fund starts every screen afresh: no amount or quote is carried over. */}
         <Fragment key={fund.key}>
           {route === "home" && <HomeScreen />}
@@ -27,14 +24,16 @@ export function App() {
           {route === "lp" && <LiquidityScreen />}
           {route === "vault" && <VaultScreen />}
         </Fragment>
-        <footer className="bottom">
-          Spillway · built for Stellar Hacks: Full Orbit ·{" "}
-          <a href={REPO_URL} target="_blank" rel="noreferrer">
-            source on GitHub
-          </a>{" "}
-          · MIT
-        </footer>
       </main>
+      <footer className="bottom">
+        <span>Built for Stellar Hacks: Full Orbit</span>
+        <span>
+          <a href={REPO_URL} target="_blank" rel="noreferrer">
+            Source on GitHub
+          </a>
+          , MIT
+        </span>
+      </footer>
       <Toasts />
     </AppProvider>
   );

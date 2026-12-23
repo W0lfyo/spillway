@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { TxLink } from "../components/ui.tsx";
+import { Part, TxLink } from "../components/ui.tsx";
 import { type Fund, sharesText } from "../funds.ts";
 import { formatDuration } from "../lib/format.ts";
 import { callsLeft, nextCall, redemptionStatus } from "../lib/redemptions.ts";
@@ -68,8 +68,17 @@ export function Redemptions({ v, last }: { v?: VaultState; last?: Activity }) {
   const canRun = next !== undefined && (next.do !== "nothing" && (next.do !== "wait" || issuerPays));
 
   return (
-    <div className="card">
-      <h2>Redemptions at the issuer</h2>
+    <Part
+      title="Redemptions at the issuer"
+      note={
+        <>
+          Anyone can make these calls, with no special right: the money can only go back to the vault.{" "}
+          {issuerPays
+            ? "Here you can finish the whole redemption yourself. If nobody does, a scheduled keeper job does it later."
+            : "A keeper job on GitHub Actions makes them too, and publishes the two simulated NAVs, on a schedule GitHub may delay or skip."}
+        </>
+      }
+    >
       <ol className="flow">
         {stepsOf(fund).map(({ title, text }, index) => (
           <li key={title} className={step === index + 1 ? "on" : undefined} aria-current={step === index + 1 ? "step" : undefined}>
@@ -106,27 +115,21 @@ export function Redemptions({ v, last }: { v?: VaultState; last?: Activity }) {
           </span>
         </div>
       )}
-      <div className="note">
-        Anyone can make these calls, with no special right: the money can only go back to the vault.{" "}
-        {issuerPays
-          ? "Here you can finish the whole redemption yourself. If nobody does, a scheduled keeper job does it later."
-          : "A keeper job on GitHub Actions makes them too, and publishes the two simulated NAVs, on a schedule GitHub may delay or skip."}
-      </div>
       {running || canRun ? (
-        <p>
+        <div className="actions">
           <button className="btn" disabled={!signer || sending || running} onClick={() => void start()}>
             {running ? "Working…" : issuerPays ? "Finish the redemption" : "Run the redemption calls"}
             {!running && ` (${calls} transaction${calls === 1 ? "" : "s"})`}
           </button>
-          {!signer && <span className="mut small"> Connect to run it.</span>}
+          {!signer && <span className="mut"> Connect to run it.</span>}
           {waitingUntil !== undefined && (
-            <span className="mut small"> The issuer pays in {formatDuration(waitingUntil - now)}. Keep this page open.</span>
+            <span className="mut"> The issuer pays in {formatDuration(waitingUntil - now)}. Keep this page open.</span>
           )}
-        </p>
+        </div>
       ) : (
-        next && <div className="note">{idleText(next, v, now)}</div>
+        next && <p className="note">{idleText(next, v, now)}</p>
       )}
-    </div>
+    </Part>
   );
 }
 
