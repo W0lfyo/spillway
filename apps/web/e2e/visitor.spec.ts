@@ -50,6 +50,73 @@ test("a company without XLM pays an invoice out of its fund shares, once", async
   expect(errors).toEqual([]);
 });
 
+test("two suppliers with the same invoice number are both paid, each of them once", async ({ page }) => {
+  const errors = pageErrors(page);
+  const supplier = page.getByLabel("Supplier's Stellar address");
+  const createCompany = async (): Promise<string> => {
+    await page.getByRole("button", { name: /^Create the demo company/ }).click();
+    await expect(supplier).toHaveValue(/^G[A-Z2-7]{55}$/);
+    return supplier.inputValue();
+  };
+  /** Pays "2026-001" to `to`, then tries again: the network takes the first payment and refuses the second. */
+  const payOnce = async (to: string, amount: string): Promise<string> => {
+    await supplier.fill(to);
+    await page.getByLabel("Invoice number").fill("2026-001");
+    await page.getByLabel("Your supplier receives exactly").fill(amount);
+    await page.getByRole("button", { name: `Pay ${amount} ctEUR` }).click();
+    const receipt = page.getByRole("status").filter({ hasText: "Invoice paid" });
+    await expect(receipt).toContainText(`${amount} ctEUR`);
+    await expect(receipt).not.toContainText("already paid");
+    await receipt.getByRole("button", { name: "Try to pay the same invoice again" }).click();
+    await expect(receipt).toContainText("this invoice is already paid");
+    return (await receipt.getByRole("link").getAttribute("href")) ?? "";
+  };
+
+  // The supplier of a first demo company is a second supplier for the next one.
+  await page.goto("#/pay");
+  const first = await createCompany();
+  await page.getByRole("button", { name: "Start again with a new company" }).click();
+  const second = await createCompany();
+  expect(second).not.toBe(first);
+
+  const paid = await payOnce(second, "10.00");
+  await page.getByRole("button", { name: "New invoice" }).click();
+  expect(await payOnce(first, "20.00")).not.toBe(paid);
+  expect(errors).toEqual([]);
+});
+
+test("the payment page pays from dEON, whatever fund the address names", async ({ page }) => {
+  await page.goto("#/pay?fund=dovn");
+  await expect(page.getByText("Payments use dEON only")).toBeVisible();
+  await expect(page).toHaveURL(/#\/pay\?fund=deon$/);
+  await expect(page.getByRole("navigation", { name: "Fund" })).toHaveCount(0);
+});
+
+test("a notification covers neither the menu nor the main button", async ({ page }) => {
+  await page.goto("#/exit?fund=deon");
+  await page.getByRole("button", { name: "Start with a demo account" }).click();
+  await expect(page.locator(".toast")).toContainText("Demo account ready");
+  for (const [width, height] of [
+    [1920, 1080],
+    [1200, 800],
+    [1024, 768],
+    [375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const covered = await page.evaluate(() => {
+      const toast = document.querySelector(".toast")?.getBoundingClientRect();
+      if (!toast) return ["no notification"];
+      return [...document.querySelectorAll("header.top a, header.top button, .btn")]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.left < toast.right && box.right > toast.left && box.top < toast.bottom && box.bottom > toast.top;
+        })
+        .map((element) => element.textContent);
+    });
+    expect(covered, `at ${width} × ${height}`).toEqual([]);
+  }
+});
+
 test("each fund has its own vault, and the choice stays in the address and in the browser", async ({ page }) => {
   const errors = pageErrors(page);
   const funds = page.getByRole("navigation", { name: "Fund" });
@@ -127,7 +194,7 @@ for (const screen of ["home", "exit", "pay", "lp", "vault"]) {
   test(`the ${screen} screen fits a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`#/${screen === "home" ? "" : screen}?fund=deon`);
-    await expect(page.getByRole("navigation", { name: "Fund" })).toBeVisible();
+    await expect(page.getByText("Testnet demo. Real vault, simulated fund")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

@@ -104,7 +104,8 @@ export function PayScreen() {
             token.
           </p>
           <p>
-            <b>An invoice can be paid only once.</b> The chain gets its fingerprint (SHA-256), not the number itself.
+            <b>An invoice can be paid only once</b> to the same supplier address. The chain gets a fingerprint (SHA-256) of that address and the
+            invoice number. The same invoice sent with another address counts as a new one, so check the address.
           </p>
         </div>
       </Part>

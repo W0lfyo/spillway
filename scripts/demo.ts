@@ -27,6 +27,7 @@
  * same vault contract against the two other kinds of fund share.
  */
 import { fundPay, spillwayVault } from "@spillway/contracts";
+import { invoiceReference } from "@spillway/contracts/invoice";
 import { Keypair } from "@stellar/stellar-sdk";
 import { actorFromKeypair, freshActor } from "./lib/accounts.ts";
 import { PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
@@ -35,7 +36,7 @@ import { say, summary, waitUntil } from "./lib/demo.ts";
 import { withTimeout } from "./lib/network.ts";
 import { errorText } from "./lib/errors.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
-import { deployPay, invoiceReference } from "./lib/pay.ts";
+import { deployPay } from "./lib/pay.ts";
 import { openSponsoredAccounts, sendSponsored, xlmBalance } from "./lib/sponsor.ts";
 import { DEFAULT_VAULT_PARAMS, ensureWasm, ONE } from "./lib/stack.ts";
 import { mainnetExplorer } from "./lib/spiko.ts";
@@ -215,7 +216,7 @@ async function main(): Promise<void> {
     to: supplier.address,
     amount: bill.amount,
     max_shares: bill.shares,
-    reference: invoiceReference(INVOICE.number),
+    reference: invoiceReference(supplier.address, INVOICE.number),
   };
   await sendSponsored(
     journal,
@@ -231,6 +232,11 @@ async function main(): Promise<void> {
   if (!twice.includes("#103")) throw new Error(`expected a refusal of the second payment, got ${twice}`);
   say("  The same invoice cannot be paid twice (simulated only):");
   say(`    ✖ ${twice}`);
+  // The holder can receive the stablecoin since its exit: it stands in for a second supplier.
+  const namesake = { ...payment, to: holder.address, reference: invoiceReference(holder.address, INVOICE.number) };
+  const other = await pay.pay(namesake);
+  if (other.result !== bill.shares) throw new Error(`expected another supplier's invoice ${INVOICE.number} to pass`);
+  say(`  Another supplier's invoice ${INVOICE.number} is a different invoice, so it can be paid (simulated only).`);
 
   // 8. Redemption at the issuer ---------------------------------------------
   say(heading("8/9  The vault redeems through the fund's own redeem function"));

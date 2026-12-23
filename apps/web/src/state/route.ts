@@ -42,7 +42,9 @@ export function useLocation(): { route: Route; fund: Fund } {
   }, []);
   useEffect(() => {
     if (location.fund) rememberFund(location.fund);
-  }, [location.fund]);
+    // The payment page always pays from dEON: an address that names another fund is corrected.
+    if (location.route === "pay") window.history.replaceState(null, "", href("pay", DEON.key));
+  }, [location]);
   return useMemo(() => {
     const fund = fundByKey(location.fund) ?? fundByKey(rememberedFund()) ?? FUNDS[0];
     if (!fund) throw new Error("no fund configured");

@@ -1,11 +1,8 @@
-import { type Fund, FUNDS } from "../funds.ts";
+import { DEON, FUNDS } from "../funds.ts";
 import { useApp } from "../state/app.tsx";
 import { href, type Route } from "../state/route.ts";
 
-/** The same screen for another fund. Only dEON has "Pay from the fund": the other fund opens on its exit screen. */
-const screenFor = (route: Route, fund: Fund): string => href(route === "pay" && fund.kind !== "spiko" ? "exit" : route, fund.key);
-
-/** Says on every screen what is simulated, and lets the visitor choose the fund. */
+/** Says on every screen what is simulated, and lets the visitor choose the fund, except on the payment page: only dEON has one. */
 export function FundLine({ route }: { route: Route }) {
   const { fund } = useApp();
   return (
@@ -28,18 +25,22 @@ export function FundLine({ route }: { route: Route }) {
           )}
         </p>
       </details>
-      <nav className="funds" aria-label="Fund">
-        {FUNDS.map((option) => (
-          <a
-            key={option.key}
-            href={screenFor(route, option)}
-            title={option.summary}
-            aria-current={option.key === fund.key ? "true" : undefined}
-          >
-            {option.title}
-          </a>
-        ))}
-      </nav>
+      {route === "pay" ? (
+        <span>Payments use {DEON.share} only</span>
+      ) : (
+        <nav className="funds" aria-label="Fund">
+          {FUNDS.map((option) => (
+            <a
+              key={option.key}
+              href={href(route, option.key)}
+              title={option.summary}
+              aria-current={option.key === fund.key ? "true" : undefined}
+            >
+              {option.title}
+            </a>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

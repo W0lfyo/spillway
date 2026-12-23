@@ -270,6 +270,14 @@ describe("PayScreen", () => {
     vi.unstubAllGlobals();
     expect(text(render(nobody))).toContain("This page pays from its own demo company");
   });
+  it("says that payments use dEON, and offers no other fund", () => {
+    const html = render(ready);
+    expect(text(html)).toContain("Payments use dEON only");
+    expect(html).not.toMatch(/class="funds"|dOVN/);
+  });
+  it("says what the contract takes for the same invoice", () => {
+    expect(text(render(nobody))).toContain("An invoice can be paid only once to the same supplier address.");
+  });
   it("says why a payment is not possible before it is sent", () => {
     const html = render({ ...ready, state: { shares: 100n * SHARE, companyXlm: 0n, platformXlm: ONE, supplierCash: 0n, capacity: ONE } });
     expect(text(html)).toContain("You hold only 100.00 dEON.");

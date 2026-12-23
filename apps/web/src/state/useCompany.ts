@@ -83,7 +83,7 @@ export function useCompany(fund: SpikoFund, onPaid: () => void): CompanyDemo {
     pay: async (invoice) => {
       if (!parties) return;
       // Another invoice's receipt would hide what happens to this one.
-      setReceipt((shown) => (shown?.number === invoice.number ? shown : undefined));
+      setReceipt((shown) => (shown?.number === invoice.number && shown.to === invoice.to ? shown : undefined));
       await run("paying", async () => {
         const { hash, result: shares, fee } = await payInvoice(fund, parties, invoice);
         setReceipt({ ...invoice, hash, shares, fee });

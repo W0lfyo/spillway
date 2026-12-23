@@ -5,7 +5,8 @@
  * supplier is paid.
  */
 import { fundPay, spillwayVault } from "@spillway/contracts";
-import { Asset, hash, Keypair } from "@stellar/stellar-sdk";
+import { invoiceReference } from "@spillway/contracts/invoice";
+import { Asset, Keypair } from "@stellar/stellar-sdk";
 import type { SpikoFund } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
 import { clientOptions, contracts, issuerOf, reader, server } from "./clients.ts";
@@ -109,15 +110,12 @@ export function payInvoice(fund: SpikoFund, { company, platform }: Company, invo
       to: invoice.to,
       amount: invoice.amount,
       max_shares: invoice.maxShares,
-      reference: invoiceReference(invoice.number),
+      reference: invoiceReference(invoice.to, invoice.number),
     });
     return sendSponsored(tx, platform);
   };
   return named(againIfFailed(pay));
 }
-
-/** What the contract knows an invoice by: the SHA-256 of its number. */
-export const invoiceReference = (number: string): Uint8Array => hash(Buffer.from(number.trim(), "utf8"));
 
 function payClient(fund: SpikoFund, payer?: Keypair): fundPay.Client {
   return new fundPay.Client(clientOptions(fund.ids.pay, payer && signerOf(payer)));
