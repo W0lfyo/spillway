@@ -131,6 +131,9 @@ function text(html: string): string {
     .replace(/\s+/g, " ");
 }
 
+/** A page without its fund switch, which names both funds. */
+const withoutSwitch = (html: string): string => html.replace(/<nav class="funds".*?<\/nav>/, "");
+
 /** The marks (✓ or …) of the check list, in order. */
 const marks = (html: string): string[] => [...html.matchAll(/<span class="dot[^"]*">(.)<\/span>/g)].map((m) => m[1] ?? "");
 
@@ -156,12 +159,13 @@ describe("HomeScreen", () => {
   it("opens on the payment for dEON, on the sale for the fund without it", () => {
     show(undefined, DEON);
     const deon = renderToStaticMarkup(<HomeScreen />);
-    expect(text(deon)).toContain("Pay an invoice straight from your fund. Even on a Sunday.");
+    expect(text(deon)).toContain("Pay from your fund. Even on a Sunday.");
     expect(text(deon)).toMatch(/for a 0\.20% fee, and your supplier receives the exact amount/);
     expect(deon).toMatch(/<a class="btn" href="#\/pay\?fund=deon">/);
     show();
     const dovn = renderToStaticMarkup(<HomeScreen />);
-    expect(text(dovn)).toContain("Your fund shares can't be sold.");
+    expect(text(dovn)).toContain("Sell your fund shares. Even on a Sunday.");
+    expect(text(dovn)).toContain("Most tokenized fund shares on Stellar have no market");
     expect(dovn).not.toContain("#/pay");
   });
   it("shows dashes, not zeros, while the vault is loading", () => {
@@ -191,7 +195,9 @@ describe("ExitScreen", () => {
       expect(text(html)).toContain("No fund shares yet?");
       expect(html).not.toContain("error-box");
       expect(html).not.toContain("✕");
-      expect(html).toMatch(/<button class="btn full" disabled="">Sell to Spillway/);
+      // One button at a time: there is no way to sell before having shares.
+      expect(html).toMatch(/<button class="btn full">Get (about )?10,000 d/);
+      expect(html).not.toMatch(/<button[^>]*>Sell/);
     }
   });
   it("shows a holder the guards and what the vault can take", () => {
@@ -206,7 +212,7 @@ describe("ExitScreen", () => {
 describe("ExitScreen for the fund on Spiko's bytecode", () => {
   it("names the permission manager and the two official NAV sources", () => {
     show(DEON_HOLDER, DEON);
-    const page = text(renderToStaticMarkup(<ExitScreen />));
+    const page = text(withoutSwitch(renderToStaticMarkup(<ExitScreen />)));
     expect(page).toContain("Balance 10,000.00");
     expect(page).toContain("Approved in the fund's permission manager (role WLISTED)");
     expect(page).toMatch(/Spiko's own NAV, from its feed on Arbitrum One: copied to testnet .* ago \( ?limit 7\.0 days, weekends not counted\)/);
@@ -243,7 +249,8 @@ describe("PayScreen", () => {
     expect(text(html)).toContain("Shares sold 491.09804 dEON at NAV 1.0201670");
     expect(text(html)).toContain("Vault fee (0.20%) 1.00 ctEUR");
     expect(text(html)).toContain("Create the demo company (2 transactions)");
-    expect(html).toMatch(/<button class="btn full" disabled="">Pay 500\.00 ctEUR/);
+    // One button at a time: there is no way to pay before having a company.
+    expect(html).not.toMatch(/<button[^>]*>Pay/);
   });
   it("lets a company without XLM pay", () => {
     const html = render(ready);
@@ -284,13 +291,13 @@ describe("PayScreen", () => {
 describe("HolderSetup", () => {
   it("ticks each step once it is done", () => {
     show({ ...HOLDER, approved: false, fundShares: 0n });
-    expect(marks(renderToStaticMarkup(<HolderSetup onShares={() => undefined} />))).toEqual(["…", "…", "…"]);
+    expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["…", "…", "…"]);
     show({ ...HOLDER, fundShares: 0n, cash: 10_000n * ONE });
-    expect(marks(renderToStaticMarkup(<HolderSetup onShares={() => undefined} />))).toEqual(["✓", "✓", "…"]);
+    expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["✓", "✓", "…"]);
   });
   it("keeps the faucet step ticked after the subscription spent the tUSD", () => {
     show(HOLDER);
-    expect(marks(renderToStaticMarkup(<HolderSetup onShares={() => undefined} />))).toEqual(["✓", "✓", "✓"]);
+    expect(marks(renderToStaticMarkup(<HolderSetup />))).toEqual(["✓", "✓", "✓"]);
   });
 });
 

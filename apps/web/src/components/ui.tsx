@@ -4,17 +4,6 @@ import { explorer, TOKEN_DECIMALS } from "../config.ts";
 import { formatAmount, parseAmount, toInputValue } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
 
-export function Logo() {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#3ddc97" />
-      <path d="M6 11h14a4 4 0 0 1 0 8H12" stroke="#04130c" strokeWidth="3" strokeLinecap="round" />
-      <path d="M9 21l-3-2 3-2" stroke="#04130c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M6 25h20" stroke="#04130c" strokeWidth="2.5" strokeLinecap="round" opacity=".55" />
-    </svg>
-  );
-}
-
 /** Marks a part of the testnet setup that stands in for the real world. */
 export function Sim({ children = "simulated" }: { children?: ReactNode }) {
   return <span className="sim">{children}</span>;
@@ -33,13 +22,27 @@ export function Amount({ value, decimals = TOKEN_DECIMALS, digits = 2 }: { value
   return <>{value === undefined ? "–" : formatAmount(value, decimals, digits)}</>;
 }
 
+/** One large figure, what it is and where it comes from. */
 export function Stat({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="card stat">
+    <div className="stat">
       <div className="k">{label}</div>
       <div className="v">{value}</div>
       {sub !== undefined && <div className="s">{sub}</div>}
     </div>
+  );
+}
+
+/** A section of a page: its title on the left, its content on the right. */
+export function Part({ title, note, children }: { title: ReactNode; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="part">
+      <header>
+        <h2>{title}</h2>
+        {note !== undefined && <p>{note}</p>}
+      </header>
+      <div>{children}</div>
+    </section>
   );
 }
 
@@ -55,93 +58,111 @@ export function Check({ state, children }: { state: CheckState; children: ReactN
   );
 }
 
+interface BlankProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  invalid?: boolean;
+  readOnly?: boolean;
+  inputMode?: "decimal" | "text";
+  /** Cuts a long value, such as an address, until the field is edited. */
+  short?: boolean;
+}
+
+/** A field written into a sentence, as wide as what it holds. */
+export function Blank({ label, value, onChange, placeholder, invalid, readOnly, inputMode, short }: BlankProps) {
+  return (
+    <span className={short ? "blank short" : "blank"} data-value={value || placeholder}>
+      <input
+        size={1}
+        aria-label={label}
+        aria-invalid={invalid}
+        autoComplete="off"
+        inputMode={inputMode}
+        placeholder={placeholder}
+        readOnly={readOnly}
+        spellCheck={false}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </span>
+  );
+}
+
+interface AmountProps {
+  /** What the visitor typed. */
+  text: string;
+  decimals?: number;
+}
+
+/** The blank of a token amount. */
+export function AmountBlank({
+  text,
+  decimals = TOKEN_DECIMALS,
+  label,
+  onText,
+  readOnly,
+}: AmountProps & { label: string; onText: (text: string) => void; readOnly?: boolean }) {
+  const invalid = text !== "" && parseAmount(text, decimals) === undefined;
+  return <Blank label={label} value={text} onChange={onText} placeholder="0.00" invalid={invalid} readOnly={readOnly} inputMode="decimal" />;
+}
+
 /** An amount as it was understood, with every decimal typed and two at least. */
 function readBack(amount: bigint, decimals: number): string {
   const typed = toInputValue(amount, decimals).split(".")[1]?.length ?? 0;
   return formatAmount(amount, decimals, Math.max(2, typed));
 }
 
-/** A token amount input with a balance hint and a Max button. */
-export function AmountField({
-  label,
-  token,
-  text,
-  onText,
-  balance,
-  balanceLabel = "Balance",
-  max,
-  decimals = TOKEN_DECIMALS,
-  extra,
-}: {
-  label: string;
-  token: string;
-  text: string;
-  onText: (text: string) => void;
-  balance?: bigint;
-  balanceLabel?: string;
-  max?: bigint;
-  decimals?: number;
-  extra?: ReactNode;
-}) {
+/** Under a sentence: how the amount was read, then what the visitor has. */
+export function AmountNote({ text, decimals = TOKEN_DECIMALS, token, children }: AmountProps & { token: string; children?: ReactNode }) {
   const amount = parseAmount(text, decimals);
-  const invalid = text !== "" && amount === undefined;
   return (
-    <div className="field">
-      <label>{label}</label>
-      <div className="big">
-        <input
-          inputMode="decimal"
-          placeholder="0.00"
-          value={text}
-          onChange={(event) => onText(event.target.value)}
-          aria-label={label}
-          aria-invalid={invalid}
-        />
-        <span className="tok">{token}</span>
-      </div>
-      <div className="mut small">
-        {invalid && <span className="bad">Not a valid amount: write it like 1500.50 or 1,500.50. </span>}
-        {/* A comma means thousands to some and decimals to others: say how it was read. */}
-        {amount !== undefined && text.includes(",") && <b>Read as {readBack(amount, decimals)} {token}. </b>}
-        {balance !== undefined && (
-          <>
-            {balanceLabel} {formatAmount(balance, decimals)}
-          </>
-        )}
-        {max !== undefined && max > 0n && (
-          <>
-            {" · "}
-            <button type="button" className="linkish" onClick={() => onText(toInputValue(max, decimals))}>
-              Max
-            </button>
-          </>
-        )}
-        {extra}
-      </div>
-    </div>
+    <p className="note" aria-live="polite">
+      {text !== "" && amount === undefined && <span className="bad">Not a valid amount: write it like 1500.50 or 1,500.50. </span>}
+      {/* A comma means thousands to some and decimals to others: say how it was read. */}
+      {amount !== undefined && text.includes(",") && <b>Read as {readBack(amount, decimals)} {token}. </b>}
+      {children}
+    </p>
+  );
+}
+
+/** A balance that fills the field when pressed. */
+export function Balance({ label = "Balance", value, decimals = TOKEN_DECIMALS, onMax }: { label?: string; value?: bigint; decimals?: number; onMax: (text: string) => void }) {
+  if (value === undefined) return null;
+  return (
+    <>
+      {label} {formatAmount(value, decimals)}
+      {value > 0n && (
+        <>
+          {" · "}
+          <button type="button" className="linkish" onClick={() => onMax(toInputValue(value, decimals))}>
+            Max
+          </button>
+        </>
+      )}
+    </>
   );
 }
 
 /** Asks the visitor to start a demo account or connect a wallet. */
-export function ConnectCard({ purpose }: { purpose: string }) {
+export function Connect() {
   const { connectDemo, connectWallet, connecting } = useApp();
   return (
-    <div className="card">
-      <h2>Connect to {purpose}</h2>
-      <p className="mut">
-        Everything runs on Stellar testnet. The quickest way is a demo account: a throwaway testnet key kept in this browser,
-        funded by Friendbot. No wallet or extension needed.
-      </p>
+    <>
       <div className="actions">
-        <button className="btn" disabled={connecting} onClick={() => void connectDemo()}>
-          Start with a demo account
+        <button className="btn full" disabled={connecting} onClick={() => void connectDemo()}>
+          {connecting ? "Creating the account" : "Start with a demo account"}
         </button>
-        <button className="btn ghost" disabled={connecting} onClick={() => void connectWallet()}>
+        <button className="linkish" disabled={connecting} onClick={() => void connectWallet()}>
           Connect a wallet
         </button>
       </div>
-      <div className="note">Wallets: Freighter, xBull, Lobstr, Albedo, Hana, Rabet and more, through Stellar Wallets Kit. Set your wallet to Testnet.</div>
-    </div>
+      <p className="note">
+        A demo account is a throwaway testnet key kept in this browser, funded by Friendbot. Nothing to install. Or use Freighter, xBull,
+        Lobstr, Albedo, Hana, Rabet and more, set to Testnet.
+      </p>
+    </>
   );
 }
 
@@ -176,8 +197,7 @@ export function RecentTxs() {
   const { txs, signer } = useApp();
   if (!signer || txs.length === 0) return null;
   return (
-    <div className="card">
-      <h2>Your transactions</h2>
+    <Part title="Your transactions" note="Sent from this browser. Each link opens a public explorer.">
       <table>
         <tbody>
           {txs.slice(0, 8).map((tx) => (
@@ -191,6 +211,6 @@ export function RecentTxs() {
           ))}
         </tbody>
       </table>
-    </div>
+    </Part>
   );
 }

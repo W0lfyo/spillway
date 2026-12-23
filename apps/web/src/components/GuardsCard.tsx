@@ -6,7 +6,7 @@ import { guardReadings, type Reading } from "../lib/guards.ts";
 import { useApp } from "../state/app.tsx";
 import { issuerOf } from "../stellar/clients.ts";
 import type { AccountState, VaultState } from "../stellar/reads.ts";
-import { Check, type CheckState, Sim } from "./ui.tsx";
+import { Check, type CheckState, Part, Sim } from "./ui.tsx";
 
 const state = ({ ok }: Reading): CheckState => (ok === undefined ? "unknown" : ok ? "ok" : "bad");
 
@@ -29,8 +29,7 @@ export function GuardsCard({ vault, account }: { vault?: VaultState; account?: A
     vault?.referenceFeed === null ? "warn" : navGap.ok === undefined ? "unknown" : navGap.ok && referenceAge.ok ? "ok" : "bad";
 
   return (
-    <div className="card">
-      <h2>Eligibility and guards</h2>
+    <Part title="What the vault checks first" note="One red line and the contract refuses the sale. These are its own values, read from testnet.">
       {signer && <Approval fund={fund} approved={account?.approved} holds={(account?.fundShares ?? 0n) > 0n} />}
       <Check state={ageState(navAge)}>
         {fund.kind === "spiko" ? "Spiko's own NAV, from its feed on Arbitrum One: copied to testnet" : "NAV fresh: published"} {ago(navAge)} (
@@ -69,7 +68,7 @@ export function GuardsCard({ vault, account }: { vault?: VaultState; account?: A
       <Check state={vault?.paused === undefined ? "unknown" : vault.paused ? "bad" : "ok"}>
         {vault?.paused ? "Exits are paused by the guardian" : "Vault not paused"}
       </Check>
-    </div>
+    </Part>
   );
 }
 
@@ -89,7 +88,7 @@ function Approval({ fund, approved, holds }: { fund: Fund; approved?: boolean; h
       {approved === false && fund.kind === "sep57" && signer && (
         <div>
           <button
-            className="btn ghost small"
+            className="pill"
             disabled={sending}
             onClick={() => void send("Verify me (simulated KYC)", (c) => issuerOf(c, "sep57").selfVerify(signer.address))}
           >
