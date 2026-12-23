@@ -8,6 +8,20 @@ The dOVN vault and desk of the long-lived deployment run the builds kept in [`de
 
 **Names of the runs.** Until 2026-12-22 the demo on eurSAFO's bytecode was `npm run demo:spiko`, the SEP-57 run was `npm run demo` and the classic-asset run was `npm run demo:classic`. They are now `npm run demo`, `npm run check:sep57` and `npm run check:classic`. The records below keep the names of their day.
 
+## The contracts in use today
+
+| Contract | ID | Build |
+|---|---|---|
+| `spillway-vault` for dEON (eurSAFO's bytecode and NAV; the web app opens on it) | [`CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ`](https://stellar.expert/explorer/testnet/contract/CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ) | [current](../deployments/wasm) |
+| `fund-pay` for dEON (pays suppliers through that vault) | [`CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR`](https://stellar.expert/explorer/testnet/contract/CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR) | current |
+| `spiko-adapter` for dEON | [`CCWBJY32I2SZ73U4GX2YHQT5ZW47LFF6QFIHBUMFCFF5YDKNPZEXSW5D`](https://stellar.expert/explorer/testnet/contract/CCWBJY32I2SZ73U4GX2YHQT5ZW47LFF6QFIHBUMFCFF5YDKNPZEXSW5D) | current |
+| `spillway-vault` for dOVN (SEP-57 token; second fund of the web app) | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) | [`wasm/v1`](../deployments/wasm/v1) |
+| `spillway-vault` for dGOV (classic asset; not in the web app) | [`CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU`](https://stellar.expert/explorer/testnet/contract/CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU) | [`wasm/v2`](../deployments/wasm/v2) |
+
+The dOVN and dGOV vaults do not have the three improvements of [decision 0010](decisions/0010-fee-release-redemption-size-weekends.md). All IDs, the simulated contracts included: [`deployments/testnet.json`](../deployments/testnet.json).
+
+The two payments filmed for the README, on the published web app on 2026-12-23: [`376dcc51…`](https://stellar.expert/explorer/testnet/tx/376dcc511393ca2827e5b547b2d4c39695199bd6a381d4ac4bf159d97c111a7a) (light version) and [`2ec47594…`](https://stellar.expert/explorer/testnet/tx/2ec475944b42bece06e4289bf937bc170e24d7fded62caa4e5d5fc67b7788150) (dark version), 500 ctEUR each.
+
 ## Testnet: new dEON vault with the corrected adapter (2026-12-22, 22:02 UTC)
 
 `npm run deploy`, run again after the correction of [decision 0011](decisions/0011-spiko-adapter.md). The vault and the simulated operator name the adapter when they are created, and `fund-pay` names the vault, so all four are new. The fund `dEON`, its roles and redemption contracts, ctEUR, the faucet and the two NAV feeds are those of the [first deployment](#testnet-long-lived-spiko-type-deployment-2026-12-22), and the dOVN and dGOV vaults did not change. The vault and `fund-pay` run the same builds as before.

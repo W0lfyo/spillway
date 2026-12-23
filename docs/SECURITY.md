@@ -1,6 +1,6 @@
 # Security model
 
-Spillway is a hackathon project on Stellar **testnet**. It has not been audited. This document lists what the vault protects, the assumptions it makes, how it is tested, and its known limits.
+Spillway is a hackathon project on Stellar **testnet**. It has not been audited, and Spiko has not reviewed it. This document lists what the vault protects, the assumptions it makes, how it is tested, and its known limits.
 
 ## What the vault holds
 

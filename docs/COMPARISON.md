@@ -1,0 +1,36 @@
+# Similar projects
+
+Buying fund shares early and redeeming them later is not new. This page lists the projects we found that do it or answer the same need, what Spillway takes from the common idea, and what we did not find elsewhere.
+
+**How we looked.** Keyword searches of the public repositories that mention this hackathon, and web searches, on 22 December 2026. On 23 December we read again the README of every project of this hackathon in the table, and Octarine's. Others may be missing, and these projects keep changing.
+
+## What each one does
+
+| Project | What it does |
+|---|---|
+| [Afterhours](https://github.com/Dotman-Bei/afterhours), by Dotman-Bei (this hackathon) | The closest: LPs fund a desk the issuer authorizes. It buys at a guarded NAV minus 0.10% and refills through the issuer's redemption. On a mock fund; also run once with Circle's test USDC. |
+| [Sluice](https://github.com/rebelchain/sluice) (this hackathon) | An exit by auction: the discount grows from 0.5% to 8% until a buyer takes the shares. |
+| [Curb](https://github.com/0xdopewilly/curb) (this hackathon) | A pool buys at NAV minus 0.04 to 0.34%, more when the pool is busier, and anyone can run its redemptions. Built first to liquidate loans backed by fund shares. |
+| [ExitDesk](https://github.com/Des-works/exitdesk) (this hackathon) | A desk with its own allowlist buys at the lower of an oracle price and a DEX pool price. |
+| [Sameday](https://github.com/JafetCHVDev/sameday) (this hackathon) | No vault: buyers the issuer approved quote a discount, and the shares go straight to them. |
+| [Unqueue](https://github.com/useriousstuffs/unqueue) (this hackathon) | A receipt for shares waiting to be redeemed, which can be sold at a discount. |
+| [afterhours](https://github.com/phoenix-2203/afterhours), by phoenix-2203, and [Tenor](https://github.com/Cyberking99/tenor) (this hackathon) | A loan against the shares instead of a sale. |
+| [Ballast](https://github.com/DevTobis/ballast) | Loans, an exit desk and intraday credit for anchors and fintechs, with fund shares as collateral. |
+| [Octarine](https://communityfund.stellar.org/submissions/recbRpXosPJ3lhhgr) ([code](https://github.com/mystic-finance/Stellar-RFQ), testnet) | Quotes and curated pools, at an oracle price minus a daily rate. |
+| [Spiko's instant withdrawal](https://docs.spiko.io/documentation/account_management/deposits_withdrawals) | The issuer's own service: euro holders are paid at once, for free, up to €500,000 a day, into a bank account. What holders do with it is measured in [DEMAND.md](DEMAND.md). |
+| [Spiko's `InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit) | The issuer's own cash buffer, meant for Ethereum only according to its audit (November 2026). |
+| SWEEP, a fund on Stellar | Redeems in PYUSD [at any hour while its own cash lasts](https://digitalmoneytimes.com/2026/12/06/sweep-stellar-pyusd-redemption-terms/). |
+
+Also in this field: [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar) and [Upshift](https://docs.upshift.finance/vault-architecture/stellar-vaults) on Stellar; [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/) elsewhere.
+
+What each one charges is compared in [ECONOMICS.md](ECONOMICS.md#for-the-holder). At 0.20%, Spillway is not the cheapest.
+
+## What we did not find in them
+
+This is about their public documents and code, on the days above.
+
+- **The real contract code of a fund.** The vault buys, redeems and gets paid through the exact bytecode of eurSAFO's token, permission manager and redemption contract. They follow no shared standard, so a small [adapter](../contracts/spiko-adapter) translates ([decision 0011](decisions/0011-spiko-adapter.md)).
+- **Three kinds of fund share, one vault contract:** a token behind an adapter, a token of Stellar's standard for regulated assets (SEP-57), or a classic asset whose issuer approves each trustline ([decision 0009](decisions/0009-classic-regulated-assets.md)).
+- **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline (an account's opt-in to an asset) inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
+- **An exact payment out of fund shares, by selling them.** It is a twist on known parts: Tenor and phoenix-2203's afterhours answer the same need with a loan, and Ballast and Octarine can send a sale's proceeds to another address ([decision 0012](decisions/0012-pay-from-the-fund.md)).
+- **Exits for a custodian's client.** The holder can be a muxed address (`M…` or, since Protocol 30, `W…`, [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)): the payment and the event carry the client's ID ([decision 0007](decisions/0007-custodial-payouts-and-second-nav-source.md)).

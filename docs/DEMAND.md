@@ -82,9 +82,11 @@ On the four business days seen in full, the eurSAFO shares issued the same day c
 ## What these numbers do not show
 
 - **That holders would pay 0.20%.** They use a service that costs about 1 basis point. RedStone, which sells such services, writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/).
-- **That they want stablecoins.** The fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets investors choose to be paid in USDC or EURC; we do not know how many do. Without a trustline, the accounts above are most likely paid in a bank account, or on another network.
+- **That they want stablecoins.** The fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets investors choose to be paid in USDC or EURC, an option the management company may suspend; we do not know how many do. Without a trustline, the accounts above are most likely paid in a bank account, or on another network.
 - **That every transfer counted as "started" is an instant withdrawal.** The command counts any transfer of shares from a holder to another account, redeemed later or not. On the evening of 22 December it also counted [one of €2,150,000](https://stellar.expert/explorer/public/tx/7d5a7d51a503fe5949dc27ebf9aa6d0a893507f32655bcc2e85123da5d5a8f9d), above the service's daily limit and not redeemed at that time. The 64% does not have this problem: it counts only the transfers followed by a redemption of the same amount.
 - **How long the holders of large amounts waited.** They place orders off chain. For the SAFO funds, Spiko gives a [3 pm Paris cut-off](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle/) and [access the next business day](https://docs.spiko.io/documentation/product_overview/smart_cash/funds/).
 - **A normal week.** This is one week, just before Christmas.
 
 No issuer, holder or liquidity provider has committed to using Spillway yet.
+
+What other projects offer for the same need: [COMPARISON.md](COMPARISON.md).
