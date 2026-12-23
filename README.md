@@ -17,7 +17,7 @@ Companies keep spare cash in money-market funds, where it earns interest. On Ste
 
 <a href="https://w0lfyo.github.io/spillway/#/pay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-try-dark.png"><img src="docs/readme/button-try-light.png" height="48" alt="Try it in your browser"></picture></a>&nbsp;&nbsp;<a href="#how-to-run"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-run-dark.png"><img src="docs/readme/button-run-light.png" height="48" alt="Run it with one command"></picture></a>
 
-It runs on Stellar's test network, with test money: two clicks, no wallet.
+It runs on Stellar's test network, with test money: two clicks, no wallet. [Watch the demo video](https://youtu.be/8JY78-kge-c) (2 min 49, with captions, no voice).
 
 <a href="https://w0lfyo.github.io/spillway/#/pay">
   <picture>
