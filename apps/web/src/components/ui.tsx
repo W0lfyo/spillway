@@ -1,5 +1,5 @@
 /** Small shared building blocks. */
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { explorer, TOKEN_DECIMALS } from "../config.ts";
 import { formatAmount, parseAmount, toInputValue } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
@@ -148,19 +148,26 @@ export function Balance({ label = "Balance", value, decimals = TOKEN_DECIMALS, o
 /** Asks the visitor to start a demo account or connect a wallet. */
 export function Connect() {
   const { connectDemo, connectWallet, connecting } = useApp();
+  // A visitor who picks a wallet is not creating an account.
+  const [demo, setDemo] = useState(false);
+  const creating = connecting && demo;
+  const start = (withDemo: boolean): void => {
+    setDemo(withDemo);
+    void (withDemo ? connectDemo() : connectWallet());
+  };
   return (
     <>
       <div className="actions">
-        <button className="btn full" disabled={connecting} aria-busy={connecting || undefined} onClick={() => void connectDemo()}>
-          {connecting ? "Creating the account" : "Start with a demo account"}
+        <button className="btn full" disabled={connecting} aria-busy={creating || undefined} onClick={() => start(true)}>
+          {creating ? "Creating the account" : "Start with a demo account"}
         </button>
-        <button className="linkish" disabled={connecting} onClick={() => void connectWallet()}>
+        <button className="linkish" disabled={connecting} onClick={() => start(false)}>
           Connect a wallet
         </button>
       </div>
       <p className="note">
-        A demo account is a throwaway testnet key kept in this browser, funded by Friendbot. Nothing to install. Or use Freighter, xBull,
-        Lobstr, Albedo, Hana, Rabet and more, set to Testnet.
+        A demo account is a throwaway testnet key kept in this browser, funded by Friendbot. Nothing to install. Or use Varial
+        (formerly Freighter), xBull, Lobstr, Albedo, Hana, Rabet and more, set to Testnet.
       </p>
     </>
   );
