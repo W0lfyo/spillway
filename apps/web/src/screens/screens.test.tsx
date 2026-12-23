@@ -281,6 +281,20 @@ describe("PayScreen", () => {
     expect(text(html)).toContain("Network fee, paid by the platform 0.0312 XLM");
     expect(html).toContain(`/tx/${receipt.hash}`);
   });
+  it("opens the gate with the receipt, not with the click", () => {
+    const phase = (html: string): string | undefined => /data-phase="(\w+)"/.exec(html)?.[1];
+    expect(phase(render(nobody))).toBe("idle");
+    expect(phase(render({ ...nobody, busy: "creating" }))).toBe("creating");
+    expect(phase(render(ready))).toBe("ready");
+    const sending = render({ ...ready, busy: "paying" });
+    expect(phase(sending)).toBe("sending");
+    expect(text(sending)).toContain("Waiting for the network");
+    expect(text(sending)).not.toMatch(/Paid|Invoice paid|received/);
+    // The order of a payment on its way cannot be changed.
+    expect(sending.match(/readOnly=""/g)).toHaveLength(3);
+    expect(phase(render({ ...ready, problem: "refused" }))).toBe("ready");
+    expect(phase(render({ ...ready, receipt }))).toBe("done");
+  });
   it("shows a refused second payment once, next to the receipt", () => {
     const html = render({ ...ready, receipt, problem: "already paid" });
     expect(html.match(/error-box/g)).toHaveLength(1);

@@ -16,7 +16,7 @@ export function FundLine({ route }: { route: Route }) {
           The Spillway vault is the product and runs for real on Stellar testnet.{" "}
           {fund.kind === "spiko" ? (
             <>
-              dEON is a simulated fund with no assets, not affiliated with Spiko: it runs the contract code of Spiko's eurSAFO at
+              dEON is a simulated fund of our own, with no assets. It runs the contract code of Spiko's eurSAFO at
               eurSAFO's official NAV, and a contract of ours plays its issuer. ctEUR is a test stablecoin.
             </>
           ) : (
