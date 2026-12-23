@@ -111,7 +111,7 @@ sequenceDiagram
   participant Y as fund-pay
   participant V as Vault
   participant S as Supplier
-  C->>P: signed pay(company, supplier, 500.00, max_shares, invoice hash)
+  C->>P: signed pay(company, supplier, 500.00, max_shares, reference)
   P->>Y: the same transaction, in a fee-bump that pays the network fee
   Y->>V: quote_exit(1), params: NAV and fee
   Note over Y: fewest shares that cover 500.00, invoice not paid yet
@@ -120,7 +120,7 @@ sequenceDiagram
   C-->>S: 500.00 exactly (covered by the company's signature)
 ```
 
-All of it is one transaction: if a step fails, nothing happened.
+All of it is one transaction: if a step fails, nothing happened. The reference is the SHA-256 of the supplier's address and the invoice number ([`invoice.ts`](../packages/contracts/src/invoice.ts)).
 
 ## The life of an exit
 

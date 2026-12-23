@@ -9,13 +9,15 @@
 
 [![CI](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml) [![Browser test](https://github.com/W0lfyo/spillway/actions/workflows/browser.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/browser.yml)
 
-Companies keep spare cash in money-market funds, where it earns interest. On Stellar, a payment network, shares of such funds are now tokens. But to spend that money, a company waits: the fund's issuer usually pays it back the next business day.
+Companies keep spare cash in money-market funds, where it earns interest. On Stellar, a payment network, shares of such funds are now tokens. To spend that money, a company has to get it back from the fund's issuer first.
 
-**Spillway pays the supplier now.** It is a vault that buys just enough of the company's shares, for a 0.20% fee, and sends the supplier the exact amount, all in one transaction. It is made for the payment platforms that keep companies' cash in these funds.
+**With eurSAFO, the largest of these funds, that is often instant already.** Its issuer, Spiko, [pays within minutes](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), free of charge, 24/7, up to €500,000 a day, into a bank account. In the week we measured, 64% of eurSAFO's redemptions had been paid that way, but only 21% of the money ([our reading](docs/DEMAND.md)).
+
+**Spillway is for the rest:** amounts above that limit, funds without such a service, and suppliers to pay in a stablecoin. There, the money usually comes the next business day. Spillway is a vault that buys just enough of the company's shares now, for a 0.20% fee, and sends the supplier the exact amount, all in one transaction. It is made for the payment platforms that keep companies' cash in these funds.
 
 <a href="https://w0lfyo.github.io/spillway/#/pay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-try-dark.png"><img src="docs/readme/button-try-light.png" height="48" alt="Try it in your browser"></picture></a>&nbsp;&nbsp;<a href="#how-to-run"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-run-dark.png"><img src="docs/readme/button-run-light.png" height="48" alt="Run it with one command"></picture></a>
 
-It runs on Stellar's test network, with test money: two clicks, no wallet. The demo video will be linked here.
+It runs on Stellar's test network, with test money: two clicks, no wallet.
 
 <a href="https://w0lfyo.github.io/spillway/#/pay">
   <picture>
@@ -62,7 +64,7 @@ The public vault buys at most 250,000 ctEUR of shares a day, from all visitors t
   <img src="docs/readme/how-light.webp" width="100%" alt="The company gives fund shares to the vault, and the supplier gets cash now. The vault gives the shares to the fund's issuer and gets cash the next business day. Liquidity providers put cash in the vault and earn the fee and the yield.">
 </picture>
 
-1. **The company pays.** It names a supplier, an amount and an invoice, and signs once. A small contract, `fund-pay`, finds the fewest shares that cover the amount, sells them to the vault and pays the supplier. An invoice is paid only once. The company needs no XLM, the coin that pays Stellar's fees: its platform pays them.
+1. **The company pays.** It names a supplier, an amount and an invoice, and signs once. A small contract, `fund-pay`, finds the fewest shares that cover the amount, sells them to the vault and pays the supplier. The same invoice number is paid only once per supplier address. The company needs no XLM, the coin that pays Stellar's fees: its platform pays them.
 2. **The vault checks, then buys.** Only wallets approved by the fund's issuer may own its shares, so the vault asks the fund itself whether the seller is approved. It also checks the fund's official price per share (its NAV, net asset value): recent, no sudden jump, confirmed by a second source. Each sale, holder and day has a cap.
 3. **The issuer pays the vault back.** The vault is one more approved holder. It redeems the shares on the normal schedule, the next business day (T+1). Anyone can trigger this step, and the money can only go to the vault.
 4. **Liquidity providers (LPs) earn the difference.** Their stablecoins, tokens worth one euro or one dollar, fund the vault. They receive the 0.20% fee, plus the fund's yield while the shares wait.
@@ -98,7 +100,7 @@ The public vault buys at most 250,000 ctEUR of shares a day, from all visitors t
 Buying shares early and redeeming them later is not new. In the public documents and code of the projects we read, we did not find:
 
 - **A real fund's own contract code.** Our vault buys, redeems and gets paid through the exact bytecode (compiled code) of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are).
-- **A sale that pays an invoice at its exact amount.** Others lend against the shares, or sell a number of shares you choose.
+- **A sale of fund shares that pays an invoice at its exact amount.** Others lend against the shares, or sell a number of shares you choose.
 - **One vault contract for three kinds of fund share,** including Stellar's standard for regulated assets (SEP-57) and its classic assets.
 - **A payout in a stablecoin the holder never held,** with one signature: the vault opens the account's access to it during the sale.
 
@@ -158,6 +160,7 @@ Tests on random operations check that LPs lose what the shares lose and nothing 
 ## Limits, and what a real deployment needs
 
 - **The issuer's agreement.** Spillway is not connected to any real fund. For eurSAFO, Spiko would have to approve the vault and its adapter as holders.
+- **The payer has to check the supplier's address.** The same invoice sent with another address counts as a new one, and [could be paid twice](docs/SECURITY.md#known-limits).
 - **LPs carry the fund's risk.** If the fund loses value or the issuer does not pay, they lose. Spiko's prospectus also allows a NAV lowered by up to 0.50% on days of heavy redemptions, which [can cost LPs more than the fee](docs/ECONOMICS.md#swing-pricing-more-than-the-fee).
 - **The admin has to be trusted today.** One key of ours sets the risk limits without delay and controls the simulated prices. A real deployment needs several signers or a delay, and a second price source run by someone else.
 - **Also missing:** an audit, licences, and a real stablecoin such as USDC or EURC.
