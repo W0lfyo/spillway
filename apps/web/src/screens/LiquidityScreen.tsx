@@ -136,6 +136,7 @@ function LiquidityForm() {
       ]}
     >
       <div>
+        <h1 className="unseen">Earn as a liquidity provider</h1>
         <div className="seg" role="tablist" aria-label="Deposit or withdraw">
           {(["deposit", "withdraw"] as const).map((name) => (
             <button

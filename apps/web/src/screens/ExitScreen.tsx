@@ -97,6 +97,7 @@ export function ExitScreen() {
         ]}
       >
         <div>
+          <h1 className="unseen">Sell fund shares</h1>
           {phase === "done" && sale ? (
             <div className="sentence">
               <div>

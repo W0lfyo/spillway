@@ -88,6 +88,9 @@ h1 { font-size: clamp(38px, min(5.7vw, 10.5svh), 124px); font-weight: 600; lette
 .setup .check { padding: 0; font-size: 15px; }
 h3 { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
 
+/* The title of a page that opens with a sentence, for screen readers. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* A form written as a sentence. */
 .sentence { font-size: clamp(30px, min(4.3vw, 7.2svh), 84px); font-weight: 600; letter-spacing: -.055em; line-height: 1.16; margin-left: -.03em; }
 .sentence > div { display: flex; align-items: baseline; gap: .24em; white-space: nowrap; }
@@ -208,6 +211,10 @@ footer.bottom { display: flex; justify-content: space-between; flex-wrap: wrap; 
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 980px) {
+  .air { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .stage.action .air { min-height: 0; }
+  h1 { font-size: clamp(38px, 8.6vw, 84px); }
+  .sentence { font-size: clamp(30px, 6.6vw, 64px); }
   .part { grid-template-columns: minmax(0, 1fr); }
   .part > header p { max-width: 62ch; }
 }
@@ -221,8 +228,6 @@ footer.bottom { display: flex; justify-content: space-between; flex-wrap: wrap; 
   .account { order: 9; flex: 1 1 100%; }
   .menu { left: 0; right: auto; }
   .stage { min-height: max(620px, calc(100svh - 60px)); }
-  .air { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .stage.action .air { min-height: 0; }
   h1 { font-size: 10.6vw; }
   .say > p { margin-bottom: 14px; }
   .sentence { font-size: clamp(23px, 7.3vw, 52px); }

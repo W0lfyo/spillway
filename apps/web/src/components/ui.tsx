@@ -151,7 +151,7 @@ export function Connect() {
   return (
     <>
       <div className="actions">
-        <button className="btn full" disabled={connecting} onClick={() => void connectDemo()}>
+        <button className="btn full" disabled={connecting} aria-busy={connecting || undefined} onClick={() => void connectDemo()}>
           {connecting ? "Creating the account" : "Start with a demo account"}
         </button>
         <button className="linkish" disabled={connecting} onClick={() => void connectWallet()}>

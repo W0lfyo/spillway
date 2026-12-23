@@ -60,6 +60,7 @@ export function PayScreen() {
         ]}
       >
         <div>
+          <h1 className="unseen">Pay an invoice from your fund</h1>
           <div className="sentence">
             <div>
               {verb} <AmountBlank label="Your supplier receives exactly" text={text} onText={setText} readOnly={written} /> {DEON.cash}
