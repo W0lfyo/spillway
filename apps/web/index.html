@@ -6,6 +6,11 @@
     <meta name="description" content="Spillway: pay an invoice straight from a tokenized fund on Stellar, or sell your fund shares at once (testnet demo)." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Spillway: pay from a tokenized fund, or leave it at once</title>
+    <script>
+      // Before the first picture: the visitor's choice, or the theme of their computer.
+      if ((localStorage.getItem("spillway:theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark")
+        document.documentElement.classList.add("dark");
+    </script>
   </head>
   <body>
     <div id="root"></div>

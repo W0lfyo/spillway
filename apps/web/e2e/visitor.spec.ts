@@ -87,6 +87,42 @@ test("the account menu closes when the visitor changes page", async ({ page }) =
   await expect(account).toHaveAttribute("aria-expanded", "false");
 });
 
+test("the theme button changes the whole page at once, the liquid at rest included", async ({ page }) => {
+  const errors = pageErrors(page);
+  /** How bright the page is on screen, from 0 to 255, in the empty right side of the picture. */
+  const brightness = async (): Promise<number> => {
+    const png = (await page.screenshot({ clip: { x: 1100, y: 330, width: 20, height: 20 } })).toString("base64");
+    return page.evaluate(async (data) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const canvas = document.createElement("canvas").getContext("2d");
+      canvas?.drawImage(picture, 0, 0);
+      return canvas?.getImageData(10, 10, 1, 1).data[1] ?? -1;
+    }, png);
+  };
+  const button = page.getByRole("button", { name: "Toggle dark mode" });
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("#/exit?fund=deon");
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  // Long enough for the liquid to come to rest: nothing draws it any more.
+  await page.waitForTimeout(6_000);
+  expect(await brightness()).toBeGreaterThan(240);
+  await button.click();
+  expect(await brightness()).toBeLessThan(30);
+  await button.click();
+  expect(await brightness()).toBeGreaterThan(240);
+
+  // The first visit follows the computer, then the visitor's choice wins.
+  await page.evaluate(() => localStorage.removeItem("spillway:theme"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await button.click();
+  await page.reload();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  expect(errors).toEqual([]);
+});
+
 for (const screen of ["home", "exit", "pay", "lp", "vault"]) {
   test(`the ${screen} screen fits a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });

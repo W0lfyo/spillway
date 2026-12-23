@@ -68,7 +68,12 @@ function ThemeButton() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const toggle = (): void => {
     const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
+    const root = document.documentElement;
+    // Every colour changes at once: a text that fades is unreadable on a background that does not.
+    root.classList.add("switching");
+    root.classList.toggle("dark", next);
+    root.getBoundingClientRect();
+    root.classList.remove("switching");
     localStorage.setItem("spillway:theme", next ? "dark" : "light");
     setDark(next);
   };

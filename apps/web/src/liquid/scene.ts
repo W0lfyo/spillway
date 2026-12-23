@@ -102,8 +102,8 @@ class Scene {
     window.addEventListener("pointermove", this.onPointerMove);
     window.addEventListener("pointerdown", this.onPointerDown);
     window.addEventListener("pointerup", this.onPointerUp);
-    // The still picture is drawn again when the theme changes: the moving one is drawn all the time.
-    new MutationObserver(() => this.still && this.paint()).observe(document.documentElement, { attributeFilter: ["class"] });
+    // The theme changes the colours of a picture that nothing else draws again: a still one, or a liquid at rest.
+    new MutationObserver(() => this.stage && this.fontReady && this.paint()).observe(document.documentElement, { attributeFilter: ["class"] });
     new ResizeObserver(this.refit).observe(document.body);
     void document.fonts.load(`600 200px ${FONT}`).finally(() => {
       this.fontReady = true;

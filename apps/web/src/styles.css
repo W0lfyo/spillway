@@ -66,6 +66,7 @@ header.top { position: relative; z-index: 5; display: flex; align-items: center;
 .net { font-size: 14px; color: var(--mut); }
 .theme { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; }
 .theme svg { width: 20px; height: 20px; }
+.theme[aria-pressed="true"] svg { transform: rotate(180deg); }
 .menu { position: absolute; right: 0; top: calc(100% + 10px); width: min(340px, calc(100vw - 2 * var(--pad))); padding: 16px 18px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 50px rgba(4, 19, 12, .16); font-size: 15px; }
 .menu .address { display: block; word-break: break-all; margin: 8px 0; }
 
@@ -140,6 +141,7 @@ h3 { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
 .stage[data-phase="done"], body:has(.stage[data-phase="done"]) header.top { --ink: #04130c; --mut: #0a3322; --line: #04130c40; --bg: #fff; --good: #04130c; --bad: #7a1208; color: var(--ink); }
 .stage, .stage * , header.top, header.top * { transition-property: color, transform; transition-duration: .35s; }
 .stage[data-phase="done"], body:has(.stage[data-phase="done"]) header.top { transition-delay: .4s; }
+:root.switching, :root.switching * { transition: none !important; }
 .receipt { outline: 0; }
 .receipt h2 { font-size: clamp(26px, 2.4vw, 38px); }
 .receipt p b { font-weight: 650; font-variant-numeric: tabular-nums; }
