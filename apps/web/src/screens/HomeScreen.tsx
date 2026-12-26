@@ -161,6 +161,7 @@ export function HomeScreen() {
         <Stat
           label="of tokenized real-world assets on Stellar have no on-chain market"
           value="83%"
+          share={83}
           sub={
             <a href={REDSTONE_URL} target="_blank" rel="noreferrer">
               RedStone, Oct 2026 ↗

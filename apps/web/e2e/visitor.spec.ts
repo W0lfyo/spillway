@@ -36,9 +36,15 @@ test("a company without XLM pays an invoice out of its fund shares, once", async
 
   await page.getByRole("button", { name: /^Create the demo company/ }).click();
   await page.getByLabel("Your supplier receives exactly").fill("123.45");
+  // The whole page is green once the network confirmed, never before.
+  const green = "rgb(61, 220, 151)";
+  await expect(page.locator("body")).not.toHaveCSS("background-color", green);
   await page.getByRole("button", { name: "Pay 123.45 ctEUR" }).click();
+  await expect(page.locator(".stage")).toHaveAttribute("data-phase", "sending");
+  await expect(page.locator("body")).not.toHaveCSS("background-color", green);
   const receipt = page.getByRole("status").filter({ hasText: "Invoice paid" });
   await expect(receipt).toContainText("123.45 ctEUR");
+  await expect(page.locator("body")).toHaveCSS("background-color", green);
   await expect(receipt.getByRole("link")).toHaveAttribute("href", /\/explorer\/testnet\/tx\/[0-9a-f]{64}$/);
 
   // Read back from the network: the exact amount arrived, and the company still has no XLM.

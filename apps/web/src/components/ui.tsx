@@ -1,5 +1,5 @@
 /** Small shared building blocks. */
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { explorer, TOKEN_DECIMALS } from "../config.ts";
 import { formatAmount, parseAmount, toInputValue } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
@@ -22,10 +22,19 @@ export function Amount({ value, decimals = TOKEN_DECIMALS, digits = 2 }: { value
   return <>{value === undefined ? "–" : formatAmount(value, decimals, digits)}</>;
 }
 
-/** One large figure, what it is and where it comes from. */
-export function Stat({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
+interface StatProps {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  /** For a share of a whole, in percent: its box is larger, and filled up to there. */
+  share?: number;
+}
+
+/** One figure in its box, what it is and where it comes from. */
+export function Stat({ label, value, sub, share }: StatProps) {
+  const filled = share !== undefined && ({ "--share": `${share}%` } as CSSProperties);
   return (
-    <div className="stat">
+    <div className={filled ? "stat share" : "stat"} style={filled || undefined}>
       <div className="k">{label}</div>
       <div className="v">{value}</div>
       {sub !== undefined && <div className="s">{sub}</div>}
