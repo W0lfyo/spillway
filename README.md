@@ -28,7 +28,7 @@ Or [try to cheat the vault](https://w0lfyo.github.io/spillway/#/cheat): four att
   </picture>
 </a>
 
-<sub>Real payments of 500 test dollars on Stellar's test network, filmed at real speed: [transaction in the light version](https://stellar.expert/explorer/testnet/tx/2ea23a93c1d1ce798af5ff79e18289fa83c2c4083014eb03046adb1a6011a804), [in the dark one](https://stellar.expert/explorer/testnet/tx/636b4bb77032f251273e4293b8ac97f6f6ef859f721841bc7d9a8f256f068222).</sub>
+<sub>Real payments of 500 test dollars on Stellar's test network, filmed at real speed: [transaction in the light version](https://stellar.expert/explorer/testnet/tx/e3250cdcacec83bd9cd3e69b19196b9308cc47306e399b4ccd91974f23aded29), [in the dark one](https://stellar.expert/explorer/testnet/tx/321198fb469917ddab6fbc50ad5d5c0cad6631b7d1f72325cb2d7bb3159b66ed).</sub>
 
 > **This is a testnet demo**, built for the Stellar Hacks: Full Orbit hackathon in December 2026. The vault is real; the fund is our own copy, with no assets. It runs the contract code of SAFO, a fund issued by Spiko, but **we are not affiliated with Spiko**. Nothing here has been audited.
 
@@ -62,11 +62,11 @@ The public vault buys at most 500,000 ctUSD of shares a day, from all visitors t
 3. **The issuer pays the vault back.** The vault is one more approved holder, and redeems on the normal schedule, the next business day. Anyone can trigger it; the money can only go to the vault.
 4. **Liquidity providers earn the difference:** the fee, and the fund's yield while the shares wait.
 
-**Where the price comes from.** Chainlink writes SAFO's official price (its NAV, net asset value) on Ethereum. On Stellar, where it opened in October, it publishes [ten prices](https://docs.chain.link/data-feeds/price-feeds/addresses?network=stellar) and not this one (29 December). Our contract [`proven-nav`](contracts/proven-nav) takes it from anyone who brings the proof: at least 342 of the 512 validators in office signed a block, and that block leads, hash by hash, to Chainlink's own storage. Change one digit and the hashes no longer match. This proves that Chainlink wrote the price, not that the price is right ([what it trusts, and when it ends](docs/decisions/0013-proven-nav.md)).
+**Where the price comes from.** Chainlink writes SAFO's official price (its NAV, net asset value) on Ethereum. On Stellar, where it opened in October, it publishes [ten prices](https://docs.chain.link/files/json/feeds-stellar-mainnet.json) and not this one (29 December). Our contract [`proven-nav`](contracts/proven-nav) takes it from anyone who brings the proof: at least 342 of the 512 validators in office signed a block, and that block leads, hash by hash, to Chainlink's own storage. Change one digit and the hashes no longer match. This proves that Chainlink wrote the price, not that the price is right ([what it trusts, and what stops it](docs/decisions/0013-proven-nav.md)).
 
 ## Who it is for
 
-**Payment platforms that place their clients' cash in these funds.** [Fipto](https://capitalpioneer.co.uk/news/fipto-and-spiko-bring-fund-yield-to-stablecoin-balances) does, with Spiko, and gets the money back "within one to two business days" (a public example, not a client of ours). A platform can add the payment with [one short file](examples/pay-invoice.ts), which `npm run judge` runs: [integration guide](docs/INTEGRATION.md).
+**Payment platforms that place their clients' cash in these funds.** [Fipto](https://capitalpioneer.co.uk/news/fipto-and-spiko-bring-fund-yield-to-stablecoin-balances) offers three of Spiko's funds to its business clients, one of them in dollars. Each client owns its shares, and the money comes back "within one to two business days" (a public example, not a client of ours). A platform can add the payment with [one short file](examples/pay-invoice.ts), which `npm run judge` runs: [integration guide](docs/INTEGRATION.md).
 
 **Dollar holders wait; euro holders often do not.** Spiko pays euro holders [at once and for free](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), up to €500,000 a day, into a bank account. In the two weeks we read on Stellar's main network, that was, by our reading of the transfers, the case for 64% and 70% of the redemptions of eurSAFO, the largest fund, and for almost none of SAFO's, its dollar twin: 1 of about 150. From 24 to 27 December, the issuer executed no redemption at all ([method and data](docs/DEMAND.md)).
 
@@ -83,7 +83,7 @@ The public vault buys at most 500,000 ctUSD of shares a day, from all visitors t
 
 Buying shares early and redeeming them later is not new. Spiko itself has [`InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit), a contract with the same mechanism, meant for Ethereum according to its audit. In this hackathon, [Afterhours](https://github.com/Dotman-Bei/afterhours) is the closest, and [Snipbond](https://github.com/SannyDermawan/Snipbond) pays exact amounts from bonds that trade on an open exchange. In the public documents and code we read, we did not find:
 
-- **A fund's price proven from Ethereum, on Stellar.** Checking the signatures of Ethereum's validators there is not ours alone: [Şahit](https://github.com/rbeyzas/sahit) does it to release an escrow.
+- **A fund's price proven from Ethereum, on Stellar.** The technique is not ours alone: [Şahit](https://github.com/rbeyzas/sahit) proves payments made on Ethereum to release an escrow, and its contract can prove other facts of Ethereum too.
 - **A real fund's own contract code.** The vault buys, redeems and gets paid through the exact bytecode SAFO and eurSAFO run on the main network. `npm run judge` compares them.
 - **An exact invoice paid from shares that have no market,** once per supplier and invoice number.
 - **One vault contract for three kinds of fund share,** Stellar's standard for regulated assets (SEP-57) and its classic assets included.
@@ -108,18 +108,18 @@ Testnet, 29 December 2026, from one run of `npm run demo`. Every contract and tr
 
 | What it shows | Transaction |
 |---|---|
-| The price contract accepts SAFO's price, 1.033611, signed by 506 of 512 validators | [`e24a4048…`](https://stellar.expert/explorer/testnet/tx/e24a4048b7b1169efa4ed00a8ace604f71e8fc0862c387ff71678bfe4d7e8e98) |
-| The vault's admin role is given up | [`2f457281…`](https://stellar.expert/explorer/testnet/tx/2f457281e4115c8b80d7bbe29bab4fd5f63f7f7f72f327f97bf51ea79731df0d) |
-| A company with 0 XLM pays a supplier **exactly 500 ctUSD** from its fund shares, with one signature | [`c095fbdd…`](https://stellar.expert/explorer/testnet/tx/c095fbdd032efa66e6b1fb0e9ffea52da4e0138c2cdaf01fb9791053e3ce0f73) |
-| One transaction sells 5,000 dSOFR, opens the holder's access to the stablecoin and pays 5,165.47 ctUSD into it | [`c8be811d…`](https://stellar.expert/explorer/testnet/tx/c8be811de15d6f703ebf2e6f2e4b5f926ea1d309dfa6eca4dc056d490ca4e1ec) |
-| A sale is **refused**: the issuer no longer approves the holder | [`5965df0d…`](https://stellar.expert/explorer/testnet/tx/5965df0d226e009e7adefaea5951976f11770c4bef2ba0333e53971097351355) |
-| The vault redeems through the fund's own code: [sent](https://stellar.expert/explorer/testnet/tx/43be675964535d5977c85ca1050ba6a1765fa1bd3b3852c6222eb7b911d8bf18), [burned](https://stellar.expert/explorer/testnet/tx/b84913c4c701ec3fb42d99c9aecb8f1f834c1b7965bddc770c62249a96489ffe), [paid](https://stellar.expert/explorer/testnet/tx/c643fce2170a780bc3587c942291a924f0fe303e9994ea747dba8b91b3f93d86), collected | [`c425d9ae…`](https://stellar.expert/explorer/testnet/tx/c425d9aea42290a76db56c29bf9e1c09a9432484462b07e87182f4da7f69fee3) |
+| The price contract accepts SAFO's price, 1.033611, signed by 505 of 512 validators | [`71dbc45c…`](https://stellar.expert/explorer/testnet/tx/71dbc45cee4e15931e0513cf8a4d12a3562baf9f68972b3ce40f4ab4a6cf0ce4) |
+| The vault's admin role is given up | [`8530a444…`](https://stellar.expert/explorer/testnet/tx/8530a444c4d28f1bdf258dcf82b200d7e79b903e643050e78f8435675c466c96) |
+| A company with 0 XLM pays a supplier **exactly 500 ctUSD** from its fund shares, with one signature | [`47a1353b…`](https://stellar.expert/explorer/testnet/tx/47a1353b9a5f4edb406b1cdb4dda7646ee1729d2c780983edef7a2f410975f47) |
+| One transaction sells 5,000 dSOFR, opens the holder's access to the stablecoin and pays 5,165.47 ctUSD into it | [`d2451e2c…`](https://stellar.expert/explorer/testnet/tx/d2451e2cb4f05b5015b619f368945c411868a8f30588a5c0bbbf5259586989ce) |
+| A sale is **refused**: the issuer no longer approves the holder | [`89a7d057…`](https://stellar.expert/explorer/testnet/tx/89a7d0577ca973180c4e1175a7783cbd9b258ab257ebb94c6d55d7f9698442a5) |
+| The vault redeems through the fund's own code: [sent](https://stellar.expert/explorer/testnet/tx/9996e1e532e45ad4d3f58bfa02048670c87f75a87e416d38944edc7674893686), [burned](https://stellar.expert/explorer/testnet/tx/83ebe72cfea41df9457d953771e80f8353a9f78735dbcbe9ab656e32593f4cb3), [paid](https://stellar.expert/explorer/testnet/tx/c778eba558c14d3f943817227ce47858ae6b79a96907743583c658c293d5d2b3), collected | [`710b85a4…`](https://stellar.expert/explorer/testnet/tx/710b85a419c14e86c23fd069a13754ee71802fd3d6a8e23dcd4ee87567562681) |
 
 | Live contract | ID |
 |---|---|
-| Vault for dSOFR, used by the app | [`CC2FMPXFQX27MDLNRHNQ77QFCIM6ZDAL3H5CER7SU2AXMMPINF5ACVU7`](https://stellar.expert/explorer/testnet/contract/CC2FMPXFQX27MDLNRHNQ77QFCIM6ZDAL3H5CER7SU2AXMMPINF5ACVU7) |
-| Its price, proven from Ethereum | [`CBXPFMW7Z47UMRYWG7YBCJIO77INJ2NCKZOCEAC7N5OUEMU22RRNPZ5C`](https://stellar.expert/explorer/testnet/contract/CBXPFMW7Z47UMRYWG7YBCJIO77INJ2NCKZOCEAC7N5OUEMU22RRNPZ5C) |
-| Its supplier payments | [`CACLNGDMAPRCQJXJTHSU4NA55DHSBP7NIT33653DQVQT63UGVHE6RYQX`](https://stellar.expert/explorer/testnet/contract/CACLNGDMAPRCQJXJTHSU4NA55DHSBP7NIT33653DQVQT63UGVHE6RYQX) |
+| Vault for dSOFR, used by the app | [`CD2DEVHRDHHJVRBXRT6R5DFZ6AOKSU4LNRR6ON6365546EUXGBPUPGFF`](https://stellar.expert/explorer/testnet/contract/CD2DEVHRDHHJVRBXRT6R5DFZ6AOKSU4LNRR6ON6365546EUXGBPUPGFF) |
+| Its price, proven from Ethereum | [`CACH5TBH7VWDQZIK5WFVCTV4UHD5JZCPGMSWVTD4A5VZQPTDDDWMMGKD`](https://stellar.expert/explorer/testnet/contract/CACH5TBH7VWDQZIK5WFVCTV4UHD5JZCPGMSWVTD4A5VZQPTDDDWMMGKD) |
+| Its supplier payments | [`CB2EJ2UZNIALT57BNIZ55YTOOAAYJCFJJXOQKJARTTC5MFC6HOOR5EZG`](https://stellar.expert/explorer/testnet/contract/CB2EJ2UZNIALT57BNIZ55YTOOAAYJCFJJXOQKJARTTC5MFC6HOOR5EZG) |
 | Vaults for dEON, dOVN and dGOV | [Earlier builds](docs/DEPLOYMENTS.md#the-contracts-in-use-today), kept so that their history stays |
 
 ## Code, tests and security
@@ -127,16 +127,16 @@ Testnet, 29 December 2026, from one run of `npm run demo`. Every contract and tr
 The contracts are in Rust, on [OpenZeppelin's Stellar library](https://github.com/OpenZeppelin/stellar-contracts). The vault follows ERC-4626, the common standard for vaults, with a first-in, first-out queue for when its cash is away at the issuer.
 
 ```sh
-(cd contracts && cargo test)    # 249 tests, needs Rust
+(cd contracts && cargo test)    # 251 tests, needs Rust
 npm test                        # scripts and web app
 ```
 
-[CI](.github/workflows/ci.yml) runs them on every push, with fuzzing (random inputs), and rebuilds the contracts to compare them, byte for byte, with [`deployments/wasm`](deployments/wasm). Tests on random operations check that nobody can claim more than the vault owns, and that liquidity providers lose what the shares lose and nothing more, apart from the issuer's rounding. The price proof is tested on real blocks of Ethereum, and with each of its steps broken alone. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [all commands](AGENTS.md).
+[CI](.github/workflows/ci.yml) runs them on every push, with fuzzing (random inputs), and rebuilds the contracts to compare them, byte for byte, with [`deployments/wasm`](deployments/wasm). Tests on random operations check that nobody can claim more than the vault owns, and that liquidity providers lose what the shares lose and nothing more, apart from the issuer's rounding. The price proof is tested on real blocks of Ethereum, from before and after its next upgrade, and with each of its steps broken alone. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [all commands](AGENTS.md).
 
 ## Limits, and what a real deployment needs
 
 - **The issuer's agreement.** Spillway is not connected to any real fund. Spiko would have to approve the vault and its adapter as holders.
-- **The price proof ends on 26 January 2027,** when Ethereum's next upgrade moves the fields it reads. Seven working days after its last price the dollar vault stops buying. Liquidity providers can still leave, [with the cash the vault holds](docs/SECURITY.md#known-limits).
+- **The price proof stops at a later upgrade of Ethereum.** It is ready for the next one, on 26 January 2027: `npm run check:glamsterdam` tries it on Ethereum's test network, which already has it. The one after has no date yet. The dollar vault would then stop buying, seven working days after its last price; liquidity providers could still leave, [with the cash the vault holds](docs/SECURITY.md#known-limits).
 - **Nobody can repair the dollar vault.** That shows it works without us, and is too rigid for real money: a real vault needs several signers and a delay. The dEON vault still has one admin key, ours.
 - **Liquidity providers carry the fund's risk.** If the fund loses value or the issuer does not pay, they lose. A NAV lowered by up to 0.50% on a day of heavy redemptions [costs them more than the fee](docs/ECONOMICS.md#swing-pricing-more-than-the-fee).
 - **The payer has to check the supplier's address.** The same invoice sent with another address counts as a new one, and [could be paid twice](docs/SECURITY.md#known-limits).

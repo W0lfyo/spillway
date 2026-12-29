@@ -11,7 +11,7 @@ The price of a payment of 500 dollars, read from the live contract with the [Ste
 ```sh
 stellar contract invoke --network testnet --send no \
   --source-account GAZJFSIJGNY5TA3YITQ3QNUUYPPV26H5UO7NDMANTL3IU4RRGEX4OP2R \
-  --id CACLNGDMAPRCQJXJTHSU4NA55DHSBP7NIT33653DQVQT63UGVHE6RYQX \
+  --id CB2EJ2UZNIALT57BNIZ55YTOOAAYJCFJJXOQKJARTTC5MFC6HOOR5EZG \
   -- quote_pay --amount 5000000000
 ```
 
