@@ -186,7 +186,11 @@ export function deploySalt(key: string, wasmHash: string, args: Record<string, u
   return hash(Buffer.from(`spillway:v1:${key}:${wasmHash}:${stableJson(args)}`));
 }
 
-/** Deploys one contract unless the same one (same Wasm and arguments) exists. */
+/**
+ * Deploys one contract unless the same one (same Wasm and arguments) exists.
+ * `changing` gives the arguments that are different every day: the address
+ * does not depend on them, and they are read only when the contract is new.
+ */
 export async function deployContract(
   journal: Journal,
   deployer: Actor,
@@ -194,6 +198,7 @@ export async function deployContract(
   wasmHash: string,
   args: Record<string, unknown>,
   log: (line: string) => void,
+  changing: () => Promise<Record<string, unknown>> = () => Promise.resolve({}),
 ): Promise<string> {
   const salt = deploySalt(artifact.key, wasmHash, args);
   const id = contractIdFor(deployer.address, salt);
@@ -201,7 +206,7 @@ export async function deployContract(
     log(`    = ${artifact.label} already deployed: ${id}`);
     return id;
   }
-  const tx = await ContractClient.deploy(args, { ...deployer.options, wasmHash, salt });
+  const tx = await ContractClient.deploy({ ...args, ...(await changing()) }, { ...deployer.options, wasmHash, salt });
   const { result } = await send(journal, `deploy ${artifact.label} → ${id}`, tx);
   if (result.options.contractId !== id) {
     throw new Error(`${artifact.label}: deployed at ${result.options.contractId}, expected ${id}`);

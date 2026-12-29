@@ -1,6 +1,7 @@
-//! Shared fixture for a Spiko fund: a token whose holders and redemptions
+//! Shared fixtures for a Spiko fund: a token whose holders and redemptions
 //! follow Spiko's own interface, and a vault that reaches it through the
-//! `spiko-adapter`.
+//! `spiko-adapter`. [`SpikoEnv`] has two published NAV feeds, [`ProvenEnv`]
+//! one that is proven from (a small test copy of) Ethereum.
 //!
 //! The three issuer contracts below are **stand-ins written for these
 //! tests** from the public interface of Spiko's contracts
@@ -9,6 +10,10 @@
 
 use fund_pay::{FundPay, FundPayClient};
 use nav_oracle::{NavOracle, NavOracleClient};
+use proven_nav::{
+    mini::{MiniEthereum, MiniProof},
+    ProvenNav, ProvenNavClient, SLOTS_PER_PERIOD,
+};
 use sep40::Asset;
 use soroban_sdk::{
     symbol_short,
@@ -19,7 +24,7 @@ use spiko_adapter::{AdapterSettings, SpikoAdapter, SpikoAdapterClient, HOLDER_RO
 use spillway_vault::{SpillwayVault, SpillwayVaultClient, VaultParams};
 use test_usd::{TestUsd, TestUsdClient};
 
-use crate::{default_params, publish_navs, DAY, START};
+use crate::{default_params, publish_navs, DAY, ONE, START};
 
 pub use redemption::{Operation, Redemption, RedemptionClient};
 pub use roles::{Roles, RolesClient};
@@ -29,6 +34,8 @@ pub use token::{Token, TokenClient};
 pub const SHARE: i128 = 100_000;
 /// eurSAFO's official NAV on 2026-12-21, with the feeds' 7 decimals.
 pub const EURSAFO_NAV: i128 = 10_201_670;
+/// SAFO's official NAV on 2026-12-29, with Chainlink's 6 decimals.
+pub const SAFO_NAV: i128 = 1_033_611;
 /// Tolerance of the adapter for a payment below the shares' value: 0.50%.
 pub const SHORTFALL_BPS: u32 = 50;
 /// Role allowed to approve and remove holders.
@@ -274,28 +281,28 @@ pub mod redemption {
     }
 }
 
-/// A Spiko-like fund and a vault that serves it through the adapter.
-pub struct SpikoEnv {
+/// A Spiko-like fund and a vault that serves it through the adapter, on any
+/// NAV feed.
+pub struct SpikoFund {
     pub e: Env,
     /// The issuer's operator: executes, cancels and pays redemptions. Also
-    /// admin of our contracts and NAV publisher.
+    /// admin of our contracts.
     pub operator: Address,
     pub roles: RolesClient<'static>,
     pub fund: TokenClient<'static>,
     pub redemption: RedemptionClient<'static>,
     pub usd: TestUsdClient<'static>,
-    /// The fund's own NAV feed.
-    pub oracle: NavOracleClient<'static>,
-    /// A second, independent feed of the same NAV.
-    pub reference: NavOracleClient<'static>,
     pub adapter: SpikoAdapterClient<'static>,
     pub vault: SpillwayVaultClient<'static>,
 }
 
-impl SpikoEnv {
-    /// Deploys and wires everything, with all auths mocked, payment at T+1
-    /// and eurSAFO's NAV on both feeds.
-    pub fn new() -> Self {
+impl SpikoFund {
+    /// Deploys and wires everything, with all auths mocked and payment at
+    /// T+1. `oracle` deploys the NAV feed, given the operator and the fund.
+    pub fn new(
+        params: VaultParams,
+        oracle: impl FnOnce(&Env, &Address, &Address) -> Address,
+    ) -> Self {
         let e = Env::default();
         e.mock_all_auths();
         e.ledger().set_timestamp(START);
@@ -305,9 +312,7 @@ impl SpikoEnv {
         let fund_id = e.register(Token, (&roles_id, 5_u32));
         let redemption_id = e.register(Redemption, (&roles_id,));
         let usd_id = e.register(TestUsd, (&operator,));
-        let base = Asset::Other(symbol_short!("EUR"));
-        let oracle_id = e.register(NavOracle, (&operator, &operator, base.clone()));
-        let reference_id = e.register(NavOracle, (&operator, &operator, base));
+        let oracle_id = oracle(&e, &operator, &fund_id);
         let adapter_id = e.register(
             SpikoAdapter,
             (
@@ -322,7 +327,6 @@ impl SpikoEnv {
                 },
             ),
         );
-        let params: VaultParams = default_params();
         let vault_id = e.register(
             SpillwayVault,
             (
@@ -340,8 +344,6 @@ impl SpikoEnv {
             fund: TokenClient::new(&e, &fund_id),
             redemption: RedemptionClient::new(&e, &redemption_id),
             usd: TestUsdClient::new(&e, &usd_id),
-            oracle: NavOracleClient::new(&e, &oracle_id),
-            reference: NavOracleClient::new(&e, &reference_id),
             adapter: SpikoAdapterClient::new(&e, &adapter_id),
             vault: SpillwayVaultClient::new(&e, &vault_id),
             e,
@@ -356,8 +358,6 @@ impl SpikoEnv {
             env.approve(holder);
         }
         env.adapter.set_vault(&vault_id);
-        env.publish_both(EURSAFO_NAV);
-        env.vault.set_reference_feed(&Some(reference_id));
         env
     }
 
@@ -397,16 +397,6 @@ impl SpikoEnv {
     pub fn fund_pay(&self) -> FundPayClient<'static> {
         let id = self.e.register(FundPay, (&self.vault.address,));
         FundPayClient::new(&self.e, &id)
-    }
-
-    /// Publishes `nav` on both feeds.
-    pub fn publish_both(&self, nav: i128) {
-        publish_navs(
-            [&self.oracle, &self.reference],
-            &Asset::Stellar(self.fund.address.clone()),
-            nav,
-            &self.operator,
-        );
     }
 
     /// Moves ledger time forward by `seconds`.
@@ -449,14 +439,129 @@ impl SpikoEnv {
         self.adapter.request(&id).map_or(0, |r| r.shares)
     }
 
+    /// A key for `redeem` that the adapter would not use.
+    pub fn other_key(&self) -> String {
+        String::from_str(&self.e, "another holder's key")
+    }
+}
+
+/// A [`SpikoFund`] whose NAV is published on two feeds.
+pub struct SpikoEnv {
+    pub base: SpikoFund,
+    /// The fund's own NAV feed.
+    pub oracle: NavOracleClient<'static>,
+    /// A second, independent feed of the same NAV.
+    pub reference: NavOracleClient<'static>,
+}
+
+impl SpikoEnv {
+    /// The fund and its vault, with eurSAFO's NAV on both feeds.
+    pub fn new() -> Self {
+        let feed = |e: &Env, operator: &Address, _: &Address| {
+            let euro = Asset::Other(symbol_short!("EUR"));
+            e.register(NavOracle, (operator, operator, euro))
+        };
+        let base = SpikoFund::new(default_params(), feed);
+        let (e, vault) = (&base.e, &base.vault);
+        let reference_id = feed(e, &base.operator, &base.fund.address);
+        let env = Self {
+            oracle: NavOracleClient::new(e, &vault.config().oracle),
+            reference: NavOracleClient::new(e, &reference_id),
+            base,
+        };
+        env.publish_both(EURSAFO_NAV);
+        env.vault.set_reference_feed(&Some(reference_id));
+        env
+    }
+
+    /// Publishes `nav` on both feeds.
+    pub fn publish_both(&self, nav: i128) {
+        publish_navs(
+            [&self.oracle, &self.reference],
+            &Asset::Stellar(self.fund.address.clone()),
+            nav,
+            &self.operator,
+        );
+    }
+
     /// What `shares` are worth at `nav`, in stablecoin, rounded down.
     pub fn value(shares: i128, nav: i128) -> i128 {
         shares * nav / SHARE
     }
+}
 
-    /// A key for `redeem` that the adapter would not use.
-    pub fn other_key(&self) -> String {
-        String::from_str(&self.e, "another holder's key")
+impl core::ops::Deref for SpikoEnv {
+    type Target = SpikoFund;
+
+    fn deref(&self) -> &SpikoFund {
+        &self.base
+    }
+}
+
+/// The dollar fund: a [`SpikoFund`] whose NAV is proven from Ethereum.
+pub struct ProvenEnv {
+    pub base: SpikoFund,
+    pub ethereum: MiniEthereum,
+    pub feed: ProvenNavClient<'static>,
+}
+
+/// The committee the proven feed starts from.
+const FIRST_PERIOD: u64 = 500;
+
+impl ProvenEnv {
+    /// The fund and its vault, with the parameters of the dollar vault on
+    /// testnet and SAFO's NAV.
+    pub fn new() -> Self {
+        let mut ethereum = None;
+        let params = VaultParams {
+            fee_bps: 5,
+            max_nav_age: 7 * DAY,
+            max_exit_per_tx: 100_000 * ONE,
+            max_exit_per_holder_per_day: 200_000 * ONE,
+            max_exit_per_day: 500_000 * ONE,
+            ..default_params()
+        };
+        let base = SpikoFund::new(params, |e, _, fund| {
+            e.cost_estimate().budget().reset_unlimited();
+            let network = ethereum.insert(MiniEthereum::new(e));
+            let start = network.committee(FIRST_PERIOD);
+            e.register(ProvenNav, (network.config(fund), start))
+        });
+        let feed = ProvenNavClient::new(&base.e, &base.vault.config().oracle);
+        let env = Self {
+            ethereum: ethereum.expect("made with the feed"),
+            feed,
+            base,
+        };
+        env.bring(SAFO_NAV);
+        env
+    }
+
+    /// The proof that Chainlink wrote `nav` (6 decimals) now.
+    pub fn proof(&self, nav: i128) -> MiniProof {
+        let slot = FIRST_PERIOD * SLOTS_PER_PERIOD + 1_000;
+        let now = self.e.ledger().timestamp() as u32;
+        self.ethereum.prove(&self.ethereum.block(slot, nav, now))
+    }
+
+    /// Anyone brings the feed that proof.
+    pub fn bring(&self, nav: i128) {
+        let proof = self.proof(nav);
+        self.feed.update(&proof.block, &proof.price);
+    }
+}
+
+impl core::ops::Deref for ProvenEnv {
+    type Target = SpikoFund;
+
+    fn deref(&self) -> &SpikoFund {
+        &self.base
+    }
+}
+
+impl Default for ProvenEnv {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

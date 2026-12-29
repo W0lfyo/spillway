@@ -63,8 +63,9 @@ pub const DECIMALS: u32 = 7;
 pub const RESOLUTION: u32 = 86_400;
 /// Number of prices kept.
 pub const MAX_HISTORY: u32 = 30;
-/// Number of committees kept: the one in office, the next one and the last.
-pub const MAX_COMMITTEES: u32 = 3;
+/// Number of committees kept: the one in office and the next one. Older ones
+/// are forgotten, so that their keys no longer count.
+pub const MAX_COMMITTEES: u32 = 2;
 
 /// About 30 days of ledgers at 5 seconds per ledger.
 const TTL_EXTEND: u32 = 30 * 17_280;

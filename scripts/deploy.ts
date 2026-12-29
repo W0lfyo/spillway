@@ -11,7 +11,10 @@
  * - a third one for the simulated fund `dEON`, which runs the bytecode of
  *   Spiko's eurSAFO, priced at eurSAFO's official NAV. A contract plays the
  *   issuer's operator (`mock-operator`), and `fund-pay` pays suppliers out of
- *   its shares, through its vault. It runs the current builds.
+ *   its shares, through its vault. Pinned too (`deployments/wasm/v3`);
+ * - the dollar one, for the simulated fund `dSOFR`: the same bytecode, at
+ *   SAFO's official NAV, proven from Ethereum (`proven-nav`). Its vault has
+ *   no admin. It runs the current builds.
  *
  * Idempotent: Wasm already on the network is not uploaded again, a contract
  * with the same Wasm and constructor arguments is reused, and wiring steps
@@ -37,15 +40,17 @@
 import type { spillwayVault } from "@spillway/contracts";
 import { errorText } from "./lib/errors.ts";
 import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
-import { CLASSIC_CONTRACTS, CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
+import { CLASSIC_CONTRACTS, CONTRACTS, DOLLAR_CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
 import { deployClassicStack, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import {
   type ClassicRecord,
   type DeploymentRecord,
+  type DollarRecord,
   readDeployment,
   type SpikoRecord,
   writeDeployment,
 } from "./lib/deployment.ts";
+import { deployDollarStack, DOLLAR_FUND, renounceAdmin } from "./lib/dollar-stack.ts";
 import { heading } from "./lib/format.ts";
 import { DEPLOYER_KEY, KEEPER_KEY, loadAddress, loadKeypair } from "./lib/keys.ts";
 import { explorer, keepFunded, NETWORK } from "./lib/network.ts";
@@ -94,8 +99,9 @@ const LIVE_VAULT_PARAMS: spillwayVault.VaultParams = {
   max_nav_age: 7n * 24n * 3_600n,
 };
 
-/** The first LP deposit of the Spiko-type vault, so that visitors can exit. */
+/** The first LP deposits of the euro and dollar vaults, so that visitors can exit. */
 const FIRST_DEPOSIT = 250_000n * ONE;
+const FIRST_DOLLAR_DEPOSIT = 1_000_000n * ONE;
 
 async function main(): Promise<void> {
   const deployer: Actor = actorFromKeypair("deployer", loadKeypair(DEPLOYER_KEY));
@@ -138,15 +144,17 @@ async function main(): Promise<void> {
 
   const classicTransactions = journal.records.length;
 
-  console.log(heading("Wasm of the Spiko-type stack (Spiko's bytecode, our current builds)"));
+  console.log(heading("Wasm of the euro stack (Spiko's bytecode, our pinned builds)"));
   await spiko.ensureSpikoBytecode(journal, deployer);
-  const { operator: operatorWasm, pay: payWasm, ...spikoWasm } = await ensureWasm(journal, deployer, [
-    ...SPIKO_CONTRACTS,
-    OPERATOR_CONTRACT,
-    PAY_CONTRACT,
-  ]);
+  const { operator: operatorWasm, pay: payWasm, ...spikoWasm } = await ensureWasm(
+    journal,
+    deployer,
+    [...SPIKO_CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT],
+    "pinned",
+  );
 
-  console.log(heading(`Spiko-type stack (${spiko.FUND_CODE}, ${spiko.STABLECOIN_CODE}): contracts and wiring`));
+  const euro = spiko.EURO_FUND;
+  console.log(heading(`Euro stack (${euro.code}, ${euro.stablecoin}): contracts and wiring`));
   const spikoIds = await spiko.deploySpikoStack(journal, deployer, spikoWasm, {
     settlementDelay: CONFIG.settlementDelay,
     maxShortfallBps: spiko.DEFAULT_SHORTFALL_BPS,
@@ -156,8 +164,21 @@ async function main(): Promise<void> {
   const operator = await spiko.deployOperator(journal, deployer, spikoIds, operatorWasm);
   if (keeper) await grantPublisher(journal, deployer, spikoIds, keeper);
   await ensureVaultParams(journal, deployer, spikoIds.vault, LIVE_VAULT_PARAMS);
-  await spiko.seedLiquidity(journal, deployer, spikoIds, FIRST_DEPOSIT);
+  await spiko.seedLiquidity(journal, deployer, spikoIds, euro, FIRST_DEPOSIT);
   const pay = await deployPay(journal, deployer, spikoIds.vault, payWasm);
+  const euroTransactions = journal.records.length;
+
+  console.log(heading("Wasm of the dollar stack (Spiko's bytecode, our current builds)"));
+  const dollarWasm = await ensureWasm(journal, deployer, DOLLAR_CONTRACTS);
+
+  console.log(heading(`Dollar stack (${DOLLAR_FUND.code}, ${DOLLAR_FUND.stablecoin}): contracts and wiring`));
+  const { ids: dollarIds } = await deployDollarStack(journal, deployer, dollarWasm, {
+    settlementDelay: CONFIG.settlementDelay,
+    maxShortfallBps: spiko.DEFAULT_SHORTFALL_BPS,
+    quorum: 2,
+  });
+  await spiko.seedLiquidity(journal, deployer, dollarIds, DOLLAR_FUND, FIRST_DOLLAR_DEPOSIT);
+  await renounceAdmin(journal, deployer, dollarIds);
 
   const sent = journal.records.map(({ label, hash }) => ({ label, hash }));
   const classic: ClassicRecord = {
@@ -166,10 +187,16 @@ async function main(): Promise<void> {
     transactions: [...(previousSameAdmin?.classic?.transactions ?? []), ...sent.slice(mainTransactions, classicTransactions)],
   };
   const { roles, fund, redemption } = spiko.SPIKO_BYTECODE;
+  const spikoCode = { roles: roles.hash, fund: fund.hash, redemption: redemption.hash };
   const spikoRecord: SpikoRecord = {
     contracts: { ...spikoIds, operator, pay },
-    wasm: { roles: roles.hash, fund: fund.hash, redemption: redemption.hash, ...spikoWasm, operator: operatorWasm, pay: payWasm },
-    transactions: [...(previousSameAdmin?.spiko?.transactions ?? []), ...sent.slice(classicTransactions)],
+    wasm: { ...spikoCode, ...spikoWasm, operator: operatorWasm, pay: payWasm },
+    transactions: [...(previousSameAdmin?.spiko?.transactions ?? []), ...sent.slice(classicTransactions, euroTransactions)],
+  };
+  const dollar: DollarRecord = {
+    contracts: dollarIds,
+    wasm: { ...spikoCode, ...dollarWasm },
+    transactions: [...(previousSameAdmin?.dollar?.transactions ?? []), ...sent.slice(euroTransactions)],
   };
   const record: DeploymentRecord = {
     network: NETWORK.name,
@@ -192,6 +219,7 @@ async function main(): Promise<void> {
     transactions: [...(previousSameAdmin?.transactions ?? []), ...sent.slice(0, mainTransactions)],
     classic,
     spiko: spikoRecord,
+    dollar,
   };
   const unchanged =
     journal.records.length === 0 &&
@@ -199,6 +227,7 @@ async function main(): Promise<void> {
     JSON.stringify(previous.contracts) === JSON.stringify(contracts) &&
     JSON.stringify(previous.classic) === JSON.stringify(classic) &&
     JSON.stringify(previous.spiko) === JSON.stringify(spikoRecord) &&
+    JSON.stringify(previous.dollar) === JSON.stringify(dollar) &&
     previous.keeper === record.keeper &&
     previous.settings.fundApyBps === record.settings.fundApyBps;
   if (unchanged) {
@@ -209,7 +238,7 @@ async function main(): Promise<void> {
   }
 
   console.log(heading("Time to live"));
-  const stacks = [record, classic, spikoRecord];
+  const stacks = [record, classic, spikoRecord, dollar];
   await extendLife(journal, deployer, [
     ...stacks.flatMap((stack) => Object.values(stack.contracts).map(instanceKey)),
     ...stacks.flatMap((stack) => Object.values(stack.wasm).map(codeKey)),
@@ -221,14 +250,21 @@ async function main(): Promise<void> {
   printContract(`${FUND_CODE} (SAC)`, classic.contracts.fund, true);
   printContract(`${STABLECOIN_CODE} (SAC)`, classic.contracts.usd, true);
   for (const { key, label, simulated } of CLASSIC_CONTRACTS) printContract(label, classic.contracts[key], simulated);
-  console.log(heading(`Spiko-type stack (${spiko.FUND_CODE}, ${spiko.STABLECOIN_CODE})`));
-  for (const [key, { label }] of Object.entries(spiko.SPIKO_BYTECODE)) {
-    printContract(`Spiko's ${label}`, spikoIds[key as spiko.SpikoBytecodeKey], true);
-  }
-  printContract(`${spiko.STABLECOIN_CODE} (SAC)`, spikoIds.eur, true);
+  printFund(euro, spikoIds);
   for (const { key, label, simulated } of SPIKO_CONTRACTS) printContract(label, spikoIds[key], simulated);
   printContract(OPERATOR_CONTRACT.label, operator, true);
   printContract(PAY_CONTRACT.label, pay, false);
+  printFund(DOLLAR_FUND, dollarIds);
+  for (const { key, label, simulated } of DOLLAR_CONTRACTS) printContract(label, dollarIds[key], simulated);
+}
+
+/** A fund on Spiko's bytecode and its stablecoin. */
+function printFund({ code, stablecoin }: spiko.DemoFund, ids: spiko.FundIds): void {
+  console.log(heading(`${code} stack (${stablecoin})`));
+  for (const [key, { label }] of Object.entries(spiko.SPIKO_BYTECODE)) {
+    printContract(`Spiko's ${label}`, ids[key as spiko.SpikoBytecodeKey], true);
+  }
+  printContract(`${stablecoin} (SAC)`, ids.cash, true);
 }
 
 function printContract(label: string, id: string, simulated: boolean): void {

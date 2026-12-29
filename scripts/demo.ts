@@ -46,16 +46,17 @@ import {
   DEFAULT_SHORTFALL_BPS,
   deploySpikoStack,
   ensureSpikoBytecode,
-  FUND_CODE,
+  EURO_FUND,
   mainnetWasmHash,
   readOfficialNavs,
   ROLE,
   SHARE,
   SHARE_DECIMALS,
   SPIKO_BYTECODE,
-  STABLECOIN_CODE,
 } from "./lib/spiko-stack.ts";
 import { expectRefusal, Journal, send, sendRefused } from "./lib/tx.ts";
+
+const { code: FUND_CODE, stablecoin: STABLECOIN_CODE } = EURO_FUND;
 
 /** Usual payment delay the adapter reports: T+1 compressed to one minute. */
 const SETTLEMENT_DELAY = 60n;
@@ -200,7 +201,7 @@ async function main(): Promise<void> {
     `platform opens both accounts with 0 XLM and a ${STABLECOIN_CODE} trustline`,
     platform,
     [company, supplier],
-    await assetOf(issuerEur.eur),
+    await assetOf(issuerEur.cash),
   );
   await send(journal, "issuer approves the company", await asIssuer.roles.grant_role({ ...approval, account: company.address }));
   await send(
@@ -224,7 +225,7 @@ async function main(): Promise<void> {
     await pay.pay(payment),
     platform,
   );
-  const [paid, companyXlm] = await Promise.all([issuerEur.eur.balance({ id: supplier.address }), xlmBalance(company.address)]);
+  const [paid, companyXlm] = await Promise.all([issuerEur.cash.balance({ id: supplier.address }), xlmBalance(company.address)]);
   if (paid.result !== bill.amount) throw new Error(`the supplier holds ${paid.result}, expected ${bill.amount}`);
   if (companyXlm !== 0n) throw new Error(`the company holds ${companyXlm} stroops, expected 0`);
   say(`  The supplier received exactly ${euros(paid.result)}. The company signed once and still holds 0 XLM.`);
@@ -268,7 +269,7 @@ async function main(): Promise<void> {
   await send(
     journal,
     `issuer pays the redemption: a plain transfer of ${euros(due)} to the adapter`,
-    await issuerEur.eur.transfer({ from: issuer.address, to: ids.adapter, amount: due }),
+    await issuerEur.cash.transfer({ from: issuer.address, to: ids.adapter, amount: due }),
   );
   const { result: received } = await send(
     journal,
@@ -298,7 +299,7 @@ async function main(): Promise<void> {
         id: ids[key_ as keyof typeof SPIKO_BYTECODE],
         simulated: true,
       })),
-      { label: `${STABLECOIN_CODE} (SAC)`, id: ids.eur, simulated: true },
+      { label: `${STABLECOIN_CODE} (SAC)`, id: ids.cash, simulated: true },
       ...SPIKO_CONTRACTS.map(({ key: key_, label, simulated }) => ({ label, id: ids[key_], simulated })),
       { label: PAY_CONTRACT.label, id: payId, simulated: false },
     ],

@@ -5,6 +5,7 @@
 //! vault on top, with the second feed as its reference. [`classic::ClassicEnv`]
 //! is the same stack with a classic-asset fund share and stablecoin, and
 //! [`spiko::SpikoEnv`] a fund with Spiko's interface behind the adapter.
+//! [`spiko::ProvenEnv`] is that fund with a NAV proven from Ethereum.
 //!
 //! This crate is test tooling only: it is never built to Wasm nor deployed.
 

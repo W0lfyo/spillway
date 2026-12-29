@@ -1019,6 +1019,7 @@ dependencies = [
  "mock-operator",
  "nav-oracle",
  "proptest",
+ "proven-nav",
  "redemption-desk",
  "sac-faucet",
  "sep40",

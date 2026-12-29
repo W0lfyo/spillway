@@ -85,8 +85,8 @@ jobs:
           stellar --version
           stellar contract build --out-dir ../built
       - name: The build is the committed Wasm
-        # The demo, the checks and the live dEON vault run these files. The older
-        # builds in the v1 and v2 folders come from earlier commits.
+        # The demo, the checks and the live dollar vault run these files. The
+        # builds in the v1, v2 and v3 folders come from earlier commits.
         run: |
           names=$(find ../built ../deployments/wasm -maxdepth 1 -name '*.wasm' -printf '%f\n' | sort -u)
           wrong=""

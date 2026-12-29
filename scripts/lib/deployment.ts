@@ -4,9 +4,9 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { TESTNET_DEPLOYMENT } from "./artifacts.ts";
-import type { ClassicWasmKey, SpikoWasmKey } from "./artifacts.ts";
+import type { ClassicWasmKey, DollarWasmKey, SpikoWasmKey } from "./artifacts.ts";
 import type { ClassicStack } from "./classic.ts";
-import type { LiveSpikoIds, SpikoBytecodeKey } from "./spiko-stack.ts";
+import type { FundIds, LiveIds, SpikoBytecodeKey, SpikoIds } from "./spiko-stack.ts";
 import type { ContractIds, WasmHashes } from "./stack.ts";
 
 /** Transactions sent by `npm run deploy`, oldest first. */
@@ -18,10 +18,17 @@ export interface ClassicRecord extends ClassicStack {
   transactions: DeploymentTransactions;
 }
 
-/** The Spiko-type stack (`lib/spiko-stack.ts`): the fund runs Spiko's bytecode, a contract plays its operator, another one pays suppliers from the fund. */
+/** The euro fund (`lib/spiko-stack.ts`): it runs Spiko's bytecode, a contract plays its operator, another one pays suppliers from the fund. */
 export interface SpikoRecord {
-  contracts: LiveSpikoIds;
+  contracts: SpikoIds & LiveIds;
   wasm: Record<SpikoWasmKey | SpikoBytecodeKey | "operator" | "pay", string>;
+  transactions: DeploymentTransactions;
+}
+
+/** The dollar fund (`lib/dollar-stack.ts`): the same with a proven NAV and nobody in charge. */
+export interface DollarRecord {
+  contracts: FundIds & LiveIds;
+  wasm: Record<DollarWasmKey | SpikoBytecodeKey, string>;
   transactions: DeploymentTransactions;
 }
 
@@ -48,6 +55,7 @@ export interface DeploymentRecord {
   transactions: DeploymentTransactions;
   classic?: ClassicRecord;
   spiko?: SpikoRecord;
+  dollar?: DollarRecord;
 }
 
 export function readDeployment(): DeploymentRecord | undefined {

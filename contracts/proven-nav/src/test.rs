@@ -378,27 +378,69 @@ fn every_part_of_the_proof_has_its_own_refusal() {
 /// curve too: it would add the key instead of taking it out.
 #[test]
 fn the_opposite_of_an_absent_key_is_refused() {
-    // The field's prime, big endian.
+    let w = World::new();
+    let proof = w.ethereum.prove(&w.block());
+    for i in 0..proof.block.absent.len() / 48 {
+        let y = absent_y(&proof, i);
+        let opposite = with_absent_y(&w.e, &proof, i, plus_p(y, -1));
+        assert_eq!(w.send(&opposite), Err(ProvenNavError::Malformed));
+    }
+    assert_eq!(w.send(&proof), Ok(PRICE * 10));
+}
+
+/// `y` and `y + p` are the same number of the field. Written that way, the
+/// smaller of two opposite `y` would look like the larger one: the host
+/// refuses numbers that are not below `p`.
+#[test]
+fn an_absent_key_has_one_encoding_only() {
+    let w = World::new();
+    let proof = w.ethereum.prove(&w.block());
+    for i in 0..proof.block.absent.len() / 48 {
+        let y = absent_y(&proof, i);
+        for other in [plus_p(y, 1), plus_p(plus_p(y, -1), 1)] {
+            let odd = with_absent_y(&w.e, &proof, i, other);
+            assert!(w.feed.try_update(&odd.block, &odd.price).is_err());
+        }
+    }
+    assert_eq!(w.send(&proof), Ok(PRICE * 10));
+}
+
+fn absent_y(proof: &MiniProof, i: u32) -> [u8; 48] {
+    let mut y = [0; 48];
+    let from = i * 48;
+    proof
+        .block
+        .absent
+        .slice(from..from + 48)
+        .copy_into_slice(&mut y);
+    y
+}
+
+fn with_absent_y(e: &Env, proof: &MiniProof, i: u32, y: [u8; 48]) -> MiniProof {
+    let mut other = proof.clone();
+    let mut absent = proof.block.absent.slice(..i * 48);
+    absent.append(&Bytes::from_array(e, &y));
+    absent.append(&proof.block.absent.slice((i + 1) * 48..));
+    other.block.absent = absent;
+    other
+}
+
+/// `p + y`, or `p - y` when `sign` is -1, with `p` the field's prime.
+fn plus_p(y: [u8; 48], sign: i16) -> [u8; 48] {
     const P: [u8; 48] = [
         0x1a, 0x01, 0x11, 0xea, 0x39, 0x7f, 0xe6, 0x9a, 0x4b, 0x1b, 0xa7, 0xb6, 0x43, 0x4b, 0xac,
         0xd7, 0x64, 0x77, 0x4b, 0x84, 0xf3, 0x85, 0x12, 0xbf, 0x67, 0x30, 0xd2, 0xa0, 0xf6, 0xb0,
         0xf6, 0x24, 0x1e, 0xab, 0xff, 0xfe, 0xb1, 0x53, 0xff, 0xff, 0xb9, 0xfe, 0xff, 0xff, 0xff,
         0xff, 0xaa, 0xab,
     ];
-    let w = World::new();
-    let mut proof = w.ethereum.prove(&w.block());
-    let mut y = [0_u8; 48];
-    proof.block.absent.slice(0..48).copy_into_slice(&mut y);
-    let mut borrow = 0;
+    let mut out = [0; 48];
+    let mut carry = 0;
     for i in (0..48).rev() {
-        let d = i16::from(P[i]) - i16::from(y[i]) - borrow;
-        borrow = i16::from(d < 0);
-        y[i] = d.rem_euclid(256) as u8;
+        let d = i16::from(P[i]) + sign * i16::from(y[i]) + carry;
+        carry = d.div_euclid(256);
+        out[i] = d.rem_euclid(256) as u8;
     }
-    let mut absent = Bytes::from_array(&w.e, &y);
-    absent.append(&proof.block.absent.slice(48..));
-    proof.block.absent = absent;
-    assert_eq!(w.send(&proof), Err(ProvenNavError::Malformed));
+    out
 }
 
 // --------------------------------------------------------------- committees
@@ -443,7 +485,7 @@ fn catches_up_one_period_at_a_time_and_forgets_old_committees() {
         assert_eq!(w.advance(SLOT + n * SLOTS_PER_PERIOD), Ok(PERIOD + n + 1));
     }
     let periods: StdVec<_> = w.feed.committees().iter().map(|c| c.period).collect();
-    assert_eq!(periods, [PERIOD + 2, PERIOD + 3, PERIOD + 4]);
+    assert_eq!(periods, [PERIOD + 3, PERIOD + 4]);
     assert_eq!(
         w.update(&w.block()),
         Err(ProvenNavError::UnknownCommittee),

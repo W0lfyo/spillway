@@ -84,7 +84,7 @@ export const DEON: SpikoFund = {
   ids: {
     vault: spiko.vault,
     fund: spiko.fund,
-    cash: spiko.eur,
+    cash: spiko.cash,
     oracle: spiko.oracle,
     reference: spiko.reference,
     desk: spiko.adapter,
@@ -102,7 +102,7 @@ export const DEON: SpikoFund = {
     { name: "Issuer: approves holders, burns and pays redemptions", id: spiko.operator, kind: "simulated" },
     { name: "NAV feed, copied from Spiko's on Arbitrum One", id: spiko.oracle, kind: "simulated" },
     { name: "Second NAV feed, copied from Chainlink's on Ethereum", id: spiko.reference, kind: "simulated" },
-    { name: "ctEUR stablecoin", id: spiko.eur, kind: "simulated" },
+    { name: "ctEUR stablecoin", id: spiko.cash, kind: "simulated" },
   ],
 };
 

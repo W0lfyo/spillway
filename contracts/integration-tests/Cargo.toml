@@ -18,6 +18,7 @@ mock-kyc = { workspace = true }
 mock-compliance = { workspace = true }
 mock-fund = { workspace = true }
 nav-oracle = { workspace = true }
+proven-nav = { workspace = true, features = ["testutils"] }
 test-usd = { workspace = true }
 sac-faucet = { workspace = true }
 redemption-desk = { workspace = true }

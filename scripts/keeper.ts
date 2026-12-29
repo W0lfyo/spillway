@@ -3,19 +3,21 @@
  * running: `npm run keeper`. CI runs it on a schedule
  * (`.github/workflows/keeper.yml`); anyone can run it by hand.
  *
- * It serves the three vaults of the deployment: the main one (dOVN), the
- * classic-asset one (dGOV) and the one of the fund that runs Spiko's bytecode
- * (dEON). One run completes a whole redemption cycle:
- *   1. publishes the NAV on the two feeds of each vault: the fund's own, and
- *      the reference feed the vault checks it against. For dOVN and dGOV the
+ * It serves the four vaults of the deployment: dOVN, dGOV, and those of the
+ * two funds that run Spiko's bytecode, dEON in euros and dSOFR in dollars. One
+ * run completes a whole redemption cycle:
+ *   1. brings each vault its NAV. For dSOFR it is SAFO's official one with its
+ *      proof from Ethereum, which any account can bring. The others have two
+ *      feeds: the fund's own, and the reference feed the vault checks it
+ *      against. For dOVN and dGOV the
  *      NAV is simulated (4% yearly yield, accrued since the last one, when it
  *      is older than `NAV_REFRESH_SECONDS`). For dEON it is eurSAFO's
  *      official NAV, copied from Spiko's feed (Arbitrum One) and from
  *      Chainlink's (Ethereum) when they have a new one. The keeper key holds
  *      the feeds' `publisher` role and nothing else;
  *   2. settles every redemption the desk can pay, and sends the fund shares
- *      the vault bought to the desk, within the desk's daily gate. For dEON,
- *      it first asks the simulated operator to pay (`mock-operator`);
+ *      the vault bought to the desk, within the desk's daily gate. For dEON
+ *      and dSOFR, it first asks the simulated operator to pay (`mock-operator`);
  *   3. waits for the redemptions that mature within `MAX_WAIT_SECONDS` (T+1
  *      is one minute on this deployment), publishes the NAV they are priced
  *      at, and settles them.
@@ -26,17 +28,19 @@
  *
  * Usage: npm run keeper [-- --force-nav]
  */
-import { mockOperator } from "@spillway/contracts";
+import { mockOperator, navOracle } from "@spillway/contracts";
 import { Err } from "@stellar/stellar-sdk/contract";
 import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
 import { connectClassic, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import { say, waitUntil } from "./lib/demo.ts";
 import { type DeploymentRecord, requireDeployment } from "./lib/deployment.ts";
+import { DOLLAR_FUND } from "./lib/dollar-stack.ts";
 import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
 import { adapterStep, isNewNav, orDoneByOthers, redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
 import { KEEPER_KEY, loadKeypair } from "./lib/keys.ts";
 import { explorer, keepFunded, ledgerTime } from "./lib/network.ts";
+import { bringPrice } from "./lib/proven-nav.ts";
 import { EURSAFO_NAV, readPublishedNav } from "./lib/spiko.ts";
 import * as spiko from "./lib/spiko-stack.ts";
 import { connect, type Contracts, DEFAULT_FUND_APY_BPS, fundAsset, NAV_FEEDS } from "./lib/stack.ts";
@@ -53,13 +57,15 @@ interface ServedVault {
   fund: string;
   usd: string;
   ids: { fund: string; vault: string };
-  contracts: Pick<Contracts, "oracle" | "reference" | "vault"> & {
+  contracts: Pick<Contracts, "oracle" | "vault"> & {
     desk: Pick<Contracts["desk"], "request" | "gate_remaining">;
   };
   /** Decimals of the fund share. */
   decimals: number;
   /** The fund shares the vault holds. */
   heldShares: () => Promise<bigint>;
+  /** Brings a new NAV to the vault's feeds, when the last one is at least `maxAge` seconds old. */
+  bringNav: (run: Run, maxAge: number) => Promise<void>;
   /** The operator that pays redemptions, for a fund behind an adapter. */
   operator?: Pick<mockOperator.Client, "is_paid" | "pay">;
 }
@@ -98,7 +104,7 @@ async function main(): Promise<void> {
   for (const served of vaults) {
     say(heading(`${served.fund} vault`));
     say(`  ${explorer.contract(served.ids.vault)}`);
-    await publishNavs(run, served, NAV_REFRESH_SECONDS);
+    await served.bringNav(run, NAV_REFRESH_SECONDS);
     await settleRedemptions(run, served);
     await submitShares(run, served);
     readyTimes.push(...(await openReadyTimes(served)));
@@ -112,7 +118,7 @@ async function main(): Promise<void> {
       if ((await openReadyTimes(served)).length === 0) continue;
       say(`\n  ${served.fund} vault`);
       // The desk pays at a NAV published after the request.
-      await publishNavs(run, served, 0);
+      await served.bringNav(run, 0);
       await settleRedemptions(run, served);
     }
   }
@@ -133,6 +139,7 @@ async function servedVaults(deployment: DeploymentRecord, keeper: Actor): Promis
       contracts: dovn,
       decimals: 7,
       heldShares: async () => (await dovn.fund.balance({ account: ids.vault })).result,
+      bringNav: (run, maxAge) => accrueNavs(run, "dOVN", ids, dovn, maxAge),
     },
   ];
   if (deployment.classic) {
@@ -145,33 +152,67 @@ async function servedVaults(deployment: DeploymentRecord, keeper: Actor): Promis
       contracts: classic,
       decimals: 7,
       heldShares: async () => (await classic.fund.balance({ id: classicIds.vault })).result,
+      bringNav: (run, maxAge) => accrueNavs(run, FUND_CODE, classicIds, classic, maxAge),
     });
   }
   if (deployment.spiko) {
-    const spikoIds = deployment.spiko.contracts;
-    const [ours, { fund }] = await Promise.all([spiko.connectOurs(spikoIds, keeper), spiko.connectSpiko(spikoIds, keeper)]);
-    vaults.push({
-      fund: spiko.FUND_CODE,
-      usd: spiko.STABLECOIN_CODE,
-      ids: spikoIds,
-      contracts: { ...ours, desk: ours.adapter },
-      decimals: spiko.SHARE_DECIMALS,
-      heldShares: async () => (await fund.balance({ account: spikoIds.vault })).result,
-      operator: new mockOperator.Client(keeper.clientOptions(spikoIds.operator)),
-    });
+    const euro = deployment.spiko.contracts;
+    const [oracle, reference] = [euro.oracle, euro.reference].map((id) => new navOracle.Client(keeper.clientOptions(id)));
+    if (oracle && reference) {
+      vaults.push(await spikoVault(spiko.EURO_FUND, euro, keeper, (run) => copyNavs(run, spiko.EURO_FUND.code, euro, { oracle, reference })));
+    }
+  }
+  if (deployment.dollar) {
+    const dollar = deployment.dollar.contracts;
+    vaults.push(await spikoVault(DOLLAR_FUND, dollar, keeper, (run) => proveNav(run, DOLLAR_FUND.code, dollar.oracle, keeper)));
   }
   return vaults;
 }
 
+/** The vault of a fund on Spiko's bytecode, whose simulated operator pays the redemptions. */
+async function spikoVault(
+  { code, stablecoin }: spiko.DemoFund,
+  ids: spiko.FundIds & spiko.LiveIds,
+  keeper: Actor,
+  bringNav: ServedVault["bringNav"],
+): Promise<ServedVault> {
+  const [ours, { fund }] = await Promise.all([spiko.connectOurs(ids, keeper), spiko.connectSpiko(ids, keeper)]);
+  return {
+    fund: code,
+    usd: stablecoin,
+    ids,
+    contracts: { ...ours, desk: ours.adapter },
+    decimals: spiko.SHARE_DECIMALS,
+    heldShares: async () => (await fund.balance({ account: ids.vault })).result,
+    bringNav,
+    operator: new mockOperator.Client(keeper.clientOptions(ids.operator)),
+  };
+}
+
+type NavFeeds = Pick<Contracts, "oracle" | "reference">;
+
+/** Brings SAFO's official NAV with its proof from Ethereum, when Chainlink has written a new one. */
+async function proveNav({ journal }: Run, fund: string, oracle: string, keeper: Actor): Promise<void> {
+  say(`  ${fund} NAV (SAFO's official one, proven from Ethereum)`);
+  try {
+    const { price } = await bringPrice(journal, keeper, oracle, say);
+    const written = new Date(price.timestamp * 1_000).toISOString();
+    say(`  ${amount(price.answer, 6, 6)}, written by Chainlink at ${written}, in a block signed by ${price.signers} of 512 validators`);
+  } catch (error) {
+    // The next run tries again; meanwhile the vault's NAV age limit applies.
+    say(`  ! ${errorText(error)}`);
+  }
+}
+
 /** Copies eurSAFO's official NAV to the two feeds, each from its own source, when the source has a new one. */
-async function copyNavs(run: Run, { fund, ids, contracts }: ServedVault): Promise<void> {
+async function copyNavs(run: Run, fund: string, ids: { fund: string }, feeds: NavFeeds): Promise<void> {
   const asset = fundAsset(ids);
   say(`  ${fund} NAV (eurSAFO's official one, copied from its two public feeds)`);
   for (const [key, source] of [
     ["oracle", EURSAFO_NAV.spiko],
     ["reference", EURSAFO_NAV.chainlink],
   ] as const) {
-    const feed = contracts[key];
+    const feed = feeds[key];
     const last = (await feed.lastprice({ asset })).result;
     let nav;
     try {
@@ -192,13 +233,11 @@ async function copyNavs(run: Run, { fund, ids, contracts }: ServedVault): Promis
 }
 
 /** Publishes the next simulated NAV on each feed whose last one is at least `maxAge` seconds old. */
-async function publishNavs(run: Run, served: ServedVault, maxAge: number): Promise<void> {
-  if (served.operator) return copyNavs(run, served);
-  const { fund, ids, contracts } = served;
+async function accrueNavs(run: Run, fund: string, ids: { fund: string }, feeds: NavFeeds, maxAge: number): Promise<void> {
   const asset = fundAsset(ids);
   say(`  ${fund} NAV (simulated: the fund's own feed and the reference feed)`);
   for (const { key, name } of NAV_FEEDS) {
-    const feed = contracts[key];
+    const feed = feeds[key];
     const last = (await feed.lastprice({ asset })).result;
     if (!last) throw new Error(`the ${name} has no NAV for ${fund}: run \`npm run deploy\` first`);
     const age = (await ledgerTime()) - Number(last.timestamp);

@@ -6,12 +6,18 @@
  * - The fund's token, redemption contract and permission manager are new
  *   instances of the bytecode eurSAFO runs on Stellar mainnet, created from
  *   its hash. Nothing is copied into this repository. The fund is ours
- *   (`dEON`, SIMULATED): it is not eurSAFO and has no assets.
+ *   (`dEON` in euros, `dSOFR` in dollars, SIMULATED): it is not eurSAFO nor
+ *   SAFO, and has no assets.
  * - `issuer` plays Spiko's part with its own key: it approves holders,
  *   issues shares, executes redemptions and pays them. In the long-lived
  *   deployment a contract does it (`mock-operator`), so that the web app's
  *   visitors need nobody's key.
- * - `ctEUR` (SIMULATED) is a classic stablecoin, as EURC is on Stellar.
+ * - `ctEUR` and `ctUSD` (SIMULATED) are classic stablecoins, as EURC and
+ *   USDC are on Stellar.
+ *
+ * What differs between the two funds is where the NAV comes from. This file
+ * has the euro one: copies of the official NAV, published by us. The dollar
+ * one is in `dollar-stack.ts`: the official NAV, proven from Ethereum.
  *
  * Not affiliated with Spiko. See `docs/decisions/0011-spiko-adapter.md`.
  */
@@ -21,15 +27,20 @@ import { type rpc, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient, type MethodOptions } from "@stellar/stellar-sdk/contract";
 import { mockOperator, navOracle, sacFaucet, spikoAdapter, spillwayVault } from "@spillway/contracts";
 import type { Actor } from "./accounts.ts";
-import { type ContractArtifact, OPERATOR_CONTRACT, SPIKO_CONTRACTS, type SpikoWasmKey } from "./artifacts.ts";
+import { OPERATOR_CONTRACT, SPIKO_CONTRACTS, type SpikoWasmKey } from "./artifacts.ts";
 import { connectSac, handOver, issueAsset } from "./classic.ts";
 import { EURSAFO, EURSAFO_NAV, mainnet, MAINNET_RPC_URL, type PublishedNav, readPublishedNav, scaleNav, SPIKO_REDEMPTION } from "./spiko.ts";
-import { deployContract, deployNavFeeds, fundAsset, ONE, type StackConfig, wasmIsLive } from "./stack.ts";
+import { deployContract, deployNavFeeds, fundAsset, type NavFeedIds, ONE, type StackConfig, wasmIsLive } from "./stack.ts";
 import { type Journal, send, sendOperation, uploadWasmOperation } from "./tx.ts";
 
-export const FUND_CODE = "dEON";
-export const FUND_NAME = "Demo Euro Overnight Fund";
-export const STABLECOIN_CODE = "ctEUR";
+/** A simulated fund on Spiko's bytecode, and the test stablecoin it is redeemed in. */
+export interface DemoFund {
+  code: string;
+  name: string;
+  stablecoin: string;
+}
+
+export const EURO_FUND: DemoFund = { code: "dEON", name: "Demo Euro Overnight Fund", stablecoin: "ctEUR" };
 /** Decimals of the fund share, as on every Spiko fund. */
 export const SHARE_DECIMALS = 5;
 /** One whole fund share. */
@@ -67,10 +78,17 @@ export const SPIKO_BYTECODE: Record<SpikoBytecodeKey, { label: string; hash: str
   },
 };
 
-/** Contract IDs of a Spiko-type stack. */
-export type SpikoIds = Record<SpikoWasmKey | SpikoBytecodeKey | "eur", string>;
-/** The same, plus the contract that plays the issuer's operator and the one that pays suppliers from the fund. */
-export type LiveSpikoIds = SpikoIds & { operator: string; pay: string };
+/** Our contracts next to a fund on Spiko's bytecode, whatever its NAV feed is. */
+type OurKey = Exclude<SpikoWasmKey, "reference">;
+/** Contract IDs of a fund on Spiko's bytecode and its vault. `cash` is the stablecoin's asset contract. */
+export type FundIds = Record<OurKey | SpikoBytecodeKey | "cash", string>;
+/** The same with a second NAV feed, which the vault checks the first one against. */
+export type SpikoIds = FundIds & NavFeedIds;
+/** What the long-lived funds add: a contract that plays the issuer's operator, and one that pays suppliers from the fund. */
+export interface LiveIds {
+  operator: string;
+  pay: string;
+}
 
 type Call<Args, Result> = (args: Args, options?: MethodOptions) => Promise<AssembledTransaction<Result>>;
 
@@ -111,13 +129,12 @@ export async function connectSpiko(ids: Pick<SpikoIds, SpikoBytecodeKey>, actor:
   return { roles, fund, redemption };
 }
 
-/** Typed clients for our contracts in a Spiko-type stack, acting as `actor`. */
-export async function connectOurs(ids: SpikoIds, actor: Actor) {
+/** Typed clients for our contracts next to the fund, acting as `actor`. Any NAV feed answers like `nav-oracle` (SEP-40). */
+export async function connectOurs(ids: FundIds, actor: Actor) {
   return {
-    eur: await connectSac(ids.eur, actor),
+    cash: await connectSac(ids.cash, actor),
     faucet: new sacFaucet.Client(actor.clientOptions(ids.faucet)),
     oracle: new navOracle.Client(actor.clientOptions(ids.oracle)),
-    reference: new navOracle.Client(actor.clientOptions(ids.reference)),
     adapter: new spikoAdapter.Client(actor.clientOptions(ids.adapter)),
     vault: new spillwayVault.Client(actor.clientOptions(ids.vault)),
   };
@@ -158,12 +175,12 @@ export async function ensureSpikoBytecode(journal: Journal, uploader: Actor, log
   }
 }
 
-/** eurSAFO's official NAV from its two publishers. */
 /** A NAV and where it was read. */
 export interface SourcedNav extends PublishedNav {
   from: string;
 }
 
+/** eurSAFO's official NAV from its two publishers. */
 export interface OfficialNavs {
   /** For the fund's own feed: Spiko's NAV. */
   fund: SourcedNav;
@@ -215,27 +232,33 @@ export async function readOfficialNavs(read: typeof readPublishedNav = readPubli
 /** A published NAV as our feeds store it. */
 export const feedNav = (nav: PublishedNav): bigint => scaleNav(nav, NAV_DECIMALS);
 
-export type SpikoConfig = Pick<StackConfig, "settlementDelay" | "vaultParams" | "administrator"> & {
+export type FundConfig = Pick<StackConfig, "settlementDelay" | "vaultParams"> & {
   /** How far below the shares' value the issuer's payment may be, in basis points. */
   maxShortfallBps: number;
-  navs: OfficialNavs;
 };
+
+export type SpikoConfig = FundConfig & Pick<StackConfig, "administrator"> & { navs: OfficialNavs };
 
 /** The adapter's default tolerance: 0.50%, the vault's own limit for a NAV move. */
 export const DEFAULT_SHORTFALL_BPS = 50;
 
-/** Deploys a Spiko-type stack administered by `issuer`, then wires it. Returns the contract IDs. */
-export async function deploySpikoStack(
+/**
+ * Deploys `fund` on Spiko's bytecode, its stablecoin and its vault, all
+ * administered by `issuer`, then sets them up. `oracleOf` deploys the NAV feed of
+ * the fund whose ID it gets. Returns the contract IDs.
+ */
+export async function deployFund(
   journal: Journal,
   issuer: Actor,
-  wasm: Record<SpikoWasmKey, string>,
-  config: SpikoConfig,
+  fund: DemoFund,
+  wasm: Record<Exclude<OurKey, "oracle">, string>,
+  config: FundConfig,
+  oracleOf: (fundId: string) => Promise<string>,
   log = console.log,
-): Promise<SpikoIds> {
+): Promise<FundIds> {
   const owner = issuer.address;
-  const administrator = config.administrator ?? issuer;
-  const ours = (key: SpikoWasmKey, args: Record<string, unknown>) => {
-    const artifact = SPIKO_CONTRACTS.find((c): c is ContractArtifact<SpikoWasmKey> => c.key === key);
+  const ours = (key: keyof typeof wasm, args: Record<string, unknown>) => {
+    const artifact = SPIKO_CONTRACTS.find((c) => c.key === key);
     if (!artifact) throw new Error(`unknown contract ${key}`);
     return deployContract(journal, issuer, artifact, wasm[key], args, log);
   };
@@ -245,29 +268,47 @@ export async function deploySpikoStack(
   };
 
   const roles = await theirs("roles", { admin: owner });
-  const fund = await theirs("fund", { owner, name: FUND_NAME, symbol: FUND_CODE, decimals: SHARE_DECIMALS });
+  const token = await theirs("fund", { owner, name: fund.name, symbol: fund.code, decimals: SHARE_DECIMALS });
   const redemption = await theirs("redemption", { owner });
-  const eur = await issueAsset(journal, issuer, STABLECOIN_CODE, 0, log);
-  const { oracle, reference } = await deployNavFeeds(journal, issuer, wasm, log, administrator, "EUR");
-  const faucet = await ours("faucet", { admin: owner, asset: eur.sac });
+  const cash = await issueAsset(journal, issuer, fund.stablecoin, 0, log);
+  const oracle = await oracleOf(token);
+  const faucet = await ours("faucet", { admin: owner, asset: cash.sac });
   const adapter = await ours("adapter", {
     admin: owner,
     settings: {
-      fund,
-      stablecoin: eur.sac,
+      fund: token,
+      stablecoin: cash.sac,
       oracle,
       permission_manager: roles,
       settlement_delay: config.settlementDelay,
       max_shortfall_bps: config.maxShortfallBps,
     },
   });
-  const vault = await ours("vault", { admin: owner, fund, asset: eur.sac, oracle, desk: adapter, params: config.vaultParams });
-  await handOver(journal, eur, { name: "faucet", id: faucet }, log);
+  const vault = await ours("vault", { admin: owner, fund: token, asset: cash.sac, oracle, desk: adapter, params: config.vaultParams });
+  await handOver(journal, cash, { name: "faucet", id: faucet }, log);
 
-  const ids: SpikoIds = { roles, fund, redemption, eur: eur.sac, oracle, reference, faucet, adapter, vault };
+  const ids: FundIds = { roles, fund: token, redemption, cash: cash.sac, oracle, faucet, adapter, vault };
   await wireFund(journal, issuer, ids, log);
-  await wireVault(journal, issuer, administrator, ids, config.navs, log);
+  const client = new spikoAdapter.Client(issuer.clientOptions(adapter));
+  if ((await client.vault()).result) log("    = adapter bound to the vault: already done");
+  else await send(journal, "adapter.set_vault(vault)", await client.set_vault({ vault }));
   return ids;
+}
+
+/** Deploys the euro fund with its two NAV feeds, which start with `config.navs`. Returns the contract IDs. */
+export async function deploySpikoStack(
+  journal: Journal,
+  issuer: Actor,
+  wasm: Record<SpikoWasmKey, string>,
+  config: SpikoConfig,
+  log = console.log,
+): Promise<SpikoIds> {
+  const administrator = config.administrator ?? issuer;
+  const feeds = await deployNavFeeds(journal, issuer, wasm, log, administrator, "EUR");
+  const ids = await deployFund(journal, issuer, EURO_FUND, wasm, config, () => Promise.resolve(feeds.oracle), log);
+  const all: SpikoIds = { ...ids, ...feeds };
+  await wireFeeds(journal, issuer, administrator, all, config.navs, log);
+  return all;
 }
 
 /**
@@ -277,7 +318,7 @@ export async function deploySpikoStack(
  * the adapter and the vault are approved holders. The approvals come last,
  * so a vault that is approved means all of it is done.
  */
-async function wireFund(journal: Journal, issuer: Actor, ids: SpikoIds, log: (line: string) => void): Promise<void> {
+async function wireFund(journal: Journal, issuer: Actor, ids: FundIds, log: (line: string) => void): Promise<void> {
   const { roles, fund, redemption } = await connectSpiko(ids, issuer);
   if (typeof (await roles.has_role({ account: ids.vault, role: ROLE.holder })).result === "number") {
     log("    = fund roles: already set");
@@ -311,7 +352,7 @@ async function wireFund(journal: Journal, issuer: Actor, ids: SpikoIds, log: (li
 export async function deployOperator(
   journal: Journal,
   issuer: Actor,
-  ids: SpikoIds,
+  ids: FundIds,
   wasmHash: string,
   log = console.log,
 ): Promise<string> {
@@ -320,7 +361,7 @@ export async function deployOperator(
     permission_manager: ids.roles,
     redemption: ids.redemption,
     adapter: ids.adapter,
-    stablecoin: ids.eur,
+    stablecoin: ids.cash,
     faucet: ids.faucet,
   };
   const operator = await deployContract(journal, issuer, OPERATOR_CONTRACT, wasmHash, { config }, log);
@@ -343,7 +384,8 @@ export async function deployOperator(
 export async function seedLiquidity(
   journal: Journal,
   lp: Actor,
-  ids: SpikoIds,
+  ids: FundIds,
+  fund: DemoFund,
   assets: bigint,
   log = console.log,
 ): Promise<void> {
@@ -352,7 +394,7 @@ export async function seedLiquidity(
     log("    = first LP deposit: already done");
     return;
   }
-  const text = `${assets / ONE} ${STABLECOIN_CODE}`;
+  const text = `${assets / ONE} ${fund.stablecoin}`;
   await send(journal, `faucet: ${text} to ${lp.name}`, await faucet.faucet({ to: lp.address, amount: assets }));
   await send(
     journal,
@@ -361,8 +403,8 @@ export async function seedLiquidity(
   );
 }
 
-/** Our side: the adapter serves the vault, and the two feeds carry the NAV the vault checks. */
-async function wireVault(
+/** The two feeds carry the NAV, and the vault checks one against the other. */
+async function wireFeeds(
   journal: Journal,
   issuer: Actor,
   administrator: Actor,
@@ -371,9 +413,6 @@ async function wireVault(
   log: (line: string) => void,
 ): Promise<void> {
   const c = await connectOurs(ids, issuer);
-  if ((await c.adapter.vault()).result) log("    = adapter bound to the vault: already done");
-  else await send(journal, "adapter.set_vault(vault)", await c.adapter.set_vault({ vault: ids.vault }));
-
   const asset = fundAsset(ids);
   for (const [feed, publisher, nav, name] of [
     [c.oracle, issuer, navs.fund, `fund NAV feed ← ${navs.fund.from}`],

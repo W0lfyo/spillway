@@ -205,6 +205,16 @@ export const PROVEN_NAV_CONTRACT: ContractArtifact<"oracle"> = {
   simulated: false,
 };
 
+/** Our Wasm contracts next to the dollar fund (`lib/dollar-stack.ts`), which runs the current builds. */
+export type DollarWasmKey = Exclude<SpikoWasmKey, "reference"> | "operator" | "pay";
+
+export const DOLLAR_CONTRACTS: readonly ContractArtifact<DollarWasmKey>[] = [
+  PROVEN_NAV_CONTRACT,
+  ...SPIKO_CONTRACTS.filter((c): c is ContractArtifact<"faucet" | "adapter" | "vault"> => c.key !== "oracle" && c.key !== "reference"),
+  OPERATOR_CONTRACT,
+  PAY_CONTRACT,
+];
+
 /** One entry per current Wasm file (the first contract using it). */
 export const WASM_ARTIFACTS: readonly ContractArtifact[] = [
   ...CONTRACTS,
