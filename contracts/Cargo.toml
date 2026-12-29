@@ -9,6 +9,7 @@ members = [
     "mock-fund",
     "mock-operator",
     "nav-oracle",
+    "proven-nav",
     "test-usd",
     "sac-faucet",
     "redemption-desk",
@@ -41,6 +42,7 @@ mock-compliance = { path = "mock-compliance" }
 mock-fund = { path = "mock-fund" }
 mock-operator = { path = "mock-operator" }
 nav-oracle = { path = "nav-oracle" }
+proven-nav = { path = "proven-nav" }
 test-usd = { path = "test-usd" }
 sac-faucet = { path = "sac-faucet" }
 redemption-desk = { path = "redemption-desk" }

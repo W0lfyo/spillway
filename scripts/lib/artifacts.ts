@@ -5,14 +5,13 @@
  * `npm run build:contracts`). They are committed so the demo can upload them
  * again if testnet no longer has them, without a Rust toolchain.
  *
- * The two long-lived vaults and their desks keep the builds they were
- * deployed with, pinned in `deployments/wasm/v1/` (dOVN stack, commit
- * `7f2505e`) and `deployments/wasm/v2/` (classic-asset stack, commit
- * `d79e936`). A contract's address depends on its Wasm hash, so
- * `npm run deploy` uses these instead of replacing the live contracts. The
- * demos deploy the current builds, and so does the third long-lived stack
- * (the Spiko-type one): before a new build, pin its files the same way
- * (`stack.test.ts` fails otherwise).
+ * The long-lived vaults keep the builds they were deployed with, pinned in
+ * `deployments/wasm/v1/` (dOVN stack, commit `7f2505e`), `v2/` (dGOV stack,
+ * commit `d79e936`) and `v3/` (dEON stack, commit `0a7b219`). A contract's
+ * address depends on its Wasm hash, so `npm run deploy` uses these instead of
+ * replacing the live contracts. The demos deploy the current builds, and so
+ * does the dollar stack (dSOFR): before a new build, pin its files the same
+ * way (`stack.test.ts` fails otherwise).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -145,7 +144,8 @@ export type SpikoWasmKey = "oracle" | "reference" | "faucet" | "adapter" | "vaul
 
 /**
  * Our Wasm contracts in a Spiko-type stack, in deployment order. The fund's
- * own contracts run Spiko's bytecode, deployed from its hash.
+ * own contracts run Spiko's bytecode, deployed from its hash. The pinned
+ * builds are those of the long-lived dEON stack.
  */
 export const SPIKO_CONTRACTS: readonly ContractArtifact<SpikoWasmKey>[] = [
   contractArtifact("oracle"),
@@ -156,11 +156,12 @@ export const SPIKO_CONTRACTS: readonly ContractArtifact<SpikoWasmKey>[] = [
     label: "spiko-adapter",
     crate: "spiko-adapter",
     wasm: "spiko_adapter.wasm",
+    pinnedWasm: "v3/spiko_adapter.wasm",
     module: "spiko-adapter",
     namespace: "spikoAdapter",
     simulated: false,
   },
-  { ...contractArtifact("vault"), pinnedWasm: undefined },
+  { ...contractArtifact("vault"), pinnedWasm: "v3/spillway_vault.wasm" },
 ];
 
 /**
@@ -172,6 +173,7 @@ export const OPERATOR_CONTRACT: ContractArtifact<"operator"> = {
   label: "mock-operator",
   crate: "mock-operator",
   wasm: "mock_operator.wasm",
+  pinnedWasm: "v3/mock_operator.wasm",
   module: "mock-operator",
   namespace: "mockOperator",
   simulated: true,
@@ -186,8 +188,20 @@ export const PAY_CONTRACT: ContractArtifact<"pay"> = {
   label: "fund-pay",
   crate: "fund-pay",
   wasm: "fund_pay.wasm",
+  pinnedWasm: "v3/fund_pay.wasm",
   module: "fund-pay",
   namespace: "fundPay",
+  simulated: false,
+};
+
+/** The feed of a fund's official NAV, proven from Ethereum. Nobody runs it. */
+export const PROVEN_NAV_CONTRACT: ContractArtifact<"oracle"> = {
+  key: "oracle",
+  label: "proven-nav",
+  crate: "proven-nav",
+  wasm: "proven_nav.wasm",
+  module: "proven-nav",
+  namespace: "provenNav",
   simulated: false,
 };
 
@@ -198,6 +212,7 @@ export const WASM_ARTIFACTS: readonly ContractArtifact[] = [
   ...SPIKO_CONTRACTS,
   OPERATOR_CONTRACT,
   PAY_CONTRACT,
+  PROVEN_NAV_CONTRACT,
 ].filter((artifact, index, all) => all.findIndex((other) => other.wasm === artifact.wasm) === index);
 
 /** Reads a committed Wasm file and returns its bytes and SHA-256 hash (hex). */

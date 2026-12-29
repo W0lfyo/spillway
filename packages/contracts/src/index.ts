@@ -11,3 +11,4 @@ export * as sacFaucet from "./sac-faucet/index.ts";
 export * as spikoAdapter from "./spiko-adapter/index.ts";
 export * as mockOperator from "./mock-operator/index.ts";
 export * as fundPay from "./fund-pay/index.ts";
+export * as provenNav from "./proven-nav/index.ts";

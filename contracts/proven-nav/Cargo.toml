@@ -1,0 +1,25 @@
+[package]
+name = "proven-nav"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "A fund's official NAV, read from Ethereum and proven to a Stellar contract, served as a SEP-40 feed"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+# A small Ethereum of our own (`mini`), to write tests for any price, date or
+# signature. Never part of the contract.
+testutils = ["soroban-sdk/testutils"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+sep40 = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+proptest = { version = "1.11", default-features = false, features = ["std"] }
