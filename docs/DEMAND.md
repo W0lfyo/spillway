@@ -6,7 +6,24 @@ Spillway sells one thing: cash now instead of the fund's normal redemption. So t
 npm run demand      # reads Stellar mainnet, no key needed, about 35 seconds
 ```
 
-A public RPC keeps seven days, so the command measures the last week, not the one below. The numbers here come from two runs on 22 December 2026: [redemptions](data/spiko-redemptions-2026-12-22.json) (ledgers 66,001,110 to 66,122,009) and [instant withdrawals](data/spiko-instant-2026-12-22.json) (ledgers 66,011,748 to 66,132,647).
+A public RPC keeps seven days, so the command measures the last week, not the ones below. We ran it twice: on 22 December 2026 ([redemptions](data/spiko-redemptions-2026-12-22.json), ledgers 66,001,110 to 66,122,009; [instant withdrawals](data/spiko-instant-2026-12-22.json), ledgers 66,011,748 to 66,132,647) and on 29 December ([both](data/spiko-week-2026-12-29.json)).
+
+## Two weeks side by side
+
+| | 15 to 21 December | 22 to 29 December |
+|---|---|---|
+| Redemptions, all funds | 2,626 from 1,885 accounts | 2,986 from 2,128 accounts |
+| Days without any | Saturday 19, Sunday 20 | **Thursday 24 to Sunday 27: four in a row** |
+| Busiest day | 752, on Monday 21 | **1,277, on Monday 28** |
+| eurSAFO, in euros | €144.7M | €98.0M |
+| ... already paid at once by Spiko's free service | 64% of the redemptions | 70% |
+| ... above the €500,000 a day it covers | €86.5M: 60% | **€23.0M: 23%** |
+| SAFO, in dollars | $1.9M in 80 redemptions | $4.3M in 72 redemptions |
+| ... already paid at once | 0 or 1 | **0 of 72** |
+
+What held in both weeks: no redemption is executed when the fund is closed, holders come back all at once afterwards, euro holders use an instant exit when they are given one, and dollar holders have none. **What did not hold: the part above the free limit, 60% one week and 23% the next.** A few very large orders make that figure, so we no longer rest anything on it.
+
+The sections below detail the first week.
 
 ## Holders redeem every business day
 
@@ -45,19 +62,19 @@ For eurSAFO that week:
 | Instant withdrawals started | 1,848, €42.2M; half are under €3,375 |
 | Outside office hours in Paris (Monday to Friday, 9:00 to 18:00) | 45%, of which 262 at the weekend, when the fund is closed |
 | How long somebody carried the wait | 14 hours (median), 58 hours for one in ten |
-| What the service kept from the client | 0.78 basis points (median), 1.4 on average. **Spillway's fee is 20** |
+| What the service kept from the client | 0.78 basis points (median), 1.4 on average. **Our euro vault charges 20** |
 
 So the need for speed is not a guess. The price is the open question: what these clients use is almost free.
 
 ## What the issuer's free service leaves
 
-A vault that charges 0.20% cannot compete with that service. Three things are outside it:
+A vault that charges a fee cannot compete with that service. Three things are outside it:
 
-- **Large amounts.** Adding up each account's redemptions per day, **€86.5M of the €144.7M, 60%, was above €500,000**, by 17 accounts. A vault of €10M could only pay a piece of the largest ones: the biggest single redemption was about €40M.
-- **Other currencies.** The service is for euros only. Holders of the dollar, pound and franc funds have no instant exit at any size.
+- **Other currencies.** The service is for euros only. Holders of the dollar, pound and franc funds have no instant exit at any size. This is the case the live dollar vault is built for: 66 orders worth $4.27M in the second week, 59 of them within its cap per sale ([replayed against vaults of several sizes](ECONOMICS.md#a-real-week-replayed)).
+- **Large amounts.** Adding up each account's redemptions per day, €86.5M of the €144.7M was above €500,000 the first week, by 17 accounts, and €23.0M of €98.0M the second, by 23. A vault of €10M could only pay a piece of the largest ones: the biggest single redemption was about €40M.
 - **Cash on Stellar.** It pays into a bank account. For stablecoins, Spiko's documentation gives [one pair, SAFO to USDC, on Ethereum](https://docs.spiko.io/documentation/tokenization/transfers). A platform that works in stablecoins feels this: [Fipto](https://capitalpioneer.co.uk/news/fipto-and-spiko-bring-fund-yield-to-stablecoin-balances) places its clients' idle EURC, USDC and euros in Spiko's funds, and gets the money back "within one to two business days". It is a public example of such a platform, not a client of ours.
 
-[ECONOMICS.md](ECONOMICS.md) works out that LPs break even when 5.3% of the vault is used per business day. For €10M that is €0.53M of exits a day: 1.8% of what eurSAFO holders redeemed that week, or 3.1% of the part above €500,000.
+What a vault needs for its LPs to earn as much as the fund: [ECONOMICS.md](ECONOMICS.md#for-the-lp). For the dollar vault of $1M at 0.05%, it is $0.26M of exits per business day, or 38% of what SAFO holders redeemed in these two weeks.
 
 ## Who these holders are
 
@@ -81,11 +98,11 @@ On the four business days seen in full, the eurSAFO shares issued the same day c
 
 ## What these numbers do not show
 
-- **That holders would pay 0.20%.** They use a service that costs about 1 basis point. RedStone, which sells such services, writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/).
+- **That holders would pay 0.05%, or 0.20%.** They use a service that costs about 1 basis point. RedStone, which sells such services, writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/).
 - **That they want stablecoins.** The fund's [prospectus](https://cdn.spiko.finance/legal_docs/EN/Prospectus_Spiko_SICAV_EN.pdf) lets investors choose to be paid in USDC or EURC, an option the management company may suspend; we do not know how many do. Without a trustline, the accounts above are most likely paid in a bank account, or on another network.
 - **That every transfer counted as "started" is an instant withdrawal.** The command counts any transfer of shares from a holder to another account, redeemed later or not. On the evening of 22 December it also counted [one of €2,150,000](https://stellar.expert/explorer/public/tx/7d5a7d51a503fe5949dc27ebf9aa6d0a893507f32655bcc2e85123da5d5a8f9d), above the service's daily limit and not redeemed at that time. The 64% does not have this problem: it counts only the transfers followed by a redemption of the same amount.
 - **How long the holders of large amounts waited.** They place orders off chain. For the SAFO funds, Spiko gives a [3 pm Paris cut-off](https://docs.spiko.io/embedded/distributor_api_recipes/order_lifecycle/) and [access the next business day](https://docs.spiko.io/documentation/product_overview/smart_cash/funds/).
-- **A normal week.** This is one week, just before Christmas.
+- **A normal week.** These are two weeks, around Christmas.
 
 No issuer, holder or liquidity provider has committed to using Spillway yet.
 

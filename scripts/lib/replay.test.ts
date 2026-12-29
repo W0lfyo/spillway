@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { heldInFund, nextBusinessDay, type OrderDay, replay, type VaultTerms } from "./replay.ts";
+import { heldInFund, nextBusinessDay, type OrderDay, ordersByDay, replay, type VaultTerms } from "./replay.ts";
 
 const TERMS: VaultTerms = { size: 998, fee: 0.002, fundYield: 0, paidInTime: false };
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} instead of ${expected}`);
@@ -9,6 +9,19 @@ test("the issuer pays on the next business day", () => {
   assert.equal(nextBusinessDay("2026-12-17"), "2026-12-18");
   assert.equal(nextBusinessDay("2026-12-18"), "2026-12-21");
   assert.equal(nextBusinessDay("2026-12-31"), "2027-01-01");
+});
+
+test("orders in shares become amounts, day by day, in the order they came", () => {
+  const orders = [
+    { date: "2026-12-22", shares: 200_000n },
+    { date: "2026-12-23", shares: 100_000n },
+    { date: "2026-12-22", shares: 50_000n },
+  ];
+  assert.deepEqual(ordersByDay(orders, 1.5), [
+    { date: "2026-12-22", orders: [3, 0.75] },
+    { date: "2026-12-23", orders: [1.5] },
+  ]);
+  assert.deepEqual(ordersByDay([], 1.5), []);
 });
 
 test("a vault pays the orders in turn until its cash is gone, the last one in part", () => {

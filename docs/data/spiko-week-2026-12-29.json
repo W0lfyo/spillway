@@ -1,0 +1,1022 @@
+{
+  "source": "getEvents of https://mainnet.sorobanrpc.com",
+  "contract": "CAVZK26ERVGKGXLQGEOKPAQGIZS2YKN4BSXOYDMUY365EV66ZNSFEDBS",
+  "ledgers": {
+    "from": 66120062,
+    "to": 66257449
+  },
+  "period": {
+    "from": "2026-12-21T22:21:42.000Z",
+    "to": "2026-12-29T21:12:34.000Z"
+  },
+  "redemptions": 2986,
+  "accounts": 2128,
+  "accountsNow": {
+    "accounts": 2128,
+    "withoutXlm": 2031,
+    "sponsored": 2034,
+    "withoutTrustline": 2128
+  },
+  "days": [
+    {
+      "date": "2026-12-21",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-22",
+      "redemptions": 527
+    },
+    {
+      "date": "2026-12-23",
+      "redemptions": 591
+    },
+    {
+      "date": "2026-12-24",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-25",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-26",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-27",
+      "redemptions": 0
+    },
+    {
+      "date": "2026-12-28",
+      "redemptions": 1277
+    },
+    {
+      "date": "2026-12-29",
+      "redemptions": 591
+    }
+  ],
+  "funds": [
+    {
+      "contract": "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP",
+      "symbol": "eurSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (EUR)",
+      "supply": "195205390774281",
+      "redemptions": 2530,
+      "accounts": 1799,
+      "shares": "9601875675843",
+      "medianShares": "392032334",
+      "top10Shares": "2313410839000"
+    },
+    {
+      "contract": "CBGV2QFQBBGEQRUKUMCPO3SZOHDDYO6SCP5CH6TW7EALKVHCXTMWDDOF",
+      "symbol": "EUTBL",
+      "name": "Spiko EU T-Bills Money Market Fund",
+      "supply": "21507798267133",
+      "redemptions": 310,
+      "accounts": 236,
+      "shares": "1481687255570",
+      "medianShares": "563246477",
+      "top10Shares": "801671907898"
+    },
+    {
+      "contract": "CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX",
+      "symbol": "SAFO",
+      "name": "Spiko Amundi Overnight Swap Fund",
+      "supply": "16137782488934",
+      "redemptions": 72,
+      "accounts": 58,
+      "shares": "412860387571",
+      "medianShares": "411566827",
+      "top10Shares": "345210582166"
+    },
+    {
+      "contract": "CAGYRRKPFSWKM6SJOE4QAAVYMOSHMDS5WOQ4T5A2E6XNCU7LZZKUNQKP",
+      "symbol": "gbpSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (GBP)",
+      "supply": "2869358632139",
+      "redemptions": 33,
+      "accounts": 28,
+      "shares": "94594150599",
+      "medianShares": "836707940",
+      "top10Shares": "80023352388"
+    },
+    {
+      "contract": "CARUUX2FZNPH6DGJOEUFSIUQWYHNL5AVDV7PMVSHWL7OBYIBFC76F4TO",
+      "symbol": "USTBL",
+      "name": "Spiko US T-Bills Money Market Fund",
+      "supply": "3444596156427",
+      "redemptions": 27,
+      "accounts": 21,
+      "shares": "97289366678",
+      "medianShares": "552195843",
+      "top10Shares": "92603421596"
+    },
+    {
+      "contract": "CDT3KU6TQZNOHKNOHNAFFDQZDURVC3MSTL4ML7TUTZGNOPBZCLABP4FR",
+      "symbol": "UKTBL",
+      "name": "Spiko UK T-Bills Money Market Fund",
+      "supply": "746486055345",
+      "redemptions": 12,
+      "accounts": 10,
+      "shares": "34470734248",
+      "medianShares": "805093381",
+      "top10Shares": "34399597639"
+    },
+    {
+      "contract": "CAJD2IBSP7VO2VYJQUYJSOGPJINTUYV7MQITINXVPTIH3CCLCUENNMW4",
+      "symbol": "chfSAFO",
+      "name": "Spiko Amundi Overnight Swap Fund (CHF)",
+      "supply": "517736398214",
+      "redemptions": 2,
+      "accounts": 2,
+      "shares": "100937115",
+      "medianShares": "999377",
+      "top10Shares": "100937115"
+    }
+  ],
+  "paidAtOnce": {
+    "eurSAFO": {
+      "redemptions": 2530,
+      "paidAtOnce": 1759,
+      "redeemedShares": "9601875675843",
+      "paidAtOnceShares": "5111094823706",
+      "accounts": 1230,
+      "started": 2020,
+      "startedShares": "5771365641054",
+      "medianShares": 372430718,
+      "largestShares": 210733696318,
+      "startedAt": {
+        "weekend": 183,
+        "evening or night": 631,
+        "office hours": 1206
+      },
+      "keptBps": {
+        "median": 1.5389597909258987,
+        "average": 2.6820775240597516,
+        "p90": 4.194766499515521
+      },
+      "hoursCarried": {
+        "median": 21.00583333333333,
+        "p90": 104.82527777777777
+      }
+    },
+    "EUTBL": {
+      "redemptions": 310,
+      "paidAtOnce": 166,
+      "redeemedShares": "1481687255570",
+      "paidAtOnceShares": "565537477184",
+      "accounts": 126,
+      "started": 185,
+      "startedShares": "596917408694",
+      "medianShares": 469209972,
+      "largestShares": 46924431956,
+      "startedAt": {
+        "weekend": 16,
+        "evening or night": 44,
+        "office hours": 125
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 1.196206665857969,
+        "p90": 3.6692227800493904
+      },
+      "hoursCarried": {
+        "median": 19.416666666666668,
+        "p90": 99.7838888888889
+      }
+    },
+    "SAFO": {
+      "redemptions": 72,
+      "paidAtOnce": 0,
+      "redeemedShares": "412860387571",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 3,
+      "startedShares": "48668589",
+      "medianShares": 4551158,
+      "largestShares": 43826932,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 3,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "gbpSAFO": {
+      "redemptions": 33,
+      "paidAtOnce": 0,
+      "redeemedShares": "94594150599",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 0,
+      "startedShares": "0",
+      "medianShares": 0,
+      "largestShares": 0,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "USTBL": {
+      "redemptions": 27,
+      "paidAtOnce": 0,
+      "redeemedShares": "97289366678",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 1,
+      "startedShares": "75370869066",
+      "medianShares": 75370869066,
+      "largestShares": 75370869066,
+      "startedAt": {
+        "weekend": 1,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "UKTBL": {
+      "redemptions": 12,
+      "paidAtOnce": 0,
+      "redeemedShares": "34470734248",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 0,
+      "startedShares": "0",
+      "medianShares": 0,
+      "largestShares": 0,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    },
+    "chfSAFO": {
+      "redemptions": 2,
+      "paidAtOnce": 0,
+      "redeemedShares": "100937115",
+      "paidAtOnceShares": "0",
+      "accounts": 0,
+      "started": 0,
+      "startedShares": "0",
+      "medianShares": 0,
+      "largestShares": 0,
+      "startedAt": {
+        "weekend": 0,
+        "evening or night": 0,
+        "office hours": 0
+      },
+      "keptBps": {
+        "median": 0,
+        "average": 0,
+        "p90": 0
+      },
+      "hoursCarried": {
+        "median": 0,
+        "p90": 0
+      }
+    }
+  },
+  "eurSafoLargeOrders": {
+    "limitEuros": 500000,
+    "orders": [
+      {
+        "date": "2026-12-22",
+        "shares": "149473900876",
+        "above": "100494532945",
+        "transactions": [
+          "8415df059e4420eef8ef695278a9348de85d8c183c4a0a2b277131b723ea2f7f"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "shares": "147023509059",
+        "above": "98044141128",
+        "transactions": [
+          "8a7e18c646fe2bcfc0ed98889fee5cfb9852488038e7ab2664c6a0c9fd5ef9ed"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "shares": "73511754529",
+        "above": "24532386598",
+        "transactions": [
+          "2f9e8fa6443d151c6f93d18f4b2dca160e8f06a24afdd17f3fa2e057303a3f67"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "shares": "62612411724",
+        "above": "13633043793",
+        "transactions": [
+          "ad45a88f65075f7360b36d0de8ca72a1f40178e24f6749b54b58dc467f40ce66"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "shares": "245039181765",
+        "above": "196059813834",
+        "transactions": [
+          "7bb6fc7efcab3917039a33c84ba8921e7ed45f3174b2ebb39f2d2dc08b528a43"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "shares": "196031345412",
+        "above": "147051977481",
+        "transactions": [
+          "ecc77516d57e1fbac977334fd061ce3dee8d3134e633a5c8c1c93de54d3e75b6"
+        ]
+      },
+      {
+        "date": "2026-12-22",
+        "shares": "134771549970",
+        "above": "85792182039",
+        "transactions": [
+          "309ca1b0451ec38d3a69d0da47f2b97b83578e20e365f11d973645b87947d794"
+        ]
+      },
+      {
+        "date": "2026-12-23",
+        "shares": "49121414382",
+        "above": "142046451",
+        "transactions": [
+          "35dac5793d96caf2f32d38f2f288396442b2620141669d799081f4dd1fb4b157"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "49081461510",
+        "above": "102093579",
+        "transactions": [
+          "74709d25550bf97d0f34e68b7b710968810e7590125eb806864d082972668e34",
+          "fcd2ec03c7db29c1643ce443fb8041b9c5ff80e6d850533ba6a6c084c4a624e9"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "195933978085",
+        "above": "146954610154",
+        "transactions": [
+          "38e95137dcf00946b23983aad565eae3ff4796867bb50ffddaa40097663f0962",
+          "874df9e71e27a44e2a24e8168c6807fae649d005ea41c8620df547309ef4e629",
+          "bb16807bb8934b52417ae56d885ad1cea58251653ca04270a676b0de8bbce862"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "49226794735",
+        "above": "247426804",
+        "transactions": [
+          "1063f77d5a2f2bdfb7365879c00e88aebc6265439a43823f4c8ae5aebf4ecbe6"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "304699868332",
+        "above": "255720500401",
+        "transactions": [
+          "1ff7d5ed1b5f922e9f0f551d8f2cc8079864631a9d1d2dd736cf762c3b8b8344"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "72985406836",
+        "above": "24006038905",
+        "transactions": [
+          "fc51b62bd1c828cb3d85cd476509c2cee1842a2dff8bca5eb7eed66c7db24676",
+          "49ee5a9762ba515c23265014b7808301562f332258bccd717552aa0e92f97f4e"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "78036158080",
+        "above": "29056790149",
+        "transactions": [
+          "06fa10c1e1ae73a2e72016fd2cf185a7a0e85552923bd0b3b2ba6f09e21beea2"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "259628830509",
+        "above": "210649462578",
+        "transactions": [
+          "8470eade5f07e2974171bdaaf0a19c0f48958382c57d41fcd71cc043e517b737"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "195933978084",
+        "above": "146954610153",
+        "transactions": [
+          "d4fba4ab7863e8a71d481b456ecfe92aea328fb04dc8d9c85a2ba468a9adde41",
+          "24fe61fa9ea0b991685f6922908a2860abb8834f3a71e2cf150c8eac02e90556",
+          "3d590b21bf19240dbdb0ddc272adb5874f46559b07509586299619ed4a45f43e",
+          "368587348b6b9a1a4aaafe53437b9383a23f8ecfa89411960956ebb78a299b97"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "73475241781",
+        "above": "24495873850",
+        "transactions": [
+          "6aea07646b59f3b411f301b8367686f8b4157c8d9d8a4fc99cd4690cd772499f",
+          "65678d30bf0c26ef1ae95dbd628710f526eac5f09f1a0bbeba06d4145d2f8b2a"
+        ]
+      },
+      {
+        "date": "2026-12-28",
+        "shares": "88677529899",
+        "above": "39698161968",
+        "transactions": [
+          "0af7f07645ffa07ac1422ac66a8c6c999a7977ebf781df787cb4d584584e7507"
+        ]
+      },
+      {
+        "date": "2026-12-29",
+        "shares": "146938103793",
+        "above": "97958735862",
+        "transactions": [
+          "57b7c945e8f30000ee1a6f1b8133e9a07082aea67509bc072ef0bf12c98ccb20"
+        ]
+      },
+      {
+        "date": "2026-12-29",
+        "shares": "58775241517",
+        "above": "9795873586",
+        "transactions": [
+          "597345ecfc658dc0f3fce8f50b808d1a5b0e38a1ccb82fb41e1c1a68a2015bcf"
+        ]
+      },
+      {
+        "date": "2026-12-29",
+        "shares": "97966989043",
+        "above": "48987621112",
+        "transactions": [
+          "94de17451246a3100dfc25fe331fd5e245bbee85e126f26b9695bb052b0913fa"
+        ]
+      },
+      {
+        "date": "2026-12-29",
+        "shares": "587752415172",
+        "above": "538773047241",
+        "transactions": [
+          "c065ff44324b12be368135ef0eb000293a1cd95db9ffbabfe7e9a5302e29e20a"
+        ]
+      },
+      {
+        "date": "2026-12-29",
+        "shares": "59229620632",
+        "above": "10250252701",
+        "transactions": [
+          "1a29bc6f38ac0bdcd4b0fb9dbdb2828008e9ecfa579296a2dfe6a7fb12f8937c"
+        ]
+      }
+    ]
+  },
+  "safoOrders": [
+    {
+      "date": "2026-12-22",
+      "shares": "1234067674",
+      "transactions": [
+        "9ef92050ac630a639ce46bac8799bcd442c63efb09c03a247b0122b9db6e87bd"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "3151973149",
+      "transactions": [
+        "6fb63df3ee19911d472058c9e26e2807350246cd0d106fc4695c1a83b9fa7d2c"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "580999008",
+      "transactions": [
+        "8001c0af111054a043d7eb3f1ec7c175c568888f848bb7b7d955593efd5b7418",
+        "fafa0d8b21b2eb52852f4bbf3aa1994a8708ae5d39e38e1dee86649a407cfd87"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "7262487605",
+      "transactions": [
+        "9aa73c723ce9e1a8c75da4a5f9f5bf19ed22d0bed2406f8ffdab89b65913cc53"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "131378400780",
+      "transactions": [
+        "871b7f8243b3d4024fd91adbe55f3e6957be4a6c0a002135ce540b831011704d"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "48416584",
+      "transactions": [
+        "c633f856e79dc3e2ff6adbe6ff018510daa8fd55483c0fbb31bdebca46c0c3eb"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "1742997025",
+      "transactions": [
+        "6194f1fc6ff74d488d59129d5c169c61449ce44b104f906a8ee7d74a7466a90e"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "81727193",
+      "transactions": [
+        "1b164904b1d783d474f6b6fbcc9cf8e3e05af53b90fb121548dc17d726f0236e"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "67783217",
+      "transactions": [
+        "50f07056d655f4bc8d422a8f2c130c978c3df5779774df013806199a406f521b"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "3439514",
+      "transactions": [
+        "9709f40a5720b5729d0be90ea731ea8cee5960965f14367ce4e69491e91aea8d"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "40087805",
+      "transactions": [
+        "0d6a0478432aa77e6ee53229f26784e7e2e6e851f2f97fddcbbdb7b3cd0ef56a"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "62227872",
+      "transactions": [
+        "4546e8fb287bc5fa1f99c8b69b9eb908b8245751ebacc9585c2f6ea915ba8cad"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "970584",
+      "transactions": [
+        "015b60e76fd1fa9c504610e4c9a6bb8b53bd4e2a58d3bb6dbac584ace06fb2d8"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "96833168071",
+      "transactions": [
+        "6b82a46f36d3f76cb49d90c0c380f1a2be6c28cd92fe5a555bdbf5424f317733"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "shares": "144475086",
+      "transactions": [
+        "38738e465c769af4d2963f7f2bacbbdd753a67d1f738c5c86e568c454735c55b"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "290463221",
+      "transactions": [
+        "94dd58c19d901e560e51f34c96136a4810b401aa9a60c71013e25860bf8a9441"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "5052122",
+      "transactions": [
+        "19c061b50f3294e8c4886a8c22ea28fabaf2f2a13c65ec0e04ec9623690be77c",
+        "3911dcc7ec0d17407efd0884c53d413d4bfc197f9ca26d863ef00a645a167102",
+        "8da3166dcb4f5f825e999b8d39520d09d5f74da53b540cf9e72cda58c20100cb"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "450998894",
+      "transactions": [
+        "77c0ce5f514c219c53498e7b28241d182c27008ab08706379f90879bb54c92bb"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "290463221",
+      "transactions": [
+        "1138005a6241784361f05c313586cb0eff11f132bfe2ef6e97d2b299e824de5e"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "484105",
+      "transactions": [
+        "72a84c88e8544e3d17c0747dde739ab34618053c4620ec96ca78c7c5ff7603d5"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "2420526842",
+      "transactions": [
+        "27d26e08c239413166287a708a5976a87869aeb654c4e12a83351c1d6d0177bf"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "20816530",
+      "transactions": [
+        "a5174a763cdd6c26a450136ede2e8926f4d461f0667e59dca178dcca24275737"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "13554950316",
+      "transactions": [
+        "3e73822858921f0e48f7eb71b6c32d7b789b079641c3bda82c2ef46197b78344"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "484105368",
+      "transactions": [
+        "9119c219e0e6bd886ac37a56e26afedf27e9c37a6385fe3954669b0a1bb4f86b"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "48422961",
+      "transactions": [
+        "58aedcc53583db2240eed0be043ef75d89e190751b2f19af5728097eccd17b76"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "484105368",
+      "transactions": [
+        "58d9aabeae6f898b90c87d0b90ec42c2d5620feead166fad61c48ea402da699f"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "5809264421",
+      "transactions": [
+        "e3a3889576322dffb391178cf2cdad5cf3b72c39f15357f6c82c414d668d385b"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "shares": "842343341",
+      "transactions": [
+        "12669b20e21d1aad3eb4f19e48be88cc735ff3ce6960d0de672e41e2fd82ec81"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "3884932461",
+      "transactions": [
+        "214185ade54a0313036b13b4591bcb9ce86a08aca67a9a1c3659736967f40639"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "25157719549",
+      "transactions": [
+        "c7424076fd39b35d626b2cc32977b7006f6c80a7ba73c746aec7aac663c8ff18"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "10739442",
+      "transactions": [
+        "770c9ba29cf8fd338ad148341b7d4903157f99591a1096eea306a73dbb111f5d",
+        "6e224dc22d8121368c3f536254f874c5df3d7bf53df6585e81644841b98075a7"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "33866160931",
+      "transactions": [
+        "3411fc932f9d074befdb51dd060cba0b8753eb85d54f00a43e947afa5de32c3a"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "527344505",
+      "transactions": [
+        "86464bf796279023dfe77c1e06666fc47ade8cb97cb99dc13af6559f9af1fb3b"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "9676045980",
+      "transactions": [
+        "919331519895d83653563219d8e86f2c1ab55f66f371642dbfd084e47bec74a2"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "193520918",
+      "transactions": [
+        "4d7211cd82ea221f5e4760cc6a5b5b34ebaba0478fc317a834fdacf08af4b90a",
+        "1a6b4e37013d8432dd6a7b3f6c49713ede5433c643e34dfd7b4884f05c18ed4d"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "31068816",
+      "transactions": [
+        "45d5805e3381720530d5babb39d2ab94db8cafd76b73aa7882e7b8be17988f45"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "8258417147",
+      "transactions": [
+        "9ab8ca7a4ea75d79dc8cfab534aab435a99ea5d89635460e3b6e73296f8a28b5"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "2515771954",
+      "transactions": [
+        "554c5b7dd758ae5faabd7a490920bbc5e7e8c982991668ad7f58220977fd5ec3"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "203196965",
+      "transactions": [
+        "f598ee753e2e6c2e81217518fa2b6dc5b4f00855620725ea9582d86445e37c25"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "4663854162",
+      "transactions": [
+        "ffdb300c9a44a7522fac1b22524077643945e3b0787be06c3838dbaad27654e2"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "51815428",
+      "transactions": [
+        "2b074042992fe8ebea5cbb1f5ebfc73a0232c646aa5191a6e6cc0ebd0f1b2227"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "309633471",
+      "transactions": [
+        "526d0749e24cc489f4c75ad32a24bae16297d5517d18d6d8a0c7a71a483659f8"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "967604598",
+      "transactions": [
+        "4bacb9f2aa2cf59b7a97c831b3a37d825e5e8958073b71892bf95fa5bb816e82"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "967604598",
+      "transactions": [
+        "6d89a9cee3654fb6a2cb2350277d550f1ca3e176c5fa62abc133a1f96813ba60"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "1123147701",
+      "transactions": [
+        "5f523617b5d264d617853312fcceb43ecbdd1381af48f06e1922e743bc2fdc30"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "shares": "528089014",
+      "transactions": [
+        "5ce802da05bbc870bff79978eea2bf22ebf8af698f150d140076e09ddadb354e"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "661525053",
+      "transactions": [
+        "e94da15edeb52d5e8e7919759946dd84d1ecee61be450d7a4a249ac63a5077a1"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "8926289781",
+      "transactions": [
+        "7bad8223578f00d5eb053463f0502dbb459d077b011a92938cfc3c7e5544f2d4"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "2902445891",
+      "transactions": [
+        "094df773d3b1a7cd13314c29159eb087a1c9bc6d06032e937799ec0f86d0e324"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "309884472",
+      "transactions": [
+        "31a98ebdd6249c1cb635913fcea17ac5d9e32c88f468dfab0213994c467b08e6"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "7760850068",
+      "transactions": [
+        "02e1bbb5837155a9833562c64dc0c10c88eea6b6fd3bfb7b884501515569ba45"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "5579452102",
+      "transactions": [
+        "b35e4ce96a696038908e78ffa044d698e4de5300c8d3d3cb9e6118b9cd18eaa1"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "96748196",
+      "transactions": [
+        "38f34e8a55fbaca29144779c015293c2030f34c2badb3ef5999411ebb3541087"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "416017",
+      "transactions": [
+        "0c71f1367a60f90c3c3d62ac3d331c308fc214d311b77e657ad56aad3ca90b13"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "4400107",
+      "transactions": [
+        "160c54085f9ce67801915ec8917b1ac5208c915d3fc28057e89412e9b8f7dac7"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "411566827",
+      "transactions": [
+        "6741364ed24db5d8f06a6beb1acfee0e0a534df75bc6c8d7e65bef3a56d0f29d"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "4741196950",
+      "transactions": [
+        "edf6ae1ae99db47766044bd5243b6718ae0861eed10fff3e8a923cc481ce3c67"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "4838022",
+      "transactions": [
+        "f073ceccdab6bbb5d888cc05d250cfabdb0a808191f18b367a15a3db2f9b223b"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "164471933",
+      "transactions": [
+        "ed615e9e03f3f809acb01a120accabe57da94bc02eaf91dab1d62dc5c73ab5de"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "2071659342",
+      "transactions": [
+        "743c638d9ca56ace8a81528eaa06f5f6e8de839957da1e8ad8eea44eab8a1b5c"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "5727223997",
+      "transactions": [
+        "d2fe5ad86b28153daaed0cafcbf2ab8c2ce2bdf9c9efada67d14b9720643f1ee"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "77398557",
+      "transactions": [
+        "555d222f8b2f3f97c127d7e8c70ed63ad972ac66fb82e558e30ea0a0b7493631"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "9798579543",
+      "transactions": [
+        "aeea2fbc0375f375039abb8f049902c2396daa55e073a942b2265d46048ca6a7"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "3099097337",
+      "transactions": [
+        "44973bb90d8bdef76ed75ef725a1a59689713c5d319e05b6a4abf370a7c12b75"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "47286647",
+      "transactions": [
+        "aa6ecd8566eefbce5c1f57efe7ac42f79abbdafd6b0351c2c1a41a2d6ae7e5f2",
+        "b638f0c5ddb75d16beb8f8573e31730c25242e00bc7b679f734596aa0c9dc184"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "shares": "203171212",
+      "transactions": [
+        "ee1afc722f1cfc678797872e9aa46fb65955c4964ad29bc6d257e7292d1ebe28"
+      ]
+    }
+  ],
+  "safoNav": {
+    "value": 1.033611,
+    "source": "Chainlink feed on Ethereum",
+    "updatedAt": "2026-12-29T16:07:11.000Z"
+  },
+  "eurSafoSameDayEntries": [
+    {
+      "date": "2026-12-22",
+      "entered": "5594434522947",
+      "redeemed": "2046687865580",
+      "covered": "2046687865580"
+    },
+    {
+      "date": "2026-12-23",
+      "entered": "4499235058511",
+      "redeemed": "1349915791306",
+      "covered": "1349915791306"
+    },
+    {
+      "date": "2026-12-28",
+      "entered": "12003218981187",
+      "redeemed": "4141993357788",
+      "covered": "4141993357788"
+    }
+  ],
+  "eurSafoNav": {
+    "value": 1.020838,
+    "source": {
+      "name": "Spiko feed on Arbitrum One",
+      "rpcUrls": [
+        "https://arb1.arbitrum.io/rpc",
+        "https://arbitrum-one-rpc.publicnode.com"
+      ],
+      "address": "0x385d443ffa5b6fb462b988d023a5dc3b37ef1644"
+    },
+    "updatedAt": "2026-12-29T16:10:36.000Z"
+  },
+  "lastExecution": {
+    "transaction": "313718aa67470ad652d209164e9e14be6b511fdeee81ed759f5662d8d9d3cbcf",
+    "closedAt": "2026-12-29T17:19:11Z"
+  }
+}

@@ -7,9 +7,8 @@
  * (https://docs.spiko.io/documentation/tokenization/nav) and repository
  * (https://github.com/spiko-tech/stellar-contracts), then checked on chain.
  */
-import { errorText } from "@spillway/contracts/patience";
+import { errorText, PATIENCE, withPatience } from "@spillway/contracts/patience";
 import { rpc } from "@stellar/stellar-sdk";
-import { PATIENCE, withPatience } from "@spillway/contracts/patience";
 
 /** A public RPC of Stellar mainnet. It keeps the last 7 days of events. */
 export const MAINNET_RPC_URL = process.env.STELLAR_MAINNET_RPC_URL ?? "https://mainnet.sorobanrpc.com";
@@ -39,6 +38,9 @@ export const SAFO = "CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX";
 /** eurSAFO's yearly yield, from its NAV on Spiko's feed: 1.007297 on 2026-07-01, 1.020167 on 2026-12-21. */
 export const EURSAFO_YIELD = 0.028;
 
+/** SAFO's, from its NAV on Chainlink's feed: 1.023415 on 2026-10-07, 1.033611 on 2026-12-29. */
+export const SAFO_YIELD = 0.0438;
+
 /** What Spiko pays a client's bank account at once and free of charge, in euros a day (https://docs.spiko.io/documentation/account_management/deposits_withdrawals). */
 export const SPIKO_INSTANT_LIMIT = 500_000;
 
@@ -63,6 +65,13 @@ export const EURSAFO_NAV: Record<"spiko" | "chainlink", NavSource> = {
     rpcUrls: ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com"],
     address: "0x799fdc55150583b5Baa0b47065E1C901862c95d5",
   },
+};
+
+/** SAFO's official NAV in dollars, the one `proven-nav` proves. */
+export const SAFO_NAV: NavSource = {
+  name: "Chainlink feed on Ethereum",
+  rpcUrls: ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com"],
+  address: "0xC1E5FA6d48ba11cA163b03f2aBf843471eB7B2fB",
 };
 
 /** A NAV as its source published it. */

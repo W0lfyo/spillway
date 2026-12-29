@@ -12,8 +12,8 @@
  *
  * Usage: npm run demand [-- --json <file>]
  */
-import { errorText } from "@spillway/contracts/patience";
 import { writeFileSync } from "node:fs";
+import { errorText } from "@spillway/contracts/patience";
 import { Keypair, Networks, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient } from "@stellar/stellar-sdk/contract";
 import {
@@ -42,6 +42,8 @@ import {
   mainnet,
   mainnetExplorer,
   readPublishedNav,
+  SAFO,
+  SAFO_NAV,
   SPIKO_INSTANT_HUB,
   SPIKO_INSTANT_LIMIT,
   SPIKO_REDEMPTION,
@@ -230,6 +232,18 @@ async function main(): Promise<void> {
     say(`  average ${million(average)} a day: a ${million(EXAMPLE_VAULT)} Spillway vault breaks even for its LPs with ${(share * 100).toFixed(1)}% of it`);
   }
 
+  const usd = funds.find((fund) => fund.contractId === SAFO);
+  const usdNav = await readPublishedNav(SAFO_NAV);
+  const usdNavValue = Number(usdNav.price) / 10 ** usdNav.decimals;
+  // Without a free limit and its tolerance, every order counts: the issuer pays no dollar holder at once.
+  const usdOrders = largeOrders(moves.filter((move) => move.token === SAFO), SPIKO_REDEMPTION, 0n, 0n);
+  if (usd) {
+    const inDollars = (value: bigint) => (Number(value) / 10 ** SHARE_DECIMALS) * usdNavValue;
+    say(heading("The dollar fund, SAFO"));
+    say(`  NAV ${usdNavValue} (${SAFO_NAV.name}, ${new Date(usdNav.updatedAt * 1_000).toISOString()}), size $${(inDollars(usd.supply) / 1e6).toFixed(1)}M`);
+    say(`  redeemed $${(inDollars(usd.flow.shares) / 1e6).toFixed(2)}M in the whole period, by ${usdOrders.length} accounts and days; what a vault could have paid: npm run replay`);
+  }
+
   say(heading("Withdrawals paid at once, then redeemed (our reading of the transfers, see docs/DEMAND.md)"));
   const service = funds.map(({ contractId, symbol }) => ({
     symbol,
@@ -291,6 +305,8 @@ async function main(): Promise<void> {
     })),
     paidAtOnce: Object.fromEntries(service.map(({ symbol, use }) => [symbol, use])),
     eurSafoLargeOrders: { limitEuros: SPIKO_INSTANT_LIMIT, orders: large.map(({ account: _account, ...order }) => order) },
+    safoOrders: usdOrders.map(({ date, shares: redeemed, transactions }) => ({ date, shares: redeemed, transactions })),
+    safoNav: { value: usdNavValue, source: SAFO_NAV.name, updatedAt: new Date(usdNav.updatedAt * 1_000).toISOString() },
     eurSafoSameDayEntries: entries,
     eurSafoNav: { value: navValue, source: EURSAFO_NAV.spiko, updatedAt: new Date(nav.updatedAt * 1_000).toISOString() },
     lastExecution: latest && { transaction: latest.txHash, closedAt: latest.closedAt },

@@ -12,6 +12,18 @@ export interface OrderDay {
   orders: readonly number[];
 }
 
+/** Every fund share of Spiko has 5 decimals. */
+const SHARE_UNITS = 100_000;
+
+/** Orders counted in raw share units, as days of amounts at `nav`, in the order the chain has them. */
+export function ordersByDay(orders: readonly { date: string; shares: bigint }[], nav: number): OrderDay[] {
+  const days = new Map<string, number[]>();
+  for (const { date, shares } of orders) {
+    days.set(date, [...(days.get(date) ?? []), (Number(shares) / SHARE_UNITS) * nav]);
+  }
+  return [...days].map(([date, amounts]) => ({ date, orders: amounts }));
+}
+
 export interface VaultTerms {
   /** Cash of the LPs at the start. */
   size: number;
