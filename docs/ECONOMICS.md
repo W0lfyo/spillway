@@ -68,7 +68,7 @@ A new vault is empty most of the time and needs the higher fee; with regular vol
 npm run replay      # offline, from two dated files, a second
 ```
 
-It takes redemptions that took place on Stellar mainnet and plays them against vaults of several sizes. **It is a calculation, not something Spillway did.** It assumes that all these holders sell to the vault, whatever the fee and the caps, and that the issuer pays the next business day.
+It takes redemptions that took place on Stellar mainnet and plays them against vaults of several sizes. **It is a calculation, not something Spillway did.** It assumes that all these holders sell to the vault, whatever the fee, and that the issuer pays the next business day. Only the lines that say so count the caps of a vault.
 
 **The dollar fund, 22 to 29 December 2026** ([data](data/spiko-week-2026-12-29.json)): every SAFO redemption, 66 orders worth $4.27M. 59 of them are within the live vault's cap of $100,000 per sale. The two figures are for issuer's money that arrives after, or before, the next day's sales.
 
@@ -78,8 +78,11 @@ It takes redemptions that took place on Stellar mainnet and plays them against v
 | **$1M** | **47% to 65%** | **23 to 55 of 66** | **$1,241 to $1,711** | **$960** |
 | $2M | 82% to 88% | 51 to 64 of 66 | $2,173 to $2,332 | $1,920 |
 | $5M | 100% | 66 of 66 | $2,646 | $4,800 |
+| **The live vault: $1M, with its caps** | **37%** | **49 of 66** | **$970** | **$960** |
 
-So $1M is about the right size for this fund today: a vault of $5M would earn less than the fund even if everybody came.
+The caps of the live vault are $100,000 per sale and $500,000 a day, and nobody can change them any more. They keep one large order from emptying it: it pays more orders in full than the cautious case without caps, but buys less, and its LPs only earn about what the fund gives. We count one sale per order; a holder may make two in a day.
+
+So $1M is about the right size for this fund today, with higher caps: a vault of $5M would earn less than the fund even if everybody came.
 
 **The euro fund, 15 to 21 December 2026** ([data](data/spiko-large-orders-2026-12-22.json)): only what an account redeemed above €500,000 in a day counts, because the issuer pays less than that at once and for free. 19 orders from 17 accounts, €86.5M. Cautious case, money after the next day's sales:
 

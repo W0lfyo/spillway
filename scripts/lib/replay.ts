@@ -36,6 +36,8 @@ export interface VaultTerms {
    * the next business day. The chain does not tell at what time holders ask.
    */
   paidInTime: boolean;
+  /** The most it buys of one order, and in one day. Without them, only its cash limits it. */
+  caps?: { perSale: number; perDay: number };
 }
 
 export interface Replay {
@@ -47,8 +49,8 @@ export interface Replay {
   asked: number;
   /** The day on which the smallest part was bought. */
   worstDay: { date: string; part: number };
-  /** Days that ended without any cash left. */
-  emptyDays: number;
+  /** Days on which an order was not bought in full. */
+  shortDays: number;
   /** What the LPs earned once everything is paid: the fees, and the yield on the shares they carried. */
   earned: { fees: number; fundYield: number };
 }
@@ -68,10 +70,10 @@ export function nextBusinessDay(date: string): string {
 
 /**
  * Plays `days` against a vault. It pays each order as long as it has cash,
- * and the last one in part. The shares it bought go to the issuer the same
+ * and room under its caps, and the last one in part. The shares it bought go to the issuer the same
  * day and are paid the next business day, with the fund's yield in between.
  */
-export function replay(days: readonly OrderDay[], { size, fee, fundYield, paidInTime }: VaultTerms): Replay {
+export function replay(days: readonly OrderDay[], { size, fee, fundYield, paidInTime, caps }: VaultTerms): Replay {
   let cash = size;
   let waiting: { paidOn: string; amount: number }[] = [];
   const result: Replay = {
@@ -80,7 +82,7 @@ export function replay(days: readonly OrderDay[], { size, fee, fundYield, paidIn
     bought: 0,
     asked: 0,
     worstDay: { date: "", part: Infinity },
-    emptyDays: 0,
+    shortDays: 0,
     earned: { fees: 0, fundYield: 0 },
   };
   for (const { date, orders } of days) {
@@ -90,7 +92,7 @@ export function replay(days: readonly OrderDay[], { size, fee, fundYield, paidIn
 
     let bought = 0;
     for (const order of orders) {
-      const value = Math.min(order, cash / (1 - fee));
+      const value = Math.min(order, cash / (1 - fee), caps?.perSale ?? Infinity, (caps?.perDay ?? Infinity) - bought);
       cash = Math.max(0, cash - value * (1 - fee));
       bought += value;
       if (value === order) result.paidInFull++;
@@ -105,7 +107,7 @@ export function replay(days: readonly OrderDay[], { size, fee, fundYield, paidIn
     result.bought += bought;
     result.earned.fees += bought * fee;
     result.earned.fundYield += carried;
-    if (bought < asked) result.emptyDays++;
+    if (bought < asked) result.shortDays++;
     if (asked > 0 && bought / asked < result.worstDay.part) result.worstDay = { date, part: bought / asked };
   }
   return result;

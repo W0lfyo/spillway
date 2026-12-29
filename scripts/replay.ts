@@ -23,7 +23,7 @@ import { REPO_ROOT } from "./lib/artifacts.ts";
 import { say } from "./lib/demo.ts";
 import { DOLLAR_VAULT_PARAMS } from "./lib/dollar-stack.ts";
 import { heading } from "./lib/format.ts";
-import { heldInFund, ordersByDay, type OrderDay, replay } from "./lib/replay.ts";
+import { heldInFund, ordersByDay, type OrderDay, replay, type VaultTerms } from "./lib/replay.ts";
 import { EURSAFO_YIELD, SAFO_YIELD } from "./lib/spiko.ts";
 import { ONE } from "./lib/stack.ts";
 
@@ -54,8 +54,8 @@ interface Case {
   sizes: readonly number[];
   /** Exit fees. The first one is the live vault's. */
   fees: readonly number[];
-  /** The live vault's cap per sale, when it buys this fund. */
-  cap?: number;
+  /** The vault that is live for this fund: its cash, and the caps nobody can change any more. */
+  live?: { size: number; caps: NonNullable<VaultTerms["caps"]> };
 }
 
 const readWeek = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Week;
@@ -69,7 +69,10 @@ function dollarCase({ safoNav, safoOrders }: Week): Case | undefined {
     fundYield: SAFO_YIELD,
     sizes: [0.25e6, 0.5e6, 1e6, 2e6, 5e6],
     fees: [DOLLAR_VAULT_PARAMS.fee_bps / 10_000, 0.002, 0.0002],
-    cap: Number(DOLLAR_VAULT_PARAMS.max_exit_per_tx / ONE),
+    live: {
+      size: 1e6,
+      caps: { perSale: Number(DOLLAR_VAULT_PARAMS.max_exit_per_tx / ONE), perDay: Number(DOLLAR_VAULT_PARAMS.max_exit_per_day / ONE) },
+    },
   };
 }
 
@@ -87,7 +90,7 @@ function euroCase({ eurSafoNav, eurSafoLargeOrders: { limitEuros, orders } }: We
 
 const percent = (part: number, digits = 0) => `${(100 * part).toFixed(digits)}%`;
 
-function play({ title, days, currency, fundYield, sizes, fees, cap }: Case): void {
+function play({ title, days, currency, fundYield, sizes, fees, live }: Case): void {
   const million = (value: number) => `${currency}${(value / 1e6).toFixed(2)}M`;
   const money = (value: number) => `${currency}${Math.round(value).toLocaleString("en-US")}`;
   const [first, last] = [days[0], days.at(-1)];
@@ -97,9 +100,10 @@ function play({ title, days, currency, fundYield, sizes, fees, cap }: Case): voi
   for (const { date, orders } of days) {
     say(`  ${date}  ${String(orders.length).padStart(2)} orders  ${million(orders.reduce((a, b) => a + b, 0)).padStart(8)}   largest ${money(Math.max(...orders))}`);
   }
-  if (cap !== undefined) {
+  if (live) {
     const all = days.flatMap(({ orders }) => orders);
-    say(`  ${all.filter((order) => order <= cap).length} of these ${all.length} orders are within the live vault's cap of ${money(cap)} per sale`);
+    const { perSale, perDay } = live.caps;
+    say(`  The live vault buys at most ${money(perSale)} per sale and ${money(perDay)} a day; ${all.filter((order) => order <= perSale).length} of these ${all.length} orders are within the first cap`);
   }
   for (const paidInTime of [false, true]) {
     say(`\n  The issuer's money arrives ${paidInTime ? "before" : "after"} the next business day's sales${paidInTime ? "" : " (cautious)"}`);
@@ -107,13 +111,14 @@ function play({ title, days, currency, fundYield, sizes, fees, cap }: Case): voi
       `  ${"vault".padEnd(9)}${"bought".padStart(9)}        paid in full   ` +
         `${fees.map((fee) => `LPs, fee ${percent(fee, 2)}`.padStart(15)).join("")}   in the fund instead`,
     );
-    for (const size of sizes) {
-      const results = fees.map((fee) => replay(days, { size, fee, fundYield, paidInTime }));
-      const [live] = results;
-      if (!live) continue;
+    const vaults = [...sizes.map((size) => ({ size, caps: undefined })), ...(live ? [live] : [])];
+    for (const { size, caps } of vaults) {
+      const results = fees.map((fee) => replay(days, { size, fee, fundYield, paidInTime, caps }));
+      const [first] = results;
+      if (!first) continue;
       say(
-        `  ${million(size).padEnd(9)}${million(live.bought).padStart(9)} = ${percent(live.bought / live.asked).padStart(4)}  ${String(live.paidInFull).padStart(2)} of ${live.orders}       ` +
-          `${results.map(({ earned }) => money(earned.fees + earned.fundYield).padStart(15)).join("")}   ${money(heldInFund(days, size, fundYield))}`,
+        `  ${million(size).padEnd(9)}${million(first.bought).padStart(9)} = ${percent(first.bought / first.asked).padStart(4)}  ${String(first.paidInFull).padStart(2)} of ${first.orders}       ` +
+          `${results.map(({ earned }) => money(earned.fees + earned.fundYield).padStart(15)).join("")}   ${money(heldInFund(days, size, fundYield))}${caps ? "  (the live vault, with its caps)" : ""}`,
       );
     }
   }

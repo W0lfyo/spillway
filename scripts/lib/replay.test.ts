@@ -31,8 +31,17 @@ test("a vault pays the orders in turn until its cash is gone, the last one in pa
   assert.equal(result.orders, 3);
   near(result.bought, 1_000);
   near(result.worstDay.part, 1_000 / 1_400);
-  assert.equal(result.emptyDays, 1);
+  assert.equal(result.shortDays, 1);
   near(result.earned.fees, 2);
+});
+
+test("a vault with caps buys no more than them, of one order and in one day", () => {
+  const day = (date: string): OrderDay => ({ date, orders: [300, 100, 200, 50] });
+  const capped = replay([day("2026-12-16"), day("2026-12-17")], { ...TERMS, size: 10_000, caps: { perSale: 150, perDay: 350 } });
+  // Each day: 150 of the 300, all of the 100, then the 100 left under the day's cap.
+  near(capped.bought, 700);
+  assert.equal(capped.paidInFull, 2);
+  assert.equal(capped.shortDays, 2);
 });
 
 test("money that comes back too late for the next day's sales misses them", () => {
@@ -44,7 +53,7 @@ test("money that comes back too late for the next day's sales misses them", () =
   assert.ok(late.worstDay.part < 0.12);
   const inTime = replay(days, { ...TERMS, paidInTime: true });
   assert.equal(inTime.paidInFull, 3);
-  assert.equal(inTime.emptyDays, 0);
+  assert.equal(inTime.shortDays, 0);
 });
 
 test("the vault earns the fund's yield on the shares it waits for, three nights over a weekend", () => {
