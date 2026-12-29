@@ -46,6 +46,11 @@ pub const DECIMALS_OFFSET: u32 = 3;
 /// delay the desk reports: seven days.
 pub const MAX_FEE_RELEASE: u64 = 7 * guards::DAY;
 
+/// Largest shortfall, in raw stablecoin units, that does not stop deposits:
+/// 0.0001 of a stablecoin with 7 decimals. The issuer rounds each redemption
+/// down, by up to one unit, and such dust must not close the vault.
+pub const SHORTFALL_DUST: i128 = 1_000;
+
 /// Contract type of the LP share: an OpenZeppelin fungible token whose vault
 /// math uses [`total_assets`].
 pub struct SpillwayShares;
@@ -72,10 +77,10 @@ impl VaultOverrides for SpillwayShares {
         to_assets(e, shares, Rounding::Floor)
     }
 
-    /// No cap besides the share supply bound; 0 while deposits are paused or
-    /// the NAV fails its guards.
+    /// No cap besides the share supply bound; 0 while deposits are paused,
+    /// the NAV fails its guards or the vault is short.
     fn max_deposit(e: &Env, _receiver: Address) -> i128 {
-        if pausable::paused(e) || !lp_pricing_ok(e) {
+        if pausable::paused(e) || !deposits_open(e) {
             return 0;
         }
         i128::MAX
@@ -91,7 +96,7 @@ impl VaultOverrides for SpillwayShares {
         if assets <= 0 {
             panic_with_error!(e, VaultError::InvalidAmount);
         }
-        require_lp_pricing(e);
+        require_deposits_open(e);
         let shares = to_shares(e, assets, Rounding::Floor);
         if shares == 0 {
             panic_with_error!(e, VaultError::ZeroShares);
@@ -106,7 +111,7 @@ impl VaultOverrides for SpillwayShares {
     }
 
     fn max_mint(e: &Env, _receiver: Address) -> i128 {
-        if pausable::paused(e) || !lp_pricing_ok(e) {
+        if pausable::paused(e) || !deposits_open(e) {
             return 0;
         }
         supply_room(e)
@@ -122,7 +127,7 @@ impl VaultOverrides for SpillwayShares {
         if shares <= 0 {
             panic_with_error!(e, VaultError::InvalidAmount);
         }
-        require_lp_pricing(e);
+        require_deposits_open(e);
         if shares > supply_room(e) {
             panic_with_error!(e, VaultError::MathOverflow);
         }
@@ -276,11 +281,16 @@ pub(crate) fn holdings(e: &Env, config: &VaultConfig) -> i128 {
     add(e, cash(e, config), held_value)
 }
 
-/// Everything the LPs own, in stablecoin: the vault's holdings, minus the
-/// queue debt and the exit fees not released yet. Never negative.
-pub(crate) fn total_assets(e: &Env) -> i128 {
+/// The vault's holdings, minus the queue debt and the exit fees not released
+/// yet. Negative when the vault is short.
+fn net_assets(e: &Env) -> i128 {
     let owned = sub(e, holdings(e, &storage::config(e)), queue_debt(e));
-    sub(e, owned, locked_fees(e)).max(0)
+    sub(e, owned, locked_fees(e))
+}
+
+/// Everything the LPs own, in stablecoin. Never negative.
+pub(crate) fn total_assets(e: &Env) -> i128 {
+    net_assets(e).max(0)
 }
 
 /// Exit fees not released to the LPs yet, rounded up.
@@ -395,5 +405,20 @@ pub(crate) fn require_lp_pricing(e: &Env) {
     let config = storage::config(e);
     if fund_exposure(e, &config) > 0 {
         guards::guarded_nav(e, &config, &storage::params(e));
+    }
+}
+
+/// `true` when a deposit gets shares worth what it brings: they can be priced
+/// (see [`lp_pricing_ok`]), and the vault is not short.
+fn deposits_open(e: &Env) -> bool {
+    lp_pricing_ok(e) && net_assets(e) >= -SHORTFALL_DUST
+}
+
+/// Panics when a deposit would not get shares worth what it brings: with the
+/// NAV guard's error, or [`VaultError::VaultShort`].
+fn require_deposits_open(e: &Env) {
+    require_lp_pricing(e);
+    if net_assets(e) < -SHORTFALL_DUST {
+        panic_with_error!(e, VaultError::VaultShort);
     }
 }

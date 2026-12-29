@@ -303,7 +303,13 @@ export const VaultError = {
    * The redemption is worth less than 1/16 of what the vault holds while
    * another one is open: it waits, and goes with the next one.
    */
-  26 : { message: "RedemptionTooSmall" }
+  26 : { message: "RedemptionTooSmall" },
+  /**
+   * The vault owes more than it holds, after a fall of the NAV that
+   * nobody outside the withdrawal queue was there to bear. A deposit made
+   * now would pay for it, so the vault refuses deposits.
+   */
+  27 : { message: "VaultShort" }
 }
 
 /**

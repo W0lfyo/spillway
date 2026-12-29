@@ -46,7 +46,7 @@ use crate::interfaces::VaultClient;
 const BPS: i128 = 10_000;
 
 /// Errors of this contract. They start at 101 because an error of the vault
-/// (1 to 26, see its `VaultError`) comes through `pay` and `quote_pay` with
+/// (1 to 27, see its `VaultError`) comes through `pay` and `quote_pay` with
 /// its own code.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]

@@ -33,10 +33,10 @@
 //!
 //! A queued withdrawal is a fixed debt. When the NAV falls while almost all
 //! the LPs are in the queue, the LPs who stay can own less than the loss: the
-//! vault is then **short**, its last queued withdrawals wait, and the next
-//! deposit pays the difference. The model follows that case too: a newcomer
-//! loses at most what was missing, and what is missing is at most what the
-//! NAV falls took.
+//! vault is then **short**, its last queued withdrawals wait, and it refuses
+//! deposits, which would pay the difference. The model follows that case too:
+//! whatever happened before, a deposit is worth what it brought, and what is
+//! missing is at most what the NAV falls took.
 //!
 //! [`World::round_trip`] checks that a new LP who deposits and redeems at
 //! once, with or without an instant exit in between, never gets back more
@@ -53,7 +53,7 @@ use soroban_sdk::{
     testutils::{Address as _, MuxedAddress as _},
     Address, MuxedAddress, I256,
 };
-use spillway_vault::DECIMALS_OFFSET;
+use spillway_vault::{DECIMALS_OFFSET, SHORTFALL_DUST};
 use test_usd::FAUCET_MAX;
 
 use crate::{SpillwayEnv, DAY, ONE};
@@ -149,8 +149,9 @@ impl World {
 
     /// Applies `op`, then checks every invariant. The share price may fall
     /// with a lower NAV only (see [`World::nav_falls`]), and by the desk's
-    /// rounding, one raw unit of `total_assets` per settled redemption. When
-    /// the vault is short, a deposit first pays what is missing.
+    /// rounding, one raw unit of `total_assets` per settled redemption. A
+    /// deposit may pay for that dust, never for more: the vault refuses it
+    /// when it is short.
     pub fn step(&mut self, op: &Op) {
         if let Op::NavFall { bps } = *op {
             self.nav_falls(bps);
@@ -158,6 +159,7 @@ impl World {
         }
         let (assets, supply) = self.price();
         let missing = self.shortfall();
+        let dust = if missing > SHORTFALL_DUST { 0 } else { missing };
         let open_before = self.env.vault.open_redemptions().len();
         self.apply(op);
         self.check();
@@ -166,7 +168,7 @@ impl World {
         let desk_rounding = i128::from(settled);
         self.lost += desk_rounding;
         assert!(
-            self.product(assets_after + desk_rounding + missing, supply)
+            self.product(assets_after + desk_rounding + dust, supply)
                 >= self.product(assets, supply_after),
             "share price fell after {op:?}: {assets}/{supply} -> {assets_after}/{supply_after}"
         );
@@ -219,7 +221,9 @@ impl World {
                 }
                 let lp = &self.lps[lp % LPS];
                 env.usd.faucet(lp, &assets);
-                let _ = vault.try_deposit(&assets, lp, lp, lp);
+                let short = self.shortfall() > SHORTFALL_DUST;
+                let deposited = vault.try_deposit(&assets, lp, lp, lp).is_ok();
+                assert!(!(short && deposited), "a deposit paid what is missing");
             }
             Op::Exit {
                 shares,
@@ -324,7 +328,16 @@ impl World {
         let lp = Address::generate(&self.env.e);
         self.env.usd.faucet(&lp, &assets);
         match vault.try_deposit(&assets, &lp, &lp, &lp) {
-            Ok(Ok(shares)) if shares > 0 => Some((lp, shares)),
+            Ok(Ok(shares)) if shares > 0 => {
+                // Worth what it brought, minus the rounding to a whole share.
+                let (total, supply) = self.price();
+                let lost = assets - vault.convert_to_assets(&shares);
+                assert!(
+                    lost <= total / supply + 2 + SHORTFALL_DUST,
+                    "a deposit of {assets} lost {lost}"
+                );
+                Some((lp, shares))
+            }
             _ => None,
         }
     }

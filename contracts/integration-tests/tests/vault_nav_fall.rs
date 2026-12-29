@@ -8,8 +8,8 @@
 
 use integration_tests::{default_params, SpillwayEnv, DAY, ONE};
 use proptest::prelude::*;
-use soroban_sdk::{Address, Error, InvokeError};
-use spillway_vault::{VaultError, VaultParams};
+use soroban_sdk::{testutils::Address as _, Address, Error, InvokeError};
+use spillway_vault::{VaultError, VaultParams, SHORTFALL_DUST};
 
 fn err<T>(e: VaultError) -> Result<T, Result<Error, InvokeError>> {
     Err(Ok(e.into()))
@@ -96,7 +96,7 @@ fn a_withdrawal_queued_before_the_fall_leaves_the_loss_to_the_lps_who_stay() {
 }
 
 #[test]
-fn when_everyone_is_in_the_queue_the_last_ones_wait_and_a_newcomer_pays_the_loss() {
+fn when_everyone_is_in_the_queue_the_last_ones_wait_and_no_newcomer_pays_the_loss() {
     let (env, large, small, _) = after_exit();
     let shares = |lp: &Address| env.vault.balance(lp);
     let first = env.vault.request_withdraw(&large, &large, &shares(&large));
@@ -111,12 +111,56 @@ fn when_everyone_is_in_the_queue_the_last_ones_wait_and_a_newcomer_pays_the_loss
     assert_eq!(env.vault.claim(&first), 60_000 * ONE);
     assert_eq!(env.vault.try_claim(&last), err(VaultError::NotClaimable));
 
-    // The next deposit pays it: a known limit (`docs/SECURITY.md`). A plain
-    // transfer of 150 to the vault would do the same at nobody's expense.
-    let newcomer = env.lp(1_000 * ONE);
-    assert_eq!(env.vault.total_assets(), 850 * ONE);
+    // A deposit would pay it, so the vault refuses deposits.
+    let newcomer = Address::generate(&env.e);
+    env.usd.faucet(&newcomer, &(2_000 * ONE));
+    let amount = 1_000 * ONE;
+    assert_eq!(env.vault.max_deposit(&newcomer), 0);
+    assert_eq!(env.vault.max_mint(&newcomer), 0);
+    assert_eq!(
+        env.vault
+            .try_deposit(&amount, &newcomer, &newcomer, &newcomer),
+        err(VaultError::VaultShort)
+    );
+    assert_eq!(
+        env.vault.try_mint(&amount, &newcomer, &newcomer, &newcomer),
+        err(VaultError::VaultShort)
+    );
+
+    // A plain transfer of the missing 150, by anyone, pays the last one and
+    // opens the vault again. The newcomer then keeps what it brings.
+    env.usd.mint(&env.vault.address, &(150 * ONE), &env.issuer);
     assert_eq!(env.vault.claim(&last), 40_000 * ONE);
-    assert_close(leave(&env, &newcomer), 850 * ONE);
+    env.vault.deposit(&amount, &newcomer, &newcomer, &newcomer);
+    assert_close(leave(&env, &newcomer), amount);
+}
+
+/// The issuer rounds each payment down. When everyone is in the queue, one
+/// missing unit must not close the vault.
+#[test]
+fn a_rounding_shortfall_does_not_stop_deposits() {
+    for (missing, open) in [(SHORTFALL_DUST, true), (SHORTFALL_DUST + 1, false)] {
+        let env = SpillwayEnv::new();
+        let lp = env.lp(1_000 * ONE);
+        let holder = env.holder(500_000 * ONE);
+        env.vault.instant_exit(&holder, &(500 * ONE), &0);
+        env.vault
+            .request_withdraw(&lp, &lp, &env.vault.balance(&lp));
+        let redemption = env.vault.submit_redemptions();
+        env.pass_days(1);
+        env.vault.settle(&redemption);
+        // The vault now holds cash only: leave it what it owes, minus
+        // `missing`.
+        let spare = env.vault_cash() - env.vault.queue_debt() - env.vault.locked_fees();
+        let out = spare + missing;
+        env.usd.transfer(&env.vault.address, &env.issuer, &out);
+
+        assert_eq!(env.vault.max_deposit(&holder) > 0, open);
+        let newcomer = Address::generate(&env.e);
+        env.usd.faucet(&newcomer, &ONE);
+        let deposit = env.vault.try_deposit(&ONE, &newcomer, &newcomer, &newcomer);
+        assert_eq!(deposit.is_ok(), open);
+    }
 }
 
 #[test]

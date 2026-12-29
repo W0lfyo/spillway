@@ -30,6 +30,7 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   NothingToSubmit: "There are no fund shares to send to the issuer, or its daily gate is used up.",
   TooManyOpenRedemptions: "Too many redemptions are open at the issuer. Collect some first.",
   RedemptionTooSmall: "Too few fund shares to send while another redemption is open. They go with the next one.",
+  VaultShort: "The vault owes more than it holds after a fall of the NAV, so it takes no deposits until that is repaired.",
   VaultNotAuthorized: "The fund's issuer has not approved the vault, or has frozen it, so it cannot buy or redeem shares.",
   InvalidParameter: "A parameter is out of the allowed range.",
   MathOverflow: "That amount is too large.",

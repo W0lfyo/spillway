@@ -76,7 +76,7 @@ mod standard;
 mod storage;
 mod types;
 
-pub use accounting::{SpillwayShares, DECIMALS_OFFSET, MAX_FEE_RELEASE};
+pub use accounting::{SpillwayShares, DECIMALS_OFFSET, MAX_FEE_RELEASE, SHORTFALL_DUST};
 pub use guards::{MAX_FEE_BPS, MAX_NAV_AGE, MAX_NAV_DIVERGENCE_BPS, MAX_NAV_JUMP_BPS, MIN_NAV_AGE};
 pub use interfaces::DeskRequest;
 pub use standard::FundStandard;
