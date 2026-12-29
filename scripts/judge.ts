@@ -16,7 +16,7 @@ import { fundPay, mockOperator, provenNav, spikoAdapter, spillwayVault } from "@
 import { provePrice } from "@spillway/contracts/ethereum";
 import { invoiceReference } from "@spillway/contracts/invoice";
 import { errorText } from "@spillway/contracts/patience";
-import { refusalOf, withOtherAccount, withPrice } from "@spillway/contracts/tampering";
+import { BAD_SIGNATURE, signatureRefusal, withOtherAccount, withPrice } from "@spillway/contracts/tampering";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { type Order, payInvoice } from "../examples/pay-invoice.ts";
 import { type Actor, actorFromKeypair, freshActor } from "./lib/accounts.ts";
@@ -28,7 +28,7 @@ import { amount, heading } from "./lib/format.ts";
 import { explorer, NETWORK, server } from "./lib/network.ts";
 import { SAFO_FEED } from "./lib/proven-nav.ts";
 import { mainnetExplorer, SAFO } from "./lib/spiko.ts";
-import { connectOurs, runningWasmHash, SHARE, SHARE_DECIMALS } from "./lib/spiko-stack.ts";
+import { connectOurs, NAV_DECIMALS, runningWasmHash, SHARE, SHARE_DECIMALS } from "./lib/spiko-stack.ts";
 import { openSponsoredAccounts, sendSponsored, xlmBalance } from "./lib/sponsor.ts";
 import { ONE } from "./lib/stack.ts";
 import { CLASSIC_FEE, expectRefusal, Journal } from "./lib/tx.ts";
@@ -70,7 +70,7 @@ async function sameBytecodeAsSafo(ids: Ids): Promise<string[]> {
 
 async function builtFromThisRepository(ids: Ids): Promise<string[]> {
   return Promise.all(
-    DOLLAR_CONTRACTS.filter(({ key }) => key !== "faucet").map(async ({ key, label, wasm }) => {
+    DOLLAR_CONTRACTS.map(async ({ key, label, wasm }) => {
       const { hash } = readWasm(wasm);
       same(label, await runningWasmHash(ids[key], server), hash);
       return `    ${label.padEnd(16)} ${hash.slice(0, 12)}…  ${explorer.contract(ids[key])}`;
@@ -79,13 +79,14 @@ async function builtFromThisRepository(ids: Ids): Promise<string[]> {
 }
 
 async function nobodyInCharge(ids: Ids): Promise<string[]> {
-  const [vault, adapter] = await Promise.all([
-    new spillwayVault.Client(reading(ids.vault)).get_admin(),
-    new spikoAdapter.Client(reading(ids.adapter)).get_admin(),
-  ]);
-  same("admin of the vault", vault.result ?? "none", "none");
-  same("admin of the adapter", adapter.result ?? "none", "none");
-  return ["    get_admin returns nothing, on the vault and on its adapter"];
+  const contracts = { vault: new spillwayVault.Client(reading(ids.vault)), adapter: new spikoAdapter.Client(reading(ids.adapter)) };
+  for (const [name, client] of Object.entries(contracts)) {
+    const [admin, roles] = await Promise.all([client.get_admin(), client.get_existing_roles()]);
+    same(`admin of the ${name}`, admin.result ?? "none", "none");
+    // A guardian could still pause the vault.
+    same(`roles given on the ${name}`, roles.result.join(", ") || "none", "none");
+  }
+  return ["    no admin and no other role, on the vault and on its adapter"];
 }
 
 async function priceOnlyFromEthereum(ids: Ids): Promise<string[]> {
@@ -97,6 +98,7 @@ async function priceOnlyFromEthereum(ids: Ids): Promise<string[]> {
     nav.check({ block: price.block, proof: price.proof }).then(({ result }) => result),
     expectRefusal(() => nav.check(withPrice(price, lie))),
   ]);
+  same("the price the contract accepts", truth.price, price.answer * 10n ** BigInt(NAV_DECIMALS - SAFO_FEED.decimals));
   const dollars = (answer: bigint) => amount(answer, 6, SAFO_FEED.decimals);
   return [
     `    ${dollars(price.answer)}: accepted, ${truth.signers} of 512 validators signed https://beaconcha.in/slot/${price.slot}`,
@@ -153,7 +155,7 @@ async function platformCannotDivert(paid: Paid): Promise<string[]> {
   const stolen = withOtherAccount(tx.signed, order.supplier, Keypair.random().publicKey());
   const bump = TransactionBuilder.buildFeeBumpTransaction(platform.keypair, CLASSIC_FEE, stolen, NETWORK.passphrase);
   bump.sign(platform.keypair);
-  same("the network's answer", refusalOf(await server.sendTransaction(bump)), "txBadAuth");
+  same("the network's answer", signatureRefusal(await server.sendTransaction(bump)), BAD_SIGNATURE);
   return ["    refused by the network: txBadAuth, the company's signature is not for this payment"];
 }
 

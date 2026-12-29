@@ -46,7 +46,7 @@ export const SHARE_DECIMALS = 5;
 /** One whole fund share. */
 export const SHARE = 10n ** BigInt(SHARE_DECIMALS);
 /** Decimals of the NAV feeds. */
-const NAV_DECIMALS = 7;
+export const NAV_DECIMALS = 7;
 
 /** The roles of Spiko's permission manager. */
 export const ROLE = {

@@ -6,7 +6,7 @@
  */
 import type { provenNav } from "@spillway/contracts";
 import { hex, type ProvenPrice, provePrice, toHex } from "@spillway/contracts/ethereum";
-import { refusalOf, withOtherAccount } from "@spillway/contracts/tampering";
+import { signatureRefusal, withOtherAccount } from "@spillway/contracts/tampering";
 import { Keypair } from "@stellar/stellar-sdk";
 import type { SpikoFund } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
@@ -19,13 +19,17 @@ import { read } from "./tx.ts";
 /** What happened to an attack: the name of the refusal, or undefined if it went through. */
 export type Outcome = string | undefined;
 
-/** The refusal of a contract call. Any other failure, such as a network one, says nothing about the attack: it is thrown. */
-async function outcomeOf(call: Promise<unknown>): Promise<Outcome> {
+/**
+ * The refusal of a contract call: `guard`, or any of the contract's errors when
+ * none is given. Any other failure, such as a network one, says nothing about
+ * the attack: it is thrown.
+ */
+async function outcomeOf(call: Promise<unknown>, guard?: string): Promise<Outcome> {
   try {
     await call;
     return undefined;
   } catch (error) {
-    if (error instanceof ContractError) return error.code;
+    if (error instanceof ContractError && error.code === (guard ?? error.code)) return error.code;
     throw error;
   }
 }
@@ -51,13 +55,13 @@ export function checkProof(fund: SpikoFund, { block, proof }: Pick<ProvenPrice, 
 /** An account the issuer never approved sells `shares` it does not have. */
 export function sellWithoutApproval(fund: SpikoFund, shares: bigint): Promise<Outcome> {
   const holder = Keypair.random().publicKey();
-  return outcomeOf(read(reader(fund).vault.instant_exit({ holder, shares, min_out: 0n })));
+  return outcomeOf(read(reader(fund).vault.instant_exit({ holder, shares, min_out: 0n })), "NotEligible");
 }
 
 /** The same company pays the same invoice a second time. */
 export function payTwice(fund: SpikoFund): Promise<Outcome> {
   const { payer, to, amount, shares, reference } = PAID_INVOICE;
-  return outcomeOf(named(read(payClient(fund).pay({ payer, to, amount, max_shares: shares, reference: hex(reference) }))));
+  return outcomeOf(named(read(payClient(fund).pay({ payer, to, amount, max_shares: shares, reference: hex(reference) }))), "InvoiceAlreadyPaid");
 }
 
 /**
@@ -71,5 +75,5 @@ export async function stealPayment(fund: SpikoFund, { company, platform, supplie
   await tx.sign();
   if (!tx.signed) throw new Error("The transaction was not signed.");
   const thief = Keypair.random().publicKey();
-  return refusalOf(await server.sendTransaction(sponsored(withOtherAccount(tx.signed, invoice.to, thief), platform)));
+  return signatureRefusal(await server.sendTransaction(sponsored(withOtherAccount(tx.signed, invoice.to, thief), platform)));
 }

@@ -1,5 +1,5 @@
 import { hex, type ProvenPrice, toHex } from "@spillway/contracts/ethereum";
-import { withOtherAccount, withPrice } from "@spillway/contracts/tampering";
+import { BAD_SIGNATURE, signatureRefusal, withOtherAccount, withPrice } from "@spillway/contracts/tampering";
 import { Account, Asset, FeeBumpTransaction, Keypair, Networks, Operation, type Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { sponsored } from "./sponsor.ts";
@@ -65,5 +65,24 @@ describe("withOtherAccount", () => {
     const bump = sponsored(withOtherAccount(signed(), supplier.publicKey(), thief.publicKey()), platform);
     expect(bump).toBeInstanceOf(FeeBumpTransaction);
     expect(signedBy(platform, bump)).toBe(true);
+  });
+});
+
+describe("what the network says of a signature", () => {
+  type Answer = Parameters<typeof signatureRefusal>[0];
+  const answer = (status: string, type?: string) => ({ status, errorResult: type && { result: { type } } }) as unknown as Answer;
+  /** The platform's envelope is good, the transaction inside is not. */
+  const inside = (type: string) =>
+    ({ status: "ERROR", errorResult: { result: { type: "txFeeBumpInnerFailed", value: { result: { result: { type } } } } } }) as unknown as Answer;
+
+  it("is a refusal, or nothing when it takes the transaction", () => {
+    expect(signatureRefusal(inside(BAD_SIGNATURE))).toBe(BAD_SIGNATURE);
+    expect(signatureRefusal(answer("ERROR", BAD_SIGNATURE))).toBe(BAD_SIGNATURE);
+    expect(signatureRefusal(answer("PENDING"))).toBeUndefined();
+  });
+  it("is unknown when it stops the transaction for another reason", () => {
+    expect(() => signatureRefusal(inside("txBadSeq"))).toThrow(/before it looked at the signature \(txBadSeq\)/);
+    expect(() => signatureRefusal(answer("ERROR", "txInsufficientBalance"))).toThrow(/txInsufficientBalance/);
+    expect(() => signatureRefusal(answer("TRY_AGAIN_LATER"))).toThrow(/TRY_AGAIN_LATER/);
   });
 });

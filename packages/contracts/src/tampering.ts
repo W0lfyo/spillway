@@ -37,10 +37,18 @@ export function withOtherAccount(tx: Transaction, from: string, to: string): Tra
   return changed;
 }
 
-/** The name of the network's refusal of a transaction just sent, or undefined when it took it. */
-export function refusalOf({ status, errorResult }: rpc.Api.SendTransactionResponse): string | undefined {
+/** The network's refusal of a transaction whose signatures are for another one. */
+export const BAD_SIGNATURE = "txBadAuth";
+
+/**
+ * What the network said of the signatures of a transaction just sent:
+ * `BAD_SIGNATURE`, or undefined when it took it. A refusal for another reason,
+ * such as a fee, says nothing about them: it is thrown.
+ */
+export function signatureRefusal({ status, errorResult }: rpc.Api.SendTransactionResponse): typeof BAD_SIGNATURE | undefined {
   if (status === "PENDING" || status === "DUPLICATE") return undefined;
   const refusal = errorResult?.result;
-  if (!refusal) throw new Error(`The network is busy (${status}). Try again in a moment.`);
-  return refusal.type === "txFeeBumpInnerFailed" ? refusal.value.result.result.type : refusal.type;
+  const reason = refusal?.type === "txFeeBumpInnerFailed" ? refusal.value.result.result.type : refusal?.type;
+  if (reason === BAD_SIGNATURE) return BAD_SIGNATURE;
+  throw new Error(`The network stopped this transaction before it looked at the signature (${reason ?? status}). Try again in a moment.`);
 }

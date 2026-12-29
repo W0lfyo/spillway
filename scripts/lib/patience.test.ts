@@ -9,7 +9,7 @@ function serverAnswering(...answers: (Answer | Error)[]) {
   const calls = { count: 0 };
   const post = withRetries(() => {
     const answer = answers[Math.min(calls.count++, answers.length - 1)];
-    return answer instanceof Error || !answer ? Promise.reject(answer ?? new Error("no answer")) : Promise.resolve({ data: { ...answer } });
+    return answer instanceof Error || !answer ? Promise.reject(answer ?? new Error("no answer")) : Promise.resolve({ data: structuredClone(answer) });
   }, { attempts: 5, waitMs: 0 });
   return { calls, ask: async (method: string) => (await post("https://rpc.test", { method })).data };
 }
@@ -33,6 +33,23 @@ test("a request the server calls wrong is not repeated", async () => {
 test("a transaction whose first answer was lost counts as sent", async () => {
   const { ask } = serverAnswering(new Error("socket closed"), { result: { status: "DUPLICATE" } });
   assert.deepEqual(await ask("sendTransaction"), OK);
+});
+
+test("a transaction that ran before it was sent again counts as sent", async () => {
+  const usedSequence: Answer = { result: { status: "ERROR", hash: "abc" } };
+  const lost = new Error("socket closed");
+  for (const status of ["SUCCESS", "FAILED"]) {
+    const { ask } = serverAnswering(lost, usedSequence, { result: { status } });
+    assert.equal((await ask("sendTransaction")).result?.status, "PENDING");
+  }
+  const { ask } = serverAnswering(lost, usedSequence, { result: { status: "NOT_FOUND" } });
+  assert.equal((await ask("sendTransaction")).result?.status, "ERROR");
+});
+
+test("a refusal at the first try is reported at once", async () => {
+  const { calls, ask } = serverAnswering({ result: { status: "ERROR", hash: "abc" } });
+  assert.equal((await ask("sendTransaction")).result?.status, "ERROR");
+  assert.equal(calls.count, 1);
 });
 
 test("a duplicate at the first try is reported as it is", async () => {

@@ -20,10 +20,11 @@ const WRONG_REQUEST = new Set([-32700, -32600, -32601, -32602]);
 
 interface RpcRequest {
   method?: string;
+  params?: unknown;
 }
 interface RpcAnswer {
   error?: { code?: number; message?: string };
-  result?: { status?: string };
+  result?: { status?: string; hash?: string };
 }
 type Post = (url: string, request: RpcRequest) => Promise<{ data: RpcAnswer }>;
 
@@ -35,9 +36,21 @@ function passingProblem({ error, result }: RpcAnswer): string | undefined {
 }
 
 /**
+ * Whether a transaction sent again had arrived the first time. While it waits
+ * the network answers `DUPLICATE`. Once it ran, the network refuses its
+ * sequence number, used by then: the transaction itself must be looked up.
+ */
+async function hadArrived(post: Post, url: string, { status, hash }: NonNullable<RpcAnswer["result"]>): Promise<boolean> {
+  if (status !== "ERROR" || !hash) return status === "DUPLICATE";
+  const { data } = await post(url, { ...LOOKUP, params: { hash } });
+  return data.result?.status === "SUCCESS" || data.result?.status === "FAILED";
+}
+const LOOKUP = { jsonrpc: "2.0", id: 1, method: "getTransaction" };
+
+/**
  * Wraps the function that posts requests to the RPC. A transaction sent twice
- * cannot run twice: it is the same signed transaction, and the network answers
- * `DUPLICATE`, which here means that the first try did arrive.
+ * cannot run twice, because it is the same signed transaction. It counts as
+ * sent when the first try did arrive.
  */
 export function withRetries(post: Post, { attempts, waitMs } = RETRIES): Post {
   return async (url, request) => {
@@ -47,7 +60,7 @@ export function withRetries(post: Post, { attempts, waitMs } = RETRIES): Post {
         const response = await post(url, request);
         if (last || passingProblem(response.data) === undefined) {
           const { result } = response.data;
-          if (attempt > 1 && request.method === "sendTransaction" && result?.status === "DUPLICATE") result.status = "PENDING";
+          if (attempt > 1 && request.method === "sendTransaction" && result && (await hadArrived(post, url, result))) result.status = "PENDING";
           return response;
         }
       } catch (error) {

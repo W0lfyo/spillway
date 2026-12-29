@@ -1,0 +1,41 @@
+# Runs `npm run demo` (scripts/demo.ts): a new fund and a new vault on testnet,
+# from the first deposit to the profit of those who funded it. Its log gives
+# the explorer link of every transaction. It takes about 5 minutes and depends
+# on testnet and on public Ethereum servers, so it is not part of CI.
+name: Full demo
+
+on:
+  push:
+    paths:
+      - "packages/contracts/**"
+      - "scripts/**"
+      - "deployments/wasm/*.wasm"
+      - ".github/workflows/demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: From nothing to the profit, on testnet
+        run: |
+          for attempt in 1 2; do
+            if npm run demo; then exit 0; fi
+            echo "::warning::Attempt $attempt failed"
+            sleep 20
+          done
+          exit 1

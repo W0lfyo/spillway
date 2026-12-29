@@ -173,7 +173,7 @@ export function HomeScreen() {
 
       <div className="stats">
         <Stat
-          label="of tokenized real-world assets on Stellar have no on-chain market"
+          label="of the value of tokenized real-world assets on Stellar has no on-chain market"
           value="83%"
           share={83}
           sub={
