@@ -29,7 +29,8 @@
 //!    payout (also when it is paid to a muxed sub-account address) and
 //!    `total_assets` does not fall.
 //! 5. **A redemption pays its preview, and a queued withdrawal pays the
-//!    amount fixed at request.**
+//!    amount fixed at request.** An LP who leaves with cash alone, while the
+//!    NAV fails its guards, gets at most what its shares are worth.
 //!
 //! A queued withdrawal is a fixed debt. When the NAV falls while almost all
 //! the LPs are in the queue, the LPs who stay can own less than the loss: the
@@ -94,6 +95,9 @@ pub enum Op {
     Redeem { lp: usize, percent: i128 },
     /// An LP queues `percent` of its shares for withdrawal.
     Queue { lp: usize, percent: i128 },
+    /// An LP leaves with `percent` of its shares for its part of the cash
+    /// alone. The vault accepts it only when the NAV fails its guards.
+    LeaveWithCash { lp: usize, percent: i128 },
     /// Anyone claims every queued withdrawal the vault can pay.
     Claim,
 }
@@ -284,6 +288,16 @@ impl World {
                     if let Ok(Ok(id)) = vault.try_request_withdraw(&lp, &lp, &shares) {
                         self.queued.push((id, lp, owed));
                     }
+                }
+            }
+            Op::LeaveWithCash { lp, percent } => {
+                let lp = &self.lps[lp % LPS];
+                let shares = vault.balance(lp) * percent.clamp(1, 100) / 100;
+                let priced = vault.max_deposit(lp) > 0 || vault.max_redeem(lp) > 0;
+                let most = vault.convert_to_assets(&shares).min(vault.free_liquidity());
+                if let Ok(Ok(paid)) = vault.try_redeem_cash_only(lp, lp, &shares) {
+                    assert!(!priced, "an LP got less than the price it could have");
+                    assert!(paid <= most, "{paid} paid for shares worth {most}");
                 }
             }
             Op::Claim => self.claim_all(),

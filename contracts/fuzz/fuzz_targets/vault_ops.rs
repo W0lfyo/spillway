@@ -41,6 +41,10 @@ enum RawOp {
         lp: u8,
         percent: u8,
     },
+    LeaveWithCash {
+        lp: u8,
+        percent: u8,
+    },
     Claim,
 }
 
@@ -83,6 +87,10 @@ impl RawOp {
                 percent: i128::from(percent),
             },
             RawOp::Queue { lp, percent } => Op::Queue {
+                lp: usize::from(lp),
+                percent: i128::from(percent),
+            },
+            RawOp::LeaveWithCash { lp, percent } => Op::LeaveWithCash {
                 lp: usize::from(lp),
                 percent: i128::from(percent),
             },

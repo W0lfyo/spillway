@@ -13,7 +13,8 @@ use crate::{
     mini::{MiniBlock, MiniEthereum, MiniProof, Trie, AGGREGATOR},
     trie::Proofs,
     Asset, Committee, CommitteeAdvanced, NavProven, PriceData, ProvenNav, ProvenNavClient,
-    ProvenNavConfig, ProvenNavError, MAX_HISTORY, MIN_SIGNERS, SLOTS_PER_PERIOD,
+    ProvenNavConfig, ProvenNavError, MAX_BLOCK_AGE, MAX_HISTORY, MIN_SIGNERS, SECONDS_PER_SLOT,
+    SLOTS_PER_PERIOD,
 };
 
 /// The committee in office at the start of every test.
@@ -22,6 +23,8 @@ const PERIOD: u64 = 500;
 const SLOT: u64 = PERIOD * SLOTS_PER_PERIOD + 4_000;
 /// A Tuesday.
 const NOW: u32 = 1_798_560_000;
+/// When slot 0 was: the block that `SLOT` finalizes is 30 minutes after `NOW`.
+const GENESIS_TIME: u64 = NOW as u64 + 1_800 - (SLOT - 64) * SECONDS_PER_SLOT;
 /// 1.033611, with the feed's 6 decimals.
 const PRICE: i128 = 1_033_611;
 
@@ -43,7 +46,7 @@ impl World {
         e.ledger().set_timestamp(u64::from(NOW) + 3_600);
         let fund = Address::generate(&e);
         let ethereum = MiniEthereum::new(&e);
-        let mut config = ethereum.config(&fund);
+        let mut config = ethereum.config(&fund, GENESIS_TIME);
         change(&mut config);
         let id = e.register(ProvenNav, (config, ethereum.committee(PERIOD)));
         let feed = ProvenNavClient::new(&e, &id);
@@ -53,6 +56,12 @@ impl World {
             ethereum,
             feed,
         }
+    }
+
+    /// Moves the ledger to `seconds` after `slot`.
+    fn go_to(&self, slot: u64, seconds: u64) {
+        let time = GENESIS_TIME + slot * SECONDS_PER_SLOT + seconds;
+        self.e.ledger().set_timestamp(time);
     }
 
     fn block(&self) -> MiniBlock {
@@ -182,7 +191,7 @@ fn only_a_later_price_replaces_the_last_one() {
     assert_eq!(w.update(&earlier), Err(ProvenNavError::NotNewer));
 
     let later = MiniBlock {
-        written_at: NOW + 86_400,
+        written_at: NOW + 600,
         price: PRICE + 120,
         round: 8,
         ..first
@@ -474,6 +483,7 @@ fn a_committee_proves_the_next_one() {
             w.ethereum.committee(next)
         ]
     );
+    w.go_to(slot, 0);
     assert_eq!(w.update(&block), Ok(PRICE * 10));
     assert_eq!(w.advance(SLOT), Err(ProvenNavError::CommitteeKnown));
 }
@@ -516,6 +526,7 @@ fn the_last_block_of_a_period_is_signed_by_the_next_committee() {
     let block = w.ethereum.block(last, PRICE, NOW);
     assert_eq!(w.update(&block), Err(ProvenNavError::UnknownCommittee));
     w.advance(SLOT).unwrap();
+    w.go_to(last, 0);
     assert_eq!(w.update(&block), Ok(PRICE * 10));
 }
 
@@ -532,6 +543,40 @@ fn a_false_next_committee_is_refused() {
 }
 
 // ------------------------------------------------------------------- limits
+
+#[test]
+fn only_a_recent_block_gives_a_price() {
+    let w = World::new();
+    let block = w.block();
+    let proof = w.ethereum.prove(&block);
+    let out_of_date = Err(ProvenNavError::OutOfDate);
+    w.go_to(block.finalized_slot, MAX_BLOCK_AGE + 1);
+    assert_eq!(w.send(&proof), out_of_date);
+    // Its committee, out of office by now, still names the next one: the
+    // contract can catch up.
+    assert_eq!(w.advance(SLOT), Ok(PERIOD + 1));
+    assert_eq!(w.send(&proof), out_of_date);
+    // Nor a block that is not there yet.
+    w.go_to(block.finalized_slot - 1, SECONDS_PER_SLOT - 1);
+    assert_eq!(w.send(&proof), out_of_date);
+    w.go_to(block.finalized_slot, MAX_BLOCK_AGE);
+    assert_eq!(w.send(&proof), Ok(PRICE * 10));
+}
+
+#[test]
+fn a_price_dated_after_its_block_is_refused() {
+    let w = World::new();
+    let at_the_block = MiniBlock {
+        written_at: NOW + 1_800,
+        ..w.block()
+    };
+    let later = MiniBlock {
+        written_at: NOW + 1_801,
+        ..w.block()
+    };
+    assert_eq!(w.update(&later), Err(ProvenNavError::OutOfDate));
+    assert_eq!(w.update(&at_the_block), Ok(PRICE * 10));
+}
 
 #[test]
 fn stops_when_ethereum_changes_its_format() {
@@ -671,5 +716,5 @@ fn the_first_committee_is_the_one_given() {
     let w = World::new();
     let committee: Committee = w.feed.committees().get(0).unwrap();
     assert_eq!(committee, w.ethereum.committee(PERIOD));
-    assert_eq!(w.feed.config(), w.ethereum.config(&w.fund));
+    assert_eq!(w.feed.config(), w.ethereum.config(&w.fund, GENESIS_TIME));
 }

@@ -2,7 +2,7 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "updatedAt": "2026-12-29T20:28:47.373Z",
+  "updatedAt": "2026-12-29T22:03:28.941Z",
   "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
   "keeper": "GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN",
   "settings": {
@@ -505,21 +505,21 @@
       "fund": "CCTBLXAZJO4J5L4CEO2TMXYDFM2IKP6PEGVNR42O44CQBOFSJGLSBLAY",
       "redemption": "CAYYTKRUIQ5XCIY5FQBIH2XVKD2WRQPB4RL7NLW3IC4LNOMV4X3WCCGN",
       "cash": "CALS6LKDRYL43M3AD47ZMZBCHVPOKILIB3HHVMQROMS6RH3QEX2X77EA",
-      "oracle": "CAULAJFCPWALF5M2XZTDJSGO53TCDCDSUOH66H6OCHH77KESUOHLCGXP",
+      "oracle": "CBXPFMW7Z47UMRYWG7YBCJIO77INJ2NCKZOCEAC7N5OUEMU22RRNPZ5C",
       "faucet": "CCYVIPBRNHJCMZBMCMBH4MWVNIM7DZTQ6YW5UEIVGXN5P5NCSF6N4YZR",
-      "adapter": "CC4TUX5ZIZAQMABWA5V7B7FYBGGUJS2UNPMPT6DG2XGKJY6UFRLEOA53",
-      "vault": "CAJTT7VHM6VNW42MZOPGT7CG4XY2KUJBMZDW7EHD7PSQV723I3WDVQ2X",
-      "operator": "CAVUH5NHBQB2BPSIE5A5SNDBY7NC3PAJRIIEYH34QWUVDSTTHK4XGTXM",
-      "pay": "CAEUWWWD3HW66JDIRBZOLTP76BJHFQR742YMOIWSSADMKE52JPEWU2NO"
+      "adapter": "CBM4OY37VCI6XM5HUWEICQZNJG7XE7A54YQVEI3GQUEJQTGRKD3Z2Y3Y",
+      "vault": "CC2FMPXFQX27MDLNRHNQ77QFCIM6ZDAL3H5CER7SU2AXMMPINF5ACVU7",
+      "operator": "CBHTQZKUV2V5OVN7FDSX3CVDASN2M5CEBRYTMOMCQXVYDCTAFI3EZPFA",
+      "pay": "CACLNGDMAPRCQJXJTHSU4NA55DHSBP7NIT33653DQVQT63UGVHE6RYQX"
     },
     "wasm": {
       "roles": "f4de70f678124ba1f17642e07b7a06355deb468e0df573b8897269258fb0ff1a",
       "fund": "83bf0a7fbe1502271f2e14d2a5a46c9cde1aa213be97616bd7c6b102b342692f",
       "redemption": "ebad9a30db7f22f11743c9857b86ba1784600f71fb4dae5236f5139d3e465e59",
-      "oracle": "06e86096febf5ad50ef6ed4d3bb381e479f75c917c9bcfd9f2fb30c1a6d06783",
+      "oracle": "83d63889de983c4b9be25efe6513c3f56417e0a74f7b0114094657d3167749d8",
       "faucet": "772321555d78a8cd749df7d0fbaeb6699f1d4f780304e88eec7a97ae23acd322",
       "adapter": "dfd81618d3c4ce76298479402d68302ae0bc0fd814e2e69fd3f16fda27c9fdbf",
-      "vault": "34640a0a4d52a7ae7a34b108524b5f3a76db179f2698236b0001909ea5d92024",
+      "vault": "b46acfc49f230f3242afd30ae02fcd154da5ac3214f10b14a8f5816fc1139aac",
       "operator": "afceb6a0be8b3936132c2607af18ec4957bded33b5ab160263ee8c90fdbf93b6",
       "pay": "2b66feca5d373105a0ba8a6f5577f854bfaeb526e6847faff7e3ff728beabd54"
     },
@@ -623,6 +623,106 @@
       {
         "label": "adapter.renounce_admin",
         "hash": "e76ac8a33decb1c9198145b54650ec52a9128b114d5173763f629c8b468168ce"
+      },
+      {
+        "label": "upload proven_nav.wasm",
+        "hash": "ab434a974ebf4c90d32090797d7eb9b5814783cd280c7f0d430426e3c9c460ab"
+      },
+      {
+        "label": "upload spillway_vault.wasm",
+        "hash": "bddc64dc67e25e075af38e2292277aeaf6cbe4574d42d5856e455147c5731b32"
+      },
+      {
+        "label": "deploy proven-nav → CBXPFMW7Z47UMRYWG7YBCJIO77INJ2NCKZOCEAC7N5OUEMU22RRNPZ5C",
+        "hash": "7d38bd771f1a99826d64c675a45ce4ebabb4a54d3910a16d3953c13f1f80dee5"
+      },
+      {
+        "label": "deploy spiko-adapter → CBM4OY37VCI6XM5HUWEICQZNJG7XE7A54YQVEI3GQUEJQTGRKD3Z2Y3Y",
+        "hash": "b0abf32a764d4a071f819e7297b9aef2a762216e4796008e02f20a27d69f87f0"
+      },
+      {
+        "label": "deploy spillway-vault → CC2FMPXFQX27MDLNRHNQ77QFCIM6ZDAL3H5CER7SU2AXMMPINF5ACVU7",
+        "hash": "3a39983e802377f54a7e0c7a8e6f4c88e5573b79f4cecf1d381c70b738a963c3"
+      },
+      {
+        "label": "token.set_permission_manager",
+        "hash": "c6bf7cafbdfcdeb39d9fd9186de20cc495c25e7306da1758dafd4003e4e770c0"
+      },
+      {
+        "label": "token.set_redemption",
+        "hash": "18fdc1478dbb45fca9c832bf98b5fae8edbc19c2f50532aff38e3822e4d3926f"
+      },
+      {
+        "label": "redemption.set_permission_manager",
+        "hash": "62c08c6149d93ff4bd5a38fafd713d468f4742f8e5dff8f20b22bea3cbedcb03"
+      },
+      {
+        "label": "redemption.add_token",
+        "hash": "c5bb65c271f2fc878989bff4ba80002a2bf42ea7b07a3f325323eed198a3c0fc"
+      },
+      {
+        "label": "grant_role(redemption contract, BURNER)",
+        "hash": "741c71c873510c5f5c32cf71450997834f2d95e82a20a485cefebd3c47d9c4c3"
+      },
+      {
+        "label": "grant_role(issuer, WLISTER)",
+        "hash": "e2bd433614edb6bbb881923a04a57558795367333fac3d35dce1eac5a1ce162c"
+      },
+      {
+        "label": "grant_role(issuer, MINTER)",
+        "hash": "2fad7678db745006ddc2d591c954862351ba5f43dd1c02b41e6ec529f56e78dc"
+      },
+      {
+        "label": "grant_role(issuer, REXECUTOR)",
+        "hash": "8954e2237243d563d53ebc01d659dd0193999af1cd3300d30ac18d1d775204e6"
+      },
+      {
+        "label": "issuer approves the redemption contract, the adapter and the vault as holders",
+        "hash": "7c2abe1396b8c4da83a755fce62052146a471e43eaf5586b12d65a1c06b7bb9b"
+      },
+      {
+        "label": "adapter.set_vault(vault)",
+        "hash": "bb2460cebb95774eb7f637ae75801541b2d3bfe8412e302a2f925d12fc03ea15"
+      },
+      {
+        "label": "deploy mock-operator → CBHTQZKUV2V5OVN7FDSX3CVDASN2M5CEBRYTMOMCQXVYDCTAFI3EZPFA",
+        "hash": "e4fc9333f4a12c1776f2eda4b0b910a7cc8daa1273fce8719ab02010eddc561a"
+      },
+      {
+        "label": "grant_role(operator, WLISTER)",
+        "hash": "5fc3e46decc8d954c64b92cdd4091771ab10d5e5fd799764f683ebae75ca04c8"
+      },
+      {
+        "label": "grant_role(operator, MINTER)",
+        "hash": "3509f300e1c7b051ffe69ae902b67e1cccd28d1e9e24b3ed0f72a77df992c50b"
+      },
+      {
+        "label": "grant_role(operator, REXECUTOR)",
+        "hash": "7ce7222aba347c1b07a8c0a80d4f9f3b99ea1f56f7d765c631c535a90b308632"
+      },
+      {
+        "label": "deploy fund-pay → CACLNGDMAPRCQJXJTHSU4NA55DHSBP7NIT33653DQVQT63UGVHE6RYQX",
+        "hash": "2b57f1ed4ef58a8ee438af109e452f317480f4c172ed6c43f44bccd3f513e6e4"
+      },
+      {
+        "label": "proven-nav.update: 1.033611, signed by 503 of 512 validators",
+        "hash": "81decf700d7bddb6a294cff932d1deb12938db5d0d9d556709937ca5f109b0a0"
+      },
+      {
+        "label": "faucet: 1000000 ctUSD to deployer",
+        "hash": "64f0f9cb2fab51152b02288d2dc43114ec958e3a40ec60063d1d8345dbc99174"
+      },
+      {
+        "label": "first LP deposit: 1000000 ctUSD",
+        "hash": "3e4fa88e0c06e6da132f7c9157253e1dd09b9ec353742b89a158332182fd7a77"
+      },
+      {
+        "label": "vault.renounce_admin",
+        "hash": "8d3c0ca39c3b71ff502bdea6469690923ed7513c664b72b46ea76949a96419c5"
+      },
+      {
+        "label": "adapter.renounce_admin",
+        "hash": "8173f2d88f0a58672373b6f4fa1c029210be815450a769c56eb90d054bccca1c"
       }
     ]
   }

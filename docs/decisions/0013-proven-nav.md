@@ -4,7 +4,7 @@
 
 ## Context
 
-The vault prices every exit at the fund's official NAV. On the dEON vault two feeds carry it, copied from two public sources, but one keeper key of ours signs both copies: whoever holds that key could, within the vault's guards, publish something else. Neither Chainlink nor RedStone publishes the NAV of a Spiko fund on Stellar.
+The vault prices every exit at the fund's official NAV. On the dEON vault two feeds carry it, copied from two public sources, but one keeper key of ours signs both copies: whoever holds that key could, within the vault's guards, publish something else. Nobody publishes the NAV of a Spiko fund on Stellar. Chainlink's feeds opened there in October 2026, with [ten prices](https://docs.chain.link/data-feeds/price-feeds/addresses?network=stellar) on 29 December: one is the NAV of a fund, none is Spiko's.
 
 Chainlink does publish it on Ethereum, for [SAFO](https://etherscan.io/address/0xC1E5FA6d48ba11cA163b03f2aBf843471eB7B2fB) in dollars and for [eurSAFO](https://etherscan.io/address/0x799fdc55150583b5Baa0b47065E1C901862c95d5). A Stellar contract can check what Ethereum says: the host has had the BLS12-381 functions Ethereum's signatures need since Protocol 22.
 
@@ -23,6 +23,7 @@ It then serves the price through SEP-40, like any other feed. The vault's code d
 
 - **No admin, no publisher, no upgrade.** The fund, the feed's address and the hashes of the code behind it are fixed when the contract is created.
 - **Two committees are kept,** the one in office and the next. Older validators' keys stop counting.
+- **The block must be recent.** A price is read only from a block less than 27 hours old, the time a committee is in office. So the keys of validators who left cannot sign a price either when nobody brought the committees that came after them, and nothing reopens the feed after its end.
 - **The code of the feed is checked, not only its address.** The proof reads raw storage, whose meaning depends on the code. If Chainlink changes the aggregator for another program, the contract stops accepting prices instead of misreading them.
 - **Every number comes from the caller,** so every length is checked, and each part of the proof has its own error. The caller also gives one coordinate of each absent validator's key, which would cost more to compute than to check.
 - **Cost, measured on testnet:** 58 million instructions of the 400 million a transaction may use, 36.7 KB ([`22ac1b28…`](https://stellar.expert/explorer/testnet/tx/22ac1b28e359e0214c38975cd3e42f017eb7fb87c6b0aae918029710d72174b7)). Its keys travel compressed, which halves the size.
@@ -38,7 +39,11 @@ It proves that Chainlink's contract held this price in a block Ethereum's valida
 
 ### It ends on 26 January 2027
 
-Ethereum's next upgrade (Glamsterdam, epoch 505,600, 14:40 UTC) moves the fields of steps 3 and 4. The contract refuses blocks from that slot on, rather than guess. Its last price then ages, and the vault stops buying seven working days later. LPs can still leave, and open redemptions are still paid. A new feed, and with it a new vault, are needed after that date.
+Ethereum's next upgrade (Glamsterdam, epoch 505,600, 14:40 UTC) moves the fields of steps 3 and 4. The contract refuses blocks from that slot on, rather than guess. Its last price then ages, and the vault stops buying seven working days later. Open redemptions are still paid, and LPs can still leave (decision 2). A new feed, and with it a new vault, are needed after that date.
+
+### If Chainlink brings this price to Stellar
+
+Then its own feed is the simpler choice: no proof to bring, and no end date. It would still need a small contract in front of it, because Chainlink's proxy does not speak SEP-40, and a new vault, because the feed of this one is fixed. `proven-nav` stays useful for the prices that are on Ethereum only, as SAFO's is today.
 
 ### Prior art
 
@@ -50,6 +55,7 @@ The dollar fund `dSOFR` (simulated) is a new instance of the bytecode SAFO runs,
 
 - **Nobody can change the fee, the limits or the feed, or pause the vault.** With the price proven and the admin gone, no key of ours can set what an exit pays, or change the rules LPs came in with.
 - **What that costs.** Nobody can react either: to a hacked fund, to a new permission manager at the issuer, or to a payment short by more than 0.50%. A real vault would keep an admin behind a multisig and a delay. This one shows that the contracts work without us.
+- **LPs can leave without a price.** The vault prices its LP shares on the NAV as soon as it holds one fund share. With a feed that ends and no admin, one share sent to the vault would lock the cash of every LP. So the vault has `redeem_cash_only`: when the NAV fails its guards, an LP may take its part of the free cash and give up its part of the fund shares to those who stay. It is refused while there is a price, because `redeem` then pays more. Our review found this on the first dollar vault, on 29 December 2026; this vault replaced it before anything was published.
 - **No second feed.** The other vaults check one feed against another because a key publishes each. The guards on the age and on the daily move of the NAV remain.
 - **The fee is 0.05%** instead of 0.20%, for a vault of a million (test) dollars. What that takes to pay LPs is in [ECONOMICS.md](../ECONOMICS.md).
 - **The issuer's side is still simulated**, with the same operator contract as dEON. There our keys can do what an issuer can: create shares, approve holders, pay redemptions or not. The two funds share one permission manager and one redemption contract.

@@ -79,6 +79,43 @@ fn a_company_pays_a_supplier_at_the_proven_price() {
     assert_eq!(env.usd.balance(&supplier), 500 * ONE);
 }
 
+/// The end of the proven feed: no price comes any more, nobody can repair the
+/// vault, and one share sent to it closes `redeem`. The cash still comes out.
+#[test]
+fn after_the_last_price_lenders_leave_with_the_cash() {
+    let env = ProvenEnv::new();
+    let lp = env.lp(600_000 * ONE);
+    let patient = env.lp(400_000 * ONE);
+    let holder = env.holder(50_001 * SHARE);
+    env.vault.renounce_admin();
+    env.adapter.renounce_admin();
+    let paid = env.vault.instant_exit(&holder, &(50_000 * SHARE), &0);
+    let id = env.vault.submit_redemptions();
+    env.fund.transfer(&holder, &env.vault.address, &1);
+    let shares = env.vault.balance(&lp);
+    let leave = |shares: i128| env.vault.try_redeem_cash_only(&lp, &lp, &shares);
+    assert_eq!(leave(shares), err(VaultError::NavAvailable));
+
+    env.advance(20 * DAY);
+    let closed = env.vault.try_redeem(&shares, &lp, &lp, &lp);
+    assert_eq!(closed, err(VaultError::NavStale));
+    assert_eq!(leave(0), err(VaultError::InvalidAmount));
+    assert_eq!(leave(shares + 1), err(VaultError::InsufficientShares));
+    let cash = 1_000_000 * ONE - paid;
+    let received = env.vault.redeem_cash_only(&lp, &lp, &shares);
+    assert!((0..=1).contains(&(cash * 6 / 10 - received)), "{received}");
+    assert_eq!(env.usd.balance(&lp), received);
+
+    // The other one waits for the issuer's payment, and gets it whole.
+    env.execute(id);
+    let due = env.adapter.expected_payment(&id);
+    env.pay(due);
+    env.vault.settle(&id);
+    let rest = env.vault.balance(&patient);
+    let last = env.vault.redeem_cash_only(&patient, &patient, &rest);
+    assert!((0..=1).contains(&(cash - received + due - last)), "{last}");
+}
+
 /// Without an admin nobody can change the vault, and everything it holds
 /// still comes back.
 #[test]

@@ -9,6 +9,7 @@ import {
   currentPeriod,
   GLAMSTERDAM_SLOT,
   hex,
+  MAINNET_GENESIS_TIME,
   MAINNET_VALIDATORS_ROOT,
   provePrice,
   proveNextCommittee,
@@ -46,6 +47,7 @@ export function provenNavConfig(fund: string): provenNav.ProvenNavConfig {
     aggregator_code: hex(SAFO_FEED.aggregatorCode),
     feed_decimals: SAFO_FEED.decimals,
     genesis_validators_root: hex(MAINNET_VALIDATORS_ROOT),
+    genesis_time: BigInt(MAINNET_GENESIS_TIME),
     until_slot: GLAMSTERDAM_SLOT,
   };
 }

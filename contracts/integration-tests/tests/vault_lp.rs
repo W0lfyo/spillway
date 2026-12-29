@@ -232,6 +232,31 @@ fn stale_nav_freezes_lp_pricing_only_with_fund_exposure() {
 }
 
 #[test]
+fn leaving_with_cash_alone_takes_the_owner_and_cash_nobody_waits_for() {
+    let env = SpillwayEnv::new();
+    let small = env.lp(50 * ONE);
+    let large = env.lp(9_950 * ONE);
+    env.pass_days(1);
+    let holder = env.holder(1_000 * ONE);
+    env.vault.instant_exit(&holder, &(100 * ONE), &0);
+    let shares = env.vault.balance(&large);
+    let id = env.vault.request_withdraw(&large, &large, &shares);
+    env.advance(4 * DAY);
+
+    // All the cash is owed to the queue.
+    let rest = env.vault.balance(&small);
+    let leave = || env.vault.try_redeem_cash_only(&small, &small, &rest);
+    assert_eq!(leave(), err(VaultError::ZeroAssets));
+    env.usd.mint(&env.vault.address, &(200 * ONE), &env.issuer);
+    env.vault.claim(&id);
+    env.e.set_auths(&[]);
+    assert!(leave().is_err());
+    env.e.mock_all_auths();
+    assert!(leave().is_ok());
+    assert_eq!(env.vault.total_supply(), 0);
+}
+
+#[test]
 fn pause_stops_deposits_but_not_withdrawals() {
     let env = SpillwayEnv::new();
     let lp = env.lp(1_000 * ONE);

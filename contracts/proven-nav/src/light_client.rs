@@ -24,6 +24,8 @@ pub const COMMITTEE_SIZE: u32 = 512;
 pub const MIN_SIGNERS: u32 = 342;
 /// Slots a committee is in office: 256 epochs of 32 slots, about 27 hours.
 pub const SLOTS_PER_PERIOD: u64 = 8_192;
+/// Seconds between two slots.
+pub const SECONDS_PER_SLOT: u64 = 12;
 
 /// Bytes of a compressed public key, and of one coordinate.
 const KEY: usize = 48;

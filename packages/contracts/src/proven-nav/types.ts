@@ -149,7 +149,12 @@ export const ProvenNavError = {
   /**
    * The contract already knows the next committee.
    */
-  13 : { message: "CommitteeKnown" }
+  13 : { message: "CommitteeKnown" },
+  /**
+   * The block is older than [`MAX_BLOCK_AGE`] or dated after this ledger,
+   * or the price is dated after its block.
+   */
+  14 : { message: "OutOfDate" }
 }
 
 /**
@@ -180,6 +185,10 @@ export interface ProvenNavConfig {
    * The Stellar token priced: `Asset::Stellar(fund)`.
    */
   fund: string;
+  /**
+   * When slot 0 of that network was, in Unix seconds: it dates the blocks.
+   */
+  genesis_time: bigint;
   /**
    * Names the Ethereum network: a signature made on another network
    * fails.

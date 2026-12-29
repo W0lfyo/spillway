@@ -19,7 +19,7 @@ flowchart LR
     U["test-usd<br/>tUSD faucet stablecoin (SEP-41)"]
   end
   H(["Fund holder<br/>or custodian (muxed address)"]) -- "instant_exit: dOVN in, tUSD out" --> V
-  L(["LP"]) -- "deposit / redeem / request_withdraw / claim" --> V
+  L(["LP"]) -- "deposit / redeem / request_withdraw / claim / redeem_cash_only" --> V
   KP(["Keeper, anyone"]) -- "submit_redemptions / settle" --> V
   V -- "identity_verifier, transfer" --> F
   V -- "verify_identity" --> K

@@ -12,7 +12,7 @@ use fund_pay::{FundPay, FundPayClient};
 use nav_oracle::{NavOracle, NavOracleClient};
 use proven_nav::{
     mini::{MiniEthereum, MiniProof},
-    ProvenNav, ProvenNavClient, SLOTS_PER_PERIOD,
+    ProvenNav, ProvenNavClient, SECONDS_PER_SLOT, SLOTS_PER_PERIOD,
 };
 use sep40::Asset;
 use soroban_sdk::{
@@ -507,6 +507,8 @@ pub struct ProvenEnv {
 
 /// The committee the proven feed starts from.
 const FIRST_PERIOD: u64 = 500;
+/// When slot 0 was: the first committee takes office at [`START`].
+const GENESIS_TIME: u64 = START - FIRST_PERIOD * SLOTS_PER_PERIOD * SECONDS_PER_SLOT;
 
 impl ProvenEnv {
     /// The fund and its vault, with the parameters of the dollar vault on
@@ -525,7 +527,7 @@ impl ProvenEnv {
             e.cost_estimate().budget().reset_unlimited();
             let network = ethereum.insert(MiniEthereum::new(e));
             let start = network.committee(FIRST_PERIOD);
-            e.register(ProvenNav, (network.config(fund), start))
+            e.register(ProvenNav, (network.config(fund, GENESIS_TIME), start))
         });
         let feed = ProvenNavClient::new(&base.e, &base.vault.config().oracle);
         let env = Self {
@@ -537,11 +539,25 @@ impl ProvenEnv {
         env
     }
 
-    /// The proof that Chainlink wrote `nav` (6 decimals) now.
+    /// The proof that Chainlink wrote `nav` (6 decimals) now, in the block
+    /// that becomes final now. The feed first learns the committees it missed.
     pub fn proof(&self, nav: i128) -> MiniProof {
-        let slot = FIRST_PERIOD * SLOTS_PER_PERIOD + 1_000;
-        let now = self.e.ledger().timestamp() as u32;
-        self.ethereum.prove(&self.ethereum.block(slot, nav, now))
+        let now = self.e.ledger().timestamp();
+        let block = self.ethereum.block(
+            (now - GENESIS_TIME) / SECONDS_PER_SLOT + 64,
+            nav,
+            now as u32,
+        );
+        let mut known = self.feed.committees().last_unchecked().period;
+        while known < (block.slot + 1) / SLOTS_PER_PERIOD {
+            let middle = known * SLOTS_PER_PERIOD + SLOTS_PER_PERIOD / 2;
+            let signed = self
+                .ethereum
+                .prove(&self.ethereum.block(middle, nav, now as u32));
+            let (next, branch) = (&signed.next, &signed.next_branch);
+            known = self.feed.advance(&signed.block, next, branch);
+        }
+        self.ethereum.prove(&block)
     }
 
     /// Anyone brings the feed that proof.

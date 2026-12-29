@@ -107,7 +107,8 @@ impl MiniEthereum {
     }
 
     /// The settings of a contract that reads this network's feed for `fund`.
-    pub fn config(&self, fund: &Address) -> ProvenNavConfig {
+    /// Slot 0 was at `genesis_time`.
+    pub fn config(&self, fund: &Address, genesis_time: u64) -> ProvenNavConfig {
         let e = &self.e;
         ProvenNavConfig {
             fund: fund.clone(),
@@ -117,6 +118,7 @@ impl MiniEthereum {
             aggregator_code: BytesN::from_array(e, &AGGREGATOR_CODE),
             feed_decimals: 6,
             genesis_validators_root: BytesN::from_array(e, &NETWORK),
+            genesis_time,
             until_slot: 1_000 * SLOTS_PER_PERIOD,
         }
     }

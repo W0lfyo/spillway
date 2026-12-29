@@ -20,6 +20,8 @@
 //!    the feed's own storage: its current aggregator, its last round, and
 //!    the price of that round.
 //!
+//! The block must also be recent ([`MAX_BLOCK_AGE`]).
+//!
 //! ## Trust
 //!
 //! - **Nobody has a key here.** There is no admin, no publisher and no
@@ -49,7 +51,9 @@ mod light_client;
 pub mod mini;
 mod trie;
 
-pub use light_client::{SignedBlock, COMMITTEE_SIZE, MIN_SIGNERS, SLOTS_PER_PERIOD};
+pub use light_client::{
+    SignedBlock, COMMITTEE_SIZE, MIN_SIGNERS, SECONDS_PER_SLOT, SLOTS_PER_PERIOD,
+};
 
 use sep40::{Asset, PriceData, PriceFeedTrait};
 use soroban_sdk::{
@@ -66,6 +70,10 @@ pub const MAX_HISTORY: u32 = 30;
 /// Number of committees kept: the one in office and the next one. Older ones
 /// are forgotten, so that their keys no longer count.
 pub const MAX_COMMITTEES: u32 = 2;
+/// Oldest block a price is read from, in seconds: the time a committee is in
+/// office. Validators who left can no longer sign a price, even if nobody
+/// has brought the committees that came after them.
+pub const MAX_BLOCK_AGE: u64 = SLOTS_PER_PERIOD * SECONDS_PER_SLOT;
 
 /// About 30 days of ledgers at 5 seconds per ledger.
 const TTL_EXTEND: u32 = 30 * 17_280;
@@ -105,6 +113,9 @@ pub enum ProvenNavError {
     NotNewer = 12,
     /// The contract already knows the next committee.
     CommitteeKnown = 13,
+    /// The block is older than [`MAX_BLOCK_AGE`] or dated after this ledger,
+    /// or the price is dated after its block.
+    OutOfDate = 14,
 }
 
 /// What the contract is bound to, fixed at construction.
@@ -126,6 +137,8 @@ pub struct ProvenNavConfig {
     /// Names the Ethereum network: a signature made on another network
     /// fails.
     pub genesis_validators_root: BytesN<32>,
+    /// When slot 0 of that network was, in Unix seconds: it dates the blocks.
+    pub genesis_time: u64,
     /// First slot the contract refuses: Ethereum's next change of format.
     pub until_slot: u64,
 }
@@ -252,6 +265,7 @@ impl ProvenNav {
     /// - [`ProvenNavError::NotInBlock`] when the state is another block's.
     /// - [`ProvenNavError::NotInState`] when the price is not in that state.
     /// - [`ProvenNavError::UnknownCode`] when the feed changed its code.
+    /// - [`ProvenNavError::OutOfDate`] when the block is not a recent one.
     /// - [`ProvenNavError::NotNewer`] when the contract has this price, or a
     ///   later one.
     pub fn update(e: &Env, block: SignedBlock, proof: PriceProof) -> i128 {
@@ -380,6 +394,17 @@ impl ProvenNav {
         let checked = light_client::verify(e, config, &Self::committees(e), block)?;
         light_client::proves_state(e, &checked, &proof.state_root, &proof.state_branch)?;
         let round = chainlink::latest_round(e, config, &proof.state_root, &proof.nodes)?;
+        let now = e.ledger().timestamp();
+        let block_time = checked
+            .finalized_slot
+            .saturating_mul(SECONDS_PER_SLOT)
+            .saturating_add(config.genesis_time);
+        let recent = now
+            .checked_sub(block_time)
+            .is_some_and(|age| age <= MAX_BLOCK_AGE);
+        if !recent || round.updated_at > block_time {
+            return Err(ProvenNavError::OutOfDate);
+        }
         let price = 10_i128
             .checked_pow(DECIMALS - config.feed_decimals)
             .and_then(|scale| round.answer.checked_mul(scale))
@@ -389,7 +414,7 @@ impl ProvenNav {
             timestamp: round.updated_at,
             slot: checked.finalized_slot,
             signers: checked.signers,
-            proven_at: e.ledger().timestamp(),
+            proven_at: now,
         })
     }
 

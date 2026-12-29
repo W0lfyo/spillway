@@ -33,6 +33,8 @@ export const PUBLIC_SERVERS: EthereumServers = {
 
 /** Hash that names Ethereum mainnet in every signature (`/eth/v1/beacon/genesis`). */
 export const MAINNET_VALIDATORS_ROOT = "4b363db94e286120d76eb905340fdd4e54bfe9f06bf33ff6cf5ad27f511bfe95";
+/** When Ethereum's slot 0 was, in Unix seconds: 1 December 2020, 12:00:23 UTC. */
+export const MAINNET_GENESIS_TIME = 1_606_824_023;
 /**
  * First slot of Ethereum's Glamsterdam upgrade: epoch 505,600, on 26 January
  * 2027 at 14:40 UTC (`GLOAS_FORK_EPOCH` in `/eth/v1/config/spec`). It moves

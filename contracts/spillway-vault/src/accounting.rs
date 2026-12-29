@@ -387,6 +387,14 @@ pub(crate) fn to_assets(e: &Env, shares: i128, rounding: Rounding) -> i128 {
     mul_div_with_rounding(e, shares, assets_total, supply, rounding)
 }
 
+/// What `shares` get from the free cash alone, rounded down: the formula of
+/// [`to_assets`], with the fund shares counted as worth nothing.
+pub(crate) fn to_cash(e: &Env, shares: i128) -> i128 {
+    let free = sub(e, free_liquidity(e), locked_fees(e)).max(0);
+    let supply = add(e, total_supply(e), virtual_shares(e));
+    mul_div_with_rounding(e, shares, add(e, free, 1), supply, Rounding::Floor)
+}
+
 /// LP shares that can still be minted before `supply + 10^offset` would
 /// overflow (the bound the OpenZeppelin vault enforces).
 fn supply_room(e: &Env) -> i128 {

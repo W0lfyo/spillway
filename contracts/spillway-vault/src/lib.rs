@@ -66,7 +66,9 @@
 //! - `admin` (OpenZeppelin access control): parameters, roles, unpause.
 //! - `guardian` role: may pause. A pause stops deposits and instant exits
 //!   only; LP withdrawals, claims and the keeper functions stay open. A NAV
-//!   that fails the guards does stop withdrawals while the vault holds shares.
+//!   that fails the guards does stop withdrawals while the vault holds shares:
+//!   LPs may then leave with their part of the cash alone
+//!   ([`SpillwayVault::redeem_cash_only`]).
 #![no_std]
 
 mod accounting;
@@ -102,7 +104,7 @@ use stellar_tokens::{
         total_supply::{decrease_total_supply, FungibleTotalSupply},
         Base, FungibleToken,
     },
-    vault::{FungibleVault, Vault},
+    vault::{emit_withdraw, FungibleVault, Vault},
 };
 
 use crate::guards::{add, BPS};
@@ -580,6 +582,47 @@ impl SpillwayVault {
         }
         .publish(e);
         request.assets
+    }
+
+    /// The way out when the fund has no usable NAV: burns `shares` LP shares
+    /// for their part of the vault's free cash, and nothing for the fund
+    /// shares. Returns the stablecoin paid.
+    ///
+    /// While the vault holds fund shares, [`FungibleVault::redeem`] needs a
+    /// NAV that passes the guards. If the feed stops for good, or the issuer
+    /// never pays a redemption, that NAV may never come. Without this
+    /// function, one fund share would then lock the cash of every LP.
+    ///
+    /// Requires `owner`'s authorization. The part in fund shares is given up
+    /// to the LPs who stay, so leaving this way never costs them anything.
+    /// Emits the standard `Withdraw` event.
+    ///
+    /// # Errors
+    ///
+    /// - [`VaultError::InvalidAmount`] when `shares <= 0`.
+    /// - [`VaultError::NavAvailable`] when the NAV passes its guards, or the
+    ///   vault holds no fund shares: `redeem` then pays the full price.
+    /// - [`VaultError::InsufficientShares`] when `owner` holds fewer shares.
+    /// - [`VaultError::ZeroAssets`] when the vault has no free cash.
+    pub fn redeem_cash_only(e: &Env, owner: Address, receiver: Address, shares: i128) -> i128 {
+        owner.require_auth();
+        if shares <= 0 {
+            panic_with_error!(e, VaultError::InvalidAmount);
+        }
+        if accounting::lp_pricing_ok(e) {
+            panic_with_error!(e, VaultError::NavAvailable);
+        }
+        if shares > Base::balance(e, &owner) {
+            panic_with_error!(e, VaultError::InsufficientShares);
+        }
+        let assets = accounting::to_cash(e, shares);
+        if assets == 0 {
+            panic_with_error!(e, VaultError::ZeroAssets);
+        }
+        Vault::withdraw_internal(e, &receiver, &owner, assets, shares, &owner);
+        emit_withdraw(e, &owner, &receiver, &owner, assets, shares);
+        storage::bump_instance(e);
+        assets
     }
 
     // ---------------------------------------------------------------- admin

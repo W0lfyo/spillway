@@ -31,6 +31,7 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   TooManyOpenRedemptions: "Too many redemptions are open at the issuer. Collect some first.",
   RedemptionTooSmall: "Too few fund shares to send while another redemption is open. They go with the next one.",
   VaultShort: "The vault owes more than it holds after a fall of the NAV, so it takes no deposits until that is repaired.",
+  NavAvailable: "The fund has a valid NAV, so you can withdraw at the full price instead of leaving with the cash alone.",
   VaultNotAuthorized: "The fund's issuer has not approved the vault, or has frozen it, so it cannot buy or redeem shares.",
   InvalidParameter: "A parameter is out of the allowed range.",
   MathOverflow: "That amount is too large.",
@@ -68,6 +69,7 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   NotInState: "This price is not in the state Ethereum's validators signed.",
   UnknownCode: "Chainlink's feed no longer runs the code this contract knows how to read.",
   NotNewer: "The contract already has this price, or a later one.",
+  OutOfDate: "This block is more than a day old, or dated in the future.",
   // Faucet and tokens
   InsufficientBalance: "Your balance is too low.",
 };

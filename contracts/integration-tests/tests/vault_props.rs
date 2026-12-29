@@ -37,6 +37,7 @@ fn op() -> impl Strategy<Value = Op> {
         2 => Just(Op::Settle),
         2 => (0..LPS, 1_i128..=100).prop_map(|(lp, percent)| Op::Redeem { lp, percent }),
         2 => (0..LPS, 1_i128..=100).prop_map(|(lp, percent)| Op::Queue { lp, percent }),
+        1 => (0..LPS, 1_i128..=100).prop_map(|(lp, percent)| Op::LeaveWithCash { lp, percent }),
         1 => Just(Op::Claim),
     ]
 }
@@ -105,6 +106,32 @@ fn finish(mut world: World, ops: &[Op], tourist: i128, exit: i128, nav_move: i12
     }
     world.round_trip(tourist, exit);
     world.deposit_before_nav(tourist, nav_move);
+    world.wind_down();
+}
+
+/// The random operations do reach the way out for cash alone: a fall above
+/// the jump guard closes the usual one.
+#[test]
+fn an_lp_leaves_with_cash_when_the_nav_jumps() {
+    let mut world = World::new();
+    for lp in 0..2 {
+        let assets = 10_000 * ONE;
+        world.step(&Op::Deposit { lp, assets });
+    }
+    let shares = 1_000 * ONE;
+    let sub_account = None;
+    world.step(&Op::Exit {
+        shares,
+        sub_account,
+    });
+    world.step(&Op::NavFall { bps: 100 });
+    let leaver = world.lps[0].clone();
+    let percent = 100;
+    world.step(&Op::Redeem { lp: 0, percent });
+    assert!(world.env.vault.balance(&leaver) > 0);
+    world.step(&Op::LeaveWithCash { lp: 0, percent });
+    assert_eq!(world.env.vault.balance(&leaver), 0);
+    assert!(world.env.usd.balance(&leaver) > 9_000 * ONE);
     world.wind_down();
 }
 

@@ -74,6 +74,9 @@ pub enum VaultError {
     /// nobody outside the withdrawal queue was there to bear. A deposit made
     /// now would pay for it, so the vault refuses deposits.
     VaultShort = 27,
+    /// The NAV passes its guards: LP shares have a full price, and
+    /// `redeem` pays it. The way out for cash alone stays closed.
+    NavAvailable = 28,
 }
 
 /// The contracts the vault works with. Fixed at construction.

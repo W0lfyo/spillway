@@ -3,7 +3,9 @@
 
 extern crate std;
 
-use soroban_sdk::{symbol_short, xdr::FromXdr, Address, Bytes, BytesN, Env};
+use soroban_sdk::{
+    symbol_short, testutils::Ledger as _, xdr::FromXdr, Address, Bytes, BytesN, Env,
+};
 
 use crate::{
     Asset, Committee, PriceProof, ProvenNav, ProvenNavClient, ProvenNavConfig, ProvenNavError,
@@ -25,6 +27,10 @@ const SAFO_FEED: &str = "c1e5fa6d48ba11ca163b03f2abf843471eb7b2fb";
 const FEED_CODE: &str = "bd6f524cdc4268b6bd1bb6f77a8821faeea9c52ee9e0afa0b6d948ce82c966c2";
 const AGGREGATOR_CODE: &str = "06a99e0beeb8b19dede95c4031dbcd85d1f668858b51de71fa4828ac642c6b5a";
 const MAINNET: &str = "4b363db94e286120d76eb905340fdd4e54bfe9f06bf33ff6cf5ad27f511bfe95";
+/// 1 December 2020, 12:00:23 UTC.
+const GENESIS_TIME: u64 = 1_606_824_023;
+/// 29 December 2026, 20:00 UTC: 12 minutes after the block of the price.
+const NOW: u64 = 1_798_574_400;
 
 fn hex<const N: usize>(e: &Env, digits: &str) -> BytesN<N> {
     let bytes = core::array::from_fn(|i| u8::from_str_radix(&digits[2 * i..2 * i + 2], 16));
@@ -39,6 +45,7 @@ fn read<T: FromXdr>(e: &Env, xdr: &[u8]) -> T {
 }
 
 fn contract(e: &Env, period: u64, root: &str) -> ProvenNavClient<'static> {
+    e.ledger().set_timestamp(NOW);
     let config = ProvenNavConfig {
         fund: Address::from_str(
             e,
@@ -50,6 +57,7 @@ fn contract(e: &Env, period: u64, root: &str) -> ProvenNavClient<'static> {
         aggregator_code: hex(e, AGGREGATOR_CODE),
         feed_decimals: 6,
         genesis_validators_root: hex(e, MAINNET),
+        genesis_time: GENESIS_TIME,
         until_slot: 505_600 * 32,
     };
     let root = hex(e, root);
