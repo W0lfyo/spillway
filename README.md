@@ -100,7 +100,7 @@ The public vault buys at most 250,000 ctEUR of shares a day, from all visitors t
 Buying shares early and redeeming them later is not new. In the public documents and code of the projects we read, we did not find:
 
 - **A real fund's own contract code.** Our vault buys, redeems and gets paid through the exact bytecode (compiled code) of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are).
-- **A sale of fund shares that pays an invoice at its exact amount.** Others lend against the shares, or sell a number of shares you choose.
+- **An invoice paid at its exact amount from fund shares that have no market.** Snipbond, below, pays an exact amount too, from tokens that trade on an open exchange. For restricted shares, others lend against them, or buy a number of shares you choose.
 - **One vault contract for three kinds of fund share,** including Stellar's standard for regulated assets (SEP-57) and its classic assets.
 - **A payout in a stablecoin the holder never held,** with one signature: the vault opens the account's access to it during the sale.
 
@@ -108,6 +108,8 @@ Buying shares early and redeeming them later is not new. In the public documents
 |---|---|
 | [Afterhours](https://github.com/Dotman-Bei/afterhours), the closest | Also a vault funded by LPs and authorized by the issuer, and cheaper: 0.10%. On a mock fund, without invoice payment. |
 | [Curb](https://github.com/0xdopewilly/curb) | A pool that buys at NAV minus 0.04 to 0.34%, built first to liquidate loans backed by fund shares. |
+| [ClearExit](https://github.com/AndriyAmaro/clearexit) | Also a vault funded by LPs, with a fee that adjusts itself and protection when an issuer takes tokens back. Approved buyers refill its cash; ours redeems with the issuer. No invoice payment. |
+| [Snipbond](https://github.com/SannyDermawan/Snipbond) | Pays anyone an exact amount by selling just enough tokenized bonds on open exchanges, also to other networks. It needs a market for the token; Spillway is for shares that have none. |
 | Spiko's instant service | Offered free of charge, up to €500,000 a day, into a bank account, for euro holders. Spillway is for larger amounts, funds in other currencies, and payments in stablecoins. |
 
 More projects, and how we searched: [similar projects](docs/COMPARISON.md).

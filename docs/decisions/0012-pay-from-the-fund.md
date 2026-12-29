@@ -8,13 +8,14 @@ A company leaves the fund because it needs cash, often to pay somebody. With the
 
 The need is described by others. The Stellar Development Foundation wants tokenized funds to be ["spent in a payment"](https://stellar.org/blog/foundation-news/stellar-2026-year-in-review), and [HSBC, Franklin Templeton, Tradeweb and Uber](https://www.about.us.hsbc.com/newsroom/press-releases/uber-completes-pilot-of-a-first-ever-on-chain-liquidity-and-settlement-solution-on-a-public-network) ran a pilot on another network where cash earns yield until it is paid out. No company has asked us for it.
 
-**What we found elsewhere** (public code read on 22 December 2026, Swipe and Laci on 23 December; projects found by keyword searches of the public repositories that mention this hackathon and by web searches; others may be missing):
+**What we found elsewhere** (public code read on 22 December 2026, Swipe and Laci on 23 December, Snipbond on 29 December; projects found by keyword searches of the public repositories that mention this hackathon and by web searches; others may be missing):
 
 | Project | How it pays from fund shares |
 |---|---|
 | [Tenor](https://github.com/Cyberking99/tenor), [afterhours](https://github.com/phoenix-2203/afterhours) (this hackathon) | A loan against the shares is paid to a merchant or another payee |
 | [Ballast](https://github.com/DevTobis/ballast), [Octarine](https://github.com/mystic-finance/Stellar-RFQ) | A sale whose proceeds can go to another address. The caller gives a number of shares, not the amount to pay |
 | [Swipe](https://github.com/Iwetan77/swipe) (this hackathon) | Not from fund shares: an invoice paid once, at its exact amount, in USDC the payer already has, by an account that can hold no XLM |
+| [Snipbond](https://github.com/SannyDermawan/Snipbond) (this hackathon) | An exact payment by selling just enough tokenized bonds, on open exchanges: it needs a market for the token |
 | [Laci](https://github.com/DivaManik/laci) (this hackathon) | Not from fund shares: an exact withdrawal to a supplier, topped up from a DeFindex vault that gives USDC back at once |
 
 So this is a twist on known parts, not a new category. What we did not find together in those projects: an exact amount for the supplier, computed on chain from the guarded NAV; a sale, so no debt and no liquidation; an invoice that can be paid only once; a payer that holds no XLM; all of it on a real fund's bytecode.
