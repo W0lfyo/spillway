@@ -11,6 +11,7 @@ import {
   testUsd,
 } from "@spillway/contracts";
 import { PricedServer } from "@spillway/contracts/fees";
+import { Keypair, xdr } from "@stellar/stellar-sdk";
 import type { AssembledTransaction, ClientOptions } from "@stellar/stellar-sdk/contract";
 import { NETWORK } from "../config.ts";
 import type { Fund } from "../funds.ts";
@@ -18,6 +19,18 @@ import { friendbot, type Signer } from "./signer.ts";
 
 /** Sends transactions whatever testnet asks for them: see `@spillway/contracts/fees`. */
 export const server = new PricedServer(NETWORK.rpcUrl, { networkPassphrase: NETWORK.passphrase, fund: friendbot });
+
+/**
+ * The XLM of an account, in stroops, or undefined when testnet does not know it.
+ * A request that fails is an error here: the SDK's own `getAccount` and
+ * `getAccountEntry` say "Account not found" for that too.
+ */
+export async function xlmOf(address: string): Promise<bigint | undefined> {
+  const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+  const { entries } = await server.getLedgerEntries(xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId })));
+  const entry = entries[0]?.val;
+  return entry?.type === "account" ? entry.value.balance : undefined;
+}
 
 /** The options of a contract client acting as `signer`, or read-only without one. */
 export const clientOptions = (contractId: string, signer?: Signer): ClientOptions => ({

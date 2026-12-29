@@ -9,7 +9,7 @@ import { invoiceReference } from "@spillway/contracts/invoice";
 import { Asset, Keypair } from "@stellar/stellar-sdk";
 import type { SpikoFund } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
-import { clientOptions, contracts, issuerOf, reader, server } from "./clients.ts";
+import { clientOptions, contracts, issuerOf, reader, xlmOf } from "./clients.ts";
 import { friendbot, signerOf } from "./signer.ts";
 import { openAccounts, sendSponsored, type SponsoredSent } from "./sponsor.ts";
 import { againIfFailed, read } from "./tx.ts";
@@ -87,7 +87,7 @@ export async function createCompany(fund: SpikoFund): Promise<Company> {
 export async function readCompany(fund: SpikoFund, { company, platform, supplier }: Company): Promise<CompanyState | undefined> {
   const c = reader(fund);
   const account = company.publicKey();
-  const [companyXlm, platformXlm] = await Promise.all([xlm(account), xlm(platform.publicKey())]);
+  const [companyXlm, platformXlm] = await Promise.all([xlmOf(account), xlmOf(platform.publicKey())]);
   if (companyXlm === undefined || platformXlm === undefined) return undefined;
   const [shares, supplierCash, capacity] = await Promise.all([
     read(c.share.balance({ account })),
@@ -137,13 +137,4 @@ async function named<T>(call: Promise<T>): Promise<T> {
 async function assetOf(fund: SpikoFund): Promise<Asset> {
   const [code = "", issuer] = (await read(reader(fund).cash.name())).split(":");
   return new Asset(code, issuer);
-}
-
-async function xlm(address: string): Promise<bigint | undefined> {
-  try {
-    return (await server.getAccountEntry(address)).balance;
-  } catch (error) {
-    if (/not found/i.test(String(error))) return undefined;
-    throw error;
-  }
 }

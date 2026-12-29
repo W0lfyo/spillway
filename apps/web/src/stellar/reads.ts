@@ -7,7 +7,7 @@ import type { spillwayVault } from "@spillway/contracts";
 import { type Fund, valueAtNav } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
 import { forgetWithdrawal, knownWithdrawals } from "../lib/storage.ts";
-import { type Contracts, navAsset, reader, server } from "./clients.ts";
+import { type Contracts, navAsset, reader, server, xlmOf } from "./clients.ts";
 import { read } from "./tx.ts";
 
 export interface Nav {
@@ -197,10 +197,7 @@ export async function readVault(fund: Fund): Promise<VaultState> {
 }
 
 export async function readAccount(fund: Fund, address: string): Promise<AccountState> {
-  const exists = await server.getAccount(address).then(
-    () => true,
-    () => false,
-  );
+  const exists = (await xlmOf(address)) !== undefined;
   if (!exists) return { exists, withdrawals: [] };
   const { vault, share, cash: stablecoin, isApproved } = reader(fund);
   const [approved, cash, fundShares, lpShares, exitCapacity, maxWithdraw, withdrawals] = await Promise.all([

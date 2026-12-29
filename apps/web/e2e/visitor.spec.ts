@@ -56,6 +56,32 @@ test("a company without XLM pays an invoice out of its fund shares, once", async
   expect(errors).toEqual([]);
 });
 
+test("the demo company survives a network failure", async ({ page }) => {
+  await page.goto("#/pay");
+  await page.getByRole("button", { name: /^Create the demo company/ }).click();
+  const company = page.locator(".party").filter({ hasText: "Your company" });
+  await expect(company).toContainText("10,000.00 dEON");
+  const saved = () => page.evaluate(() => localStorage.getItem("spillway:testnet:demo-company"));
+  const before = await saved();
+  expect(before).not.toBeNull();
+
+  const rpc = "https://soroban-testnet.stellar.org/**";
+  let cut = 0;
+  await page.route(rpc, (route) => {
+    if (route.request().postData()?.includes("getLedgerEntries")) cut++;
+    return route.abort();
+  });
+  await page.reload();
+  await expect.poll(() => cut).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(2_000);
+  expect(await saved()).toBe(before);
+
+  // The network is back: the same company, with its shares.
+  await page.unroute(rpc);
+  await expect(company).toContainText("10,000.00 dEON");
+  expect(await saved()).toBe(before);
+});
+
 test("two suppliers with the same invoice number are both paid, each of them once", async ({ page }) => {
   const errors = pageErrors(page);
   const supplier = page.getByLabel("Supplier's Stellar address");
