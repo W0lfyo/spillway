@@ -21,8 +21,8 @@
  *
  * Not affiliated with Spiko. See `docs/decisions/0011-spiko-adapter.md`.
  */
-import { errorText } from "@spillway/contracts/patience";
 import { createHash } from "node:crypto";
+import { errorText } from "@spillway/contracts/patience";
 import { type rpc, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient, type MethodOptions } from "@stellar/stellar-sdk/contract";
 import { mockOperator, navOracle, sacFaucet, spikoAdapter, spillwayVault } from "@spillway/contracts";

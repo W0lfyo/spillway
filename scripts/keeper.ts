@@ -28,8 +28,8 @@
  *
  * Usage: npm run keeper [-- --force-nav]
  */
-import { errorText } from "@spillway/contracts/patience";
 import { mockOperator, navOracle } from "@spillway/contracts";
+import { errorText } from "@spillway/contracts/patience";
 import { Err } from "@stellar/stellar-sdk/contract";
 import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
 import { connectClassic, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";

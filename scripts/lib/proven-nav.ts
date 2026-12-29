@@ -3,7 +3,6 @@
  * bringing it a new price. Neither needs a right: the proof is what counts.
  * See `docs/decisions/0013-proven-nav.md`.
  */
-import { errorText } from "@spillway/contracts/patience";
 import { provenNav } from "@spillway/contracts";
 import {
   committeeAt,
@@ -17,9 +16,11 @@ import {
   PUBLIC_SERVERS,
   toHex,
 } from "@spillway/contracts/ethereum";
+import { errorText } from "@spillway/contracts/patience";
 import type { Actor } from "./accounts.ts";
 import { PROVEN_NAV_CONTRACT } from "./artifacts.ts";
 import { orDoneByOthers } from "./keeper-plan.ts";
+import { SAFO_NAV } from "./spiko.ts";
 import { deployContract } from "./stack.ts";
 import { type Journal, send } from "./tx.ts";
 
@@ -29,7 +30,7 @@ import { type Journal, send } from "./tx.ts";
  * feed that runs other code, whose storage could mean something else.
  */
 export const SAFO_FEED = {
-  address: "0xC1E5FA6d48ba11cA163b03f2aBf843471eB7B2fB",
+  address: SAFO_NAV.address,
   decimals: 6,
   code: "bd6f524cdc4268b6bd1bb6f77a8821faeea9c52ee9e0afa0b6d948ce82c966c2",
   aggregatorCode: "06a99e0beeb8b19dede95c4031dbcd85d1f668858b51de71fa4828ac642c6b5a",
@@ -96,13 +97,22 @@ export interface Brought {
 
 /**
  * Brings the latest official price to the feed at `contractId`, after the
- * validators' committees it does not know yet. Any funded account can.
+ * validators' committees it does not know yet. Any funded account can. With
+ * `ready`, a price proven a moment ago, Ethereum's servers are not asked again.
  */
-export async function bringPrice(journal: Journal, actor: Actor, contractId: string, log = console.log): Promise<Brought> {
+export async function bringPrice(
+  journal: Journal,
+  actor: Actor,
+  contractId: string,
+  log = console.log,
+  ready?: ProvenPrice,
+): Promise<Brought> {
   const nav = new provenNav.Client(actor.clientOptions(contractId));
-  const price = await provePrice(SAFO_FEED.address);
   const newest = async () => Number((await nav.committees()).result.at(-1)?.period ?? 0);
-  for (let known = await newest(); known < price.period; known += 1) {
+  const start = await newest();
+  // Validators who left since then no longer count for a contract created with their successors.
+  const price = ready && ready.period >= start ? ready : await provePrice(SAFO_FEED.address);
+  for (let known = start; known < price.period; known += 1) {
     const { period, ...next } = await proveNextCommittee(known);
     await orDoneByOthers(
       async () => send(journal, `proven-nav.advance: Ethereum's validators of period ${period}`, await nav.advance(next)),

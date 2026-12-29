@@ -24,11 +24,62 @@ The dOVN vault and desk of the long-lived deployment run the builds kept in [`de
 
 The dOVN and dGOV vaults do not have the three improvements of [decision 0010](decisions/0010-fee-release-redemption-size-weekends.md). All IDs, the simulated contracts included: [`deployments/testnet.json`](../deployments/testnet.json).
 
-The two payments filmed for the README, on the published web app on 2026-12-23: [`376dcc51…`](https://stellar.expert/explorer/testnet/tx/376dcc511393ca2827e5b547b2d4c39695199bd6a381d4ac4bf159d97c111a7a) (light version) and [`2ec47594…`](https://stellar.expert/explorer/testnet/tx/2ec475944b42bece06e4289bf937bc170e24d7fded62caa4e5d5fc67b7788150) (dark version), 500 ctEUR each.
+The two payments filmed for the README, on 2026-12-29, with the web app run locally on the live dollar vault: [`52b479a7…`](https://stellar.expert/explorer/testnet/tx/52b479a7fff70ca13c7a5bc1f88c87efacbde150dcef2313854e89fb21b2f71d) (light version) and [`6b882431…`](https://stellar.expert/explorer/testnet/tx/6b882431178845ee224c0bfc0a0e92c973c9389b73e961661e3aa883aaca06cf) (dark version), 500 ctUSD each. Those of the previous README, on the published web app on 2026-12-23: [`376dcc51…`](https://stellar.expert/explorer/testnet/tx/376dcc511393ca2827e5b547b2d4c39695199bd6a381d4ac4bf159d97c111a7a) (light version) and [`2ec47594…`](https://stellar.expert/explorer/testnet/tx/2ec475944b42bece06e4289bf937bc170e24d7fded62caa4e5d5fc67b7788150) (dark version), 500 ctEUR each.
 
 The payment filmed in the [demo video](https://youtu.be/8JY78-kge-c), on 2026-12-23 at 11:46 UTC, on the public web app: 500.00 ctEUR out of 491.06049 dEON ([`8492a901…`](https://stellar.expert/explorer/testnet/tx/8492a901aaaf801e9e6e938db96a468a93915f6adfc8f9218aad6783ccc708c6)). It was made before the change of reference below: its reference is the SHA-256 of the invoice number alone.
 
 Two suppliers with the same invoice number, on 2026-12-23, with the web app run locally on the same contracts: one company pays invoice `2026-001` to a first supplier (10 ctEUR, [`c3b84b93…`](https://stellar.expert/explorer/testnet/tx/c3b84b9381c1cef97c7d9e89c56015734bd0ce1a9f575646907f0e7e14de15d6)), then invoice `2026-001` to a second one (20 ctEUR, [`7895be4b…`](https://stellar.expert/explorer/testnet/tx/7895be4b8daf345cb572e73cb9f901419c6929242b204c2a81903d86f7e09a6a)). Each reference on chain is the SHA-256 of the supplier's address, a colon and the number ([decision 0012](decisions/0012-pay-from-the-fund.md)). A second payment to either one was refused in simulation (`InvoiceAlreadyPaid`), so nothing was sent.
+
+## Testnet: the official demo on the dollar fund (2026-12-29, 21:08 to 21:13 UTC)
+
+`npm run demo`: 42 transactions in 288 s, exit code 0, on fresh accounts, with the current builds of [`deployments/wasm`](../deployments/wasm). SAFO's price 1.033611, written on Ethereum by Chainlink at 16:07 UTC. The first proof read was signed by 505 of 512 validators, the one sent a few minutes later by 488. One transaction is refused by the vault on purpose.
+
+| Step | Transaction |
+|---|---|
+| deploy Spiko's permission manager → CDIPRXLJ24JBBMFFIVT7TCOVYJHSFVOF6C3EQ4B5W5DKTTWKM7TJJUVJ | [`84c443e1…`](https://stellar.expert/explorer/testnet/tx/84c443e1535f293df94f97cc10a03eef17e18e914ab4dfdf665da4752c1f18a4) |
+| deploy Spiko's fund token → CAORVY6SANU2NKTRU2URCNCPO4ZDWXABRCGWDUWAKAVX5IX7QEAMCBP3 | [`e35b6761…`](https://stellar.expert/explorer/testnet/tx/e35b6761d780bcd63111f0f8a35d6dfb7c4cc129bed320281edf666556ff11ca) |
+| deploy Spiko's redemption → CDPNOTRRTHWYHKOJUF2KJXLKCHQF73EIN2YMW6PPL3MHXFFSTGH7NGEN | [`51de16a2…`](https://stellar.expert/explorer/testnet/tx/51de16a23fc42b9e56f542193a6c7b8c455edd7d989f568151625448d030c47c) |
+| deploy the ctUSD Stellar Asset Contract → CDOTIPGDNCJ2UZ74RQ24DLUGETIR7WEIZGHGJPI3S744Q25MMIKRXK5R | [`5570c81c…`](https://stellar.expert/explorer/testnet/tx/5570c81c781ae196f7dee4b33508c05ace7e874b4e0d225bc5c62209f1a7acbb) |
+| deploy proven-nav → CCF2YRCXJQNCJ5G4WJF7XVMXUKZNHCGXTGNADYL6RD5H6EG7Z46A3EFF | [`0cb842b3…`](https://stellar.expert/explorer/testnet/tx/0cb842b34ebf84a48ac67be5f18520a45cc1631dd6d727bf1109258dc53b2168) |
+| deploy sac-faucet → CDCJFCFYXACXVRDIHZ4MXPXLOMMEZSPSBH4WHB5GYRRULG3B3REUI6ST | [`bb8a4c22…`](https://stellar.expert/explorer/testnet/tx/bb8a4c221432d411bfb448dda959214bbd1bbd313d2c5332fc6f91dd429b1e85) |
+| deploy spiko-adapter → CCDITSV5PN53MGOYD2T3HWNCFRX7GV2JNAP7NDV52BC3K75HG247ZEU5 | [`26a7b86f…`](https://stellar.expert/explorer/testnet/tx/26a7b86f1c7298095e0c46e8f0010d19ab59510343c6b298ea9b246eac1a0d66) |
+| deploy spillway-vault → CBRZRCGFJTINKV43V2I3FK52DAJNXGTMUB64LOP7CBXNNKEGVJLHQAQR | [`c12a8ac3…`](https://stellar.expert/explorer/testnet/tx/c12a8ac3027cfe313bd1e2c3b3332f80c51adc13577b05184b6b4f28ae66ae3f) |
+| ctUSD issuer makes the faucet the asset's admin | [`c145cd77…`](https://stellar.expert/explorer/testnet/tx/c145cd77dfc1bfcdaaabc839c3d04350e5b4ef246dd887c31650045598d38b8e) |
+| ctUSD issuer locks its account (master key weight 0) | [`20ca775c…`](https://stellar.expert/explorer/testnet/tx/20ca775cd6fc05f65d6479b45bb7988c507c6191280034c5656ab8919e6e8e56) |
+| token.set_permission_manager | [`7c863885…`](https://stellar.expert/explorer/testnet/tx/7c8638856b037b17456ed0afda5147f848ca594a8047b92fcdfc10984de891d3) |
+| token.set_redemption | [`0ba84b1f…`](https://stellar.expert/explorer/testnet/tx/0ba84b1f3d71941c09103bacd642c7a6a9be0bb515a7bdd20fc2fbe0be2ec82a) |
+| redemption.set_permission_manager | [`de2b99f1…`](https://stellar.expert/explorer/testnet/tx/de2b99f1d15965dce98cc9a2f774181b66408a7e856885b68a651b24f0eff627) |
+| redemption.add_token | [`6e798b02…`](https://stellar.expert/explorer/testnet/tx/6e798b02202a1c8048bbedb43c724893e695b7bcc996098c2a5c9ffaaf8a99e6) |
+| grant_role(redemption contract, BURNER) | [`10bcd2ee…`](https://stellar.expert/explorer/testnet/tx/10bcd2ee72b262e3c5f680791e59700cc833d4650006810685b52456a9aec418) |
+| grant_role(issuer, WLISTER) | [`d5749e84…`](https://stellar.expert/explorer/testnet/tx/d5749e84f13074cc6a34751b0cced9e51ade46b7be2f75ad3c13445d2da621fd) |
+| grant_role(issuer, MINTER) | [`9314a448…`](https://stellar.expert/explorer/testnet/tx/9314a4482c4e7412495695758836aeb0f743fa6b2182516189e217cf2d0ac825) |
+| grant_role(issuer, REXECUTOR) | [`c118809b…`](https://stellar.expert/explorer/testnet/tx/c118809bc7a791ae481484941ef91b8b643ffacd04ea5e76666c91b0fc6d4f27) |
+| issuer approves the redemption contract, the adapter and the vault as holders | [`a88912d6…`](https://stellar.expert/explorer/testnet/tx/a88912d6be5430565c1ed0c6cb3b75bcd9a759a271b98116847319fb66e181ed) |
+| adapter.set_vault(vault) | [`7ddc8e91…`](https://stellar.expert/explorer/testnet/tx/7ddc8e916a106d213269e687815dfe939ab294efa63bf558968f475bdd54e5dd) |
+| deploy fund-pay → CAAKTT3EEIT75WBMR6GWOVK6M4IMKMGUQ2Q3ELL3POZRF3M7LST4O57Q | [`62bfc668…`](https://stellar.expert/explorer/testnet/tx/62bfc668e575d19333d2c58acc98ea4f68c66242811d2552ad1bc8a8cc652822) |
+| proven-nav.update: 1.033611, signed by 488 of 512 validators | [`4a596e17…`](https://stellar.expert/explorer/testnet/tx/4a596e1739efbd2fe000a095aa6689be342675c435039c3f83b4018a45e14e1b) |
+| vault.renounce_admin | [`141a78bb…`](https://stellar.expert/explorer/testnet/tx/141a78bb5cd15ef49bf84126dd1cd604ad96b513a7f16ab54229c4e6de8985b4) |
+| adapter.renounce_admin | [`b77f890d…`](https://stellar.expert/explorer/testnet/tx/b77f890d2b4d5b5d6e8b745aa52ad328f86612b274f00fe7ddf60a717a4c44db) |
+| issuer approves the holder (role WLISTED) | [`8812f0ef…`](https://stellar.expert/explorer/testnet/tx/8812f0efc35973f67a91616cae20ff703b8387c29adfed5a77b20c3ff9f65c2f) |
+| issuer issues 100,000.00 dSOFR to the holder | [`66ff2085…`](https://stellar.expert/explorer/testnet/tx/66ff208522bec9d869b7e48a4c9faff7871605e32e44a2e0940db94662833084) |
+| LP takes 20,000.00 ctUSD from the faucet | [`ac692435…`](https://stellar.expert/explorer/testnet/tx/ac692435969b92546ac86bf6dfeae77622cd94bc88d1909224c84546fee21c9c) |
+| LP deposits 20,000.00 ctUSD into the vault | [`35486ef7…`](https://stellar.expert/explorer/testnet/tx/35486ef767a6a3e61631a0c5541e70c08bb978b3383ca46648020d27bf6972df) |
+| issuer revokes the holder's WLISTED role | [`31df6297…`](https://stellar.expert/explorer/testnet/tx/31df629727fe962926e0bbdc8cfba174d6686903d2e38d6a0d329edb2c847a8e) |
+| holder's exit, sent now: refused on chain | [`b9de15f6…`](https://stellar.expert/explorer/testnet/tx/b9de15f60907832e007634b6d2d15e0c0fde315b6ff7609fc4724bbd92baaa2f) |
+| issuer approves the holder again | [`7b6b9729…`](https://stellar.expert/explorer/testnet/tx/7b6b9729d6d3cae0626e7b2579a434434709a421a9c43eaebb42fe61e4e1cacf) |
+| holder sells 5,000.00 dSOFR to the vault (instant_exit) | [`ffadaa69…`](https://stellar.expert/explorer/testnet/tx/ffadaa69b5535289c868aa7c876cdaf41441d25e8a7239537a1bcb36e897c288) |
+| platform opens both accounts with 0 XLM and a ctUSD trustline | [`c843b2f8…`](https://stellar.expert/explorer/testnet/tx/c843b2f851ddf743cc4b31e25a05081a44dae48e4bb05a6c192a70e2c4700a6b) |
+| issuer approves the company | [`9b4d9778…`](https://stellar.expert/explorer/testnet/tx/9b4d97786081021e4ee3a81d5a791a19f4320b00292c3d714ca3293a2e41625f) |
+| issuer issues 10,000.00 dSOFR to the company | [`2dce5373…`](https://stellar.expert/explorer/testnet/tx/2dce53737ad833c83cb8a50b4ce3027b32192eb6171a2b547435d4d2ea63d74d) |
+| company sells the shares and pays the supplier (fund-pay), fee paid by the platform | [`fab60844…`](https://stellar.expert/explorer/testnet/tx/fab608448288836bc39859d117666bd2ec4b0d38beeaa333139de9cb13751421) |
+| keeper sends the vault's dSOFR to the issuer (submit_redemptions → token.redeem) | [`eb7c70ce…`](https://stellar.expert/explorer/testnet/tx/eb7c70ce4143e10ae971a8e6e68602df978df2ea91463ee9cf40a98ce74b03df) |
+| issuer executes the redemption: the shares are burned (REDEEM / EXEC) | [`ea7d0b5c…`](https://stellar.expert/explorer/testnet/tx/ea7d0b5c74133166aaf754ca3d6403d8bbef0f63588c5f2d6496605cbeeef617) |
+| issuer takes 5,668.3051319 ctUSD from the faucet | [`69af2e22…`](https://stellar.expert/explorer/testnet/tx/69af2e22840fa8b1bb269ecdcc24bb746a6caf0bcfec8480c146d236407c37ca) |
+| issuer pays the redemption: a plain transfer of 5,668.3051319 ctUSD to the adapter | [`bd2d3566…`](https://stellar.expert/explorer/testnet/tx/bd2d3566ba1b7028d44d49a369c04722b1109ab1b423b25ea03714bb5cc5d994) |
+| keeper passes the payment on to the vault (settle) | [`c425d9ae…`](https://stellar.expert/explorer/testnet/tx/c425d9aea42290a76db56c29bf9e1c09a9432484462b07e87182f4da7f69fee3) |
+| LP redeems all its spLP | [`32e0dd43…`](https://stellar.expert/explorer/testnet/tx/32e0dd43db1109c7c71bc898ce99573ea9fdc9e9de6ac607d4cf729238d1e2c0) |
+
+The same evening, `npm run demo -- --euro`, the version it falls back to when Ethereum's public servers do not answer: 43 transactions in 300 s, exit code 0. Vault [`CDWTGZDS…`](https://stellar.expert/explorer/testnet/contract/CDWTGZDS6WRKMZURGLLDG64P2UEMWMPJMMWGTFOJK5YT4OWKHEKTX7AH), adapter [`CB6FM6L2…`](https://stellar.expert/explorer/testnet/contract/CB6FM6L27XKM7ULYGAVSFZY2GCMW22BLIR624X5N3DOGQIY4RZ6AVBX2), `fund-pay` [`CCEYTGRA…`](https://stellar.expert/explorer/testnet/contract/CCEYTGRAVJQ6DTK6FA3HT26ZBXZ6MUM2FX57YG5GEMOUPHQSII4L34UX).
 
 ## Testnet: the dollar vault, on a price proven from Ethereum (2026-12-29, 20:26 to 20:31 UTC)
 

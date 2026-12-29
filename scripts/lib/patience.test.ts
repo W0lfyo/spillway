@@ -1,6 +1,6 @@
-import { errorText, withRetries } from "@spillway/contracts/patience";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { errorText, withRetries } from "@spillway/contracts/patience";
 
 type Answer = Parameters<typeof withRetries>[0] extends (...args: never[]) => Promise<{ data: infer D }> ? D : never;
 

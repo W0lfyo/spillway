@@ -12,13 +12,14 @@ Run steps and conventions for this repository.
 
 ```sh
 npm install
-npm run demo                 # about 5 minutes, 43 testnet transactions (1 refused on purpose)
+npm run demo                 # about 5 minutes, 42 testnet transactions (1 refused on purpose)
 npm run demo -- --markdown   # same, plus a Markdown table of the transactions
+npm run demo -- --euro       # the euro fund instead, at a copied price: 43 transactions
 ```
 
-The demo creates Friendbot-funded throwaway accounts and deploys its own contracts from Wasm hashes already on testnet (it uploads a missing file first, one more transaction each). The fund runs the bytecode of Spiko's eurSAFO: token, redemption contract, permission manager. Steps: compare the bytecode hashes with mainnet and read eurSAFO's NAV from Arbitrum One and Ethereum (public RPCs, read-only), holder approval, a transfer refused by the token, LP deposit, the holder's role revoked and its exit refused by the network (`NotEligible`, a failed transaction), an instant exit, a payment of exactly 500 ctEUR to a supplier out of a second holder's shares (`fund-pay`; the holder has 0 XLM, another account pays the network fee), a second payment of the same invoice refused in simulation, the same invoice number for another supplier accepted in simulation, `submit_redemptions` (calls the token's `redeem`), `execute_redemptions` and a plain stablecoin payment by the issuer's account, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
+The demo creates Friendbot-funded throwaway accounts and deploys its own contracts from Wasm hashes already on testnet (it uploads a missing file first, one more transaction each). The fund runs the bytecode of Spiko's SAFO: token, redemption contract, permission manager. Steps: compare the bytecode hashes with mainnet, prove SAFO's NAV from Ethereum (public servers, no key) and bring it to a new `proven-nav` contract, a false price refused in simulation, the admin roles of the vault and its adapter given up, holder approval, a transfer refused by the token, LP deposit, the holder's role revoked and its exit refused by the network (`NotEligible`, a failed transaction), an instant exit, a payment of exactly 500 ctUSD to a supplier out of a second holder's shares (`fund-pay`; the holder has 0 XLM, another account pays the network fee), a second payment of the same invoice refused in simulation, the same invoice number for another supplier accepted in simulation, `submit_redemptions` (calls the token's `redeem`), `execute_redemptions` and a plain stablecoin payment by the issuer's account, `settle`, LP `redeem`. Exit code 0 means every step succeeded.
 
-If a NAV source does not answer, the demo prints which one and uses the other's NAV on both feeds; if neither answers, the NAV recorded on 2026-12-21. Requests to the Stellar RPC are retried (`packages/contracts/src/patience.ts`).
+If Ethereum's public servers give no proof within 45 seconds, the demo says so and runs on a copy of eurSAFO instead, at its NAV copied from Arbitrum One and Ethereum (`--euro` asks for it). There, if a NAV source does not answer, the demo prints which one and uses the other's NAV on both feeds; if neither answers, the NAV recorded on 2026-12-21. Requests to the Stellar RPC are retried (`packages/contracts/src/patience.ts`).
 
 ## Checks on the live contracts (no secret needed)
 
@@ -46,7 +47,7 @@ npm run demand                    # about 35 seconds
 npm run demand -- --json out.json # also writes the figures
 ```
 
-Reads the redemptions and transfers of Spiko's funds that a public mainnet RPC still has (7 days), adds them up, finds the withdrawals that had been paid at once before (when, at what price), and reads the XLM balance, sponsorship and trustlines of the accounts that redeemed. The recorded week and its limits are in `docs/DEMAND.md`.
+Reads the redemptions and transfers of Spiko's funds that a public mainnet RPC still has (7 days), adds them up, finds the withdrawals that had been paid at once before (when, at what price), and reads the XLM balance, sponsorship and trustlines of the accounts that redeemed. The two recorded weeks and their limits are in `docs/DEMAND.md`.
 
 ## The price proven from Ethereum (no secret needed)
 
@@ -56,13 +57,13 @@ npm run prove     # about 20 seconds
 
 A new Friendbot account brings SAFO's official NAV, read on Ethereum through public servers, to the `proven-nav` contract of the live dollar vault, which checks the validators' signature and the proof. When the feed already has the latest price, it says so and sends nothing. How it works and what it does not prove: `docs/decisions/0013-proven-nav.md`.
 
-## Replay of a real week (offline, no key)
+## Replay of two real weeks (offline, no key)
 
 ```sh
 npm run replay    # about a second
 ```
 
-Plays the 19 large eurSAFO orders recorded in `docs/data/spiko-large-orders-2026-12-22.json` against vaults of several sizes and fees, and prints what each would have bought and earned. A calculation, no contract involved: assumptions and results in `docs/ECONOMICS.md`.
+Plays the 66 SAFO orders of 22 to 29 December 2026 (`docs/data/spiko-week-2026-12-29.json`) and the 19 large eurSAFO orders of 15 to 21 December (`docs/data/spiko-large-orders-2026-12-22.json`) against vaults of several sizes and fees, and prints what each would have bought and earned. A calculation, no contract involved: assumptions and results in `docs/ECONOMICS.md`.
 
 ## Contracts
 

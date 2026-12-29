@@ -12,10 +12,10 @@
  * counts as failed. The whole life of a sale, down to the redemption by the
  * issuer, is in `npm run demo`.
  */
-import { errorText } from "@spillway/contracts/patience";
 import { fundPay, mockOperator, provenNav, spikoAdapter, spillwayVault } from "@spillway/contracts";
 import { provePrice } from "@spillway/contracts/ethereum";
 import { invoiceReference } from "@spillway/contracts/invoice";
+import { errorText } from "@spillway/contracts/patience";
 import { refusalOf, withOtherAccount, withPrice } from "@spillway/contracts/tampering";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { type Order, payInvoice } from "../examples/pay-invoice.ts";
