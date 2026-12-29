@@ -73,6 +73,12 @@ The vault and its adapter have no admin: `get_admin` returns nothing since the l
 | vault.renounce_admin | [`3777d776…`](https://stellar.expert/explorer/testnet/tx/3777d776c333948ab93e6307857fc47068f152ed6fbba958bc508d4996421002) |
 | adapter.renounce_admin | [`e76ac8a3…`](https://stellar.expert/explorer/testnet/tx/e76ac8a33decb1c9198145b54650ec52a9128b114d5173763f629c8b468168ce) |
 
+### First payments out of dSOFR (2026-12-29)
+
+In the web app run locally on these contracts, at 20:41 UTC: a new company with 0 XLM pays invoice `INV-20261229-204031`, 500.00 ctUSD out of 483.98298 dSOFR, fee 0.25 ctUSD ([`3c44fa98…`](https://stellar.expert/explorer/testnet/tx/3c44fa980c7967c34f47a272c28cb3986dfc1dbcf88d9ef932a295746b87165a)). The app's "Cheat" page tries to pay this invoice again, and the contract refuses.
+
+By `npm run judge`, 500 ctUSD each: [`c84b2437…`](https://stellar.expert/explorer/testnet/tx/c84b2437015f690085da5cbb9eae80a62dc44b5f494e3f2068584b1013d62cc5), and with the code of `examples/pay-invoice.ts` [`ec780421…`](https://stellar.expert/explorer/testnet/tx/ec780421827ea46ed84896a8c3f95a2f6d65c26551cd43f9b14a75814449e066).
+
 ## Testnet: new dEON vault with the corrected adapter (2026-12-22, 22:02 UTC)
 
 `npm run deploy`, run again after the correction of [decision 0011](decisions/0011-spiko-adapter.md). The vault and the simulated operator name the adapter when they are created, and `fund-pay` names the vault, so all four are new. The fund `dEON`, its roles and redemption contracts, ctEUR, the faucet and the two NAV feeds are those of the [first deployment](#testnet-long-lived-spiko-type-deployment-2026-12-22), and the dOVN and dGOV vaults did not change. The vault and `fund-pay` run the same builds as before.
@@ -362,7 +368,7 @@ _Fees up to 223 XLM in this run (16:28 to 16:30 UTC): testnet held more data tha
 
 Refused on chain: [`45e36bbb…`](https://stellar.expert/explorer/testnet/tx/45e36bbbbe3601fa58b0fa9f9ca3eb0170139aa47a1f7ab1552e83466d836816), `NotEligible` (#2), after the issuer revoked the holder's role.
 
-Two more runs, the same day, tested the demo when things go wrong: one with every NAV source and Stellar mainnet unreachable (it said so, used the NAV recorded on 2026-12-21 and finished with exit code 0), and one with one RPC answer in twelve lost on purpose (29 of 352; 38 transactions, exit code 0). A run before these, stopped by a passing RPC error, is the reason requests are now tried again ([`rpc.ts`](../scripts/lib/rpc.ts)).
+Two more runs, the same day, tested the demo when things go wrong: one with every NAV source and Stellar mainnet unreachable (it said so, used the NAV recorded on 2026-12-21 and finished with exit code 0), and one with one RPC answer in twelve lost on purpose (29 of 352; 38 transactions, exit code 0). A run before these, stopped by a passing RPC error, is the reason requests are now tried again ([`patience.ts`](../packages/contracts/src/patience.ts)).
 
 | Contract | ID |
 |---|---|

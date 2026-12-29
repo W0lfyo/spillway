@@ -22,6 +22,7 @@
     "deploy": "tsx scripts/deploy.ts",
     "keeper": "tsx scripts/keeper.ts",
     "prove": "tsx scripts/prove.ts",
+    "judge": "tsx scripts/judge.ts",
     "build:contracts": "stellar contract build --manifest-path contracts/Cargo.toml --out-dir deployments/wasm",
     "bindings": "tsx scripts/bindings.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",

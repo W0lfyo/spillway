@@ -1,0 +1,44 @@
+# Checks the claims of the README on the live contracts (scripts/judge.ts),
+# with a real payment made by the integration example. It depends on testnet
+# and on public Ethereum servers, so it is not part of CI, and it tries three
+# times before it fails.
+name: Live checks
+
+on:
+  push:
+    paths:
+      - "examples/**"
+      - "packages/contracts/**"
+      - "scripts/**"
+      - "deployments/testnet.json"
+      - ".github/workflows/live.yml"
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Eight claims, on testnet
+        run: |
+          for attempt in 1 2 3; do
+            if npm run judge; then exit 0; fi
+            echo "::warning::Attempt $attempt failed"
+            sleep 20
+          done
+          exit 1

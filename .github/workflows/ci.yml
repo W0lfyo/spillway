@@ -55,8 +55,8 @@ jobs:
 
   wasm:
     # Windows, because deployments/wasm was built there. On Linux the same
-    # source, lock file and compiler give other bytes for three of the ten
-    # contracts (mock_fund, redemption_desk, spillway_vault).
+    # source, lock file and compiler give other bytes for some contracts
+    # (mock_fund, redemption_desk and spillway_vault, when we compared).
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:

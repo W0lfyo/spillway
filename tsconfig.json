@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["scripts", "packages/*/src"]
+  "include": ["scripts", "examples", "packages/*/src"]
 }

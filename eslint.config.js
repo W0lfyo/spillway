@@ -24,7 +24,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["scripts/**/*.ts"],
+    files: ["scripts/**/*.ts", "examples/**/*.ts"],
     languageOptions: { globals: globals.node },
     rules: {
       // The test runner itself awaits the promise `test()` returns.
