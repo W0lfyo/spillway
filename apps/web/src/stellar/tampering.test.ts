@@ -12,15 +12,15 @@ describe("withPrice", () => {
   const price = {
     answer: TRUTH,
     block: { attested_header: hex("01") },
-    proof: { nodes: hex(before + inFeed(TRUTH) + after), state_branch: [hex("02")], state_root: hex("03") },
+    proof: { nodes: hex(before + inFeed(TRUTH) + after), header_branch: hex("02"), header: hex("03") },
   } as unknown as ProvenPrice;
 
   it("changes the price and not one other byte of the proof", () => {
     const { block, proof } = withPrice(price, 1_100_000n);
     expect(toHex(proof.nodes)).toBe(before + inFeed(1_100_000n) + after);
     expect(block).toBe(price.block);
-    expect(proof.state_root).toBe(price.proof.state_root);
-    expect(proof.state_branch).toBe(price.proof.state_branch);
+    expect(proof.header).toBe(price.proof.header);
+    expect(proof.header_branch).toBe(price.proof.header_branch);
   });
   it("leaves the true proof as it was, and rebuilds it from the true price", () => {
     expect(toHex(price.proof.nodes)).toBe(before + inFeed(TRUTH) + after);

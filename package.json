@@ -17,6 +17,7 @@
     "demo": "tsx scripts/demo.ts",
     "check:sep57": "tsx scripts/check-sep57.ts",
     "check:classic": "tsx scripts/check-classic.ts",
+    "check:glamsterdam": "tsx scripts/check-glamsterdam.ts",
     "demand": "tsx scripts/demand.ts",
     "replay": "tsx scripts/replay.ts",
     "deploy": "tsx scripts/deploy.ts",

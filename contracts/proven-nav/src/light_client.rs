@@ -2,13 +2,17 @@
 //! signature, the finalized block and the way into its body.
 //!
 //! This follows the light client of Ethereum's consensus specification
-//! (`specs/electra/light-client/sync-protocol.md`), with stricter rules where
-//! the specification leaves a choice: at least two thirds of the committee,
-//! only finalized blocks, and only a committee already known.
+//! (`specs/electra/light-client/sync-protocol.md`, and `specs/gloas` since
+//! the Glamsterdam upgrade), with stricter rules where the specification
+//! leaves a choice: at least two thirds of the committee, only finalized
+//! blocks, and only a committee already known.
 //!
 //! SSZ, Ethereum's serialization, commits to a structure with a binary tree of
-//! SHA-256 hashes. A field sits at a fixed place in that tree, given here by
-//! its depth and its index, so a short list of hashes proves it.
+//! SHA-256 hashes. A field sits at a fixed place in that tree, its generalized
+//! index, so a short list of hashes proves it: the root is number 1, and the
+//! two nodes under number `n` are `2n` and `2n + 1`.
+
+use core::ops::Range;
 
 use soroban_sdk::{
     contracttype,
@@ -31,13 +35,34 @@ pub const SECONDS_PER_SLOT: u64 = 12;
 const KEY: usize = 48;
 /// Keys hashed per copy out of the host.
 const CHUNK: usize = 32;
-/// `finalized_checkpoint.root` in the state: depth 7.
-const FINALIZED_INDEX: usize = 41;
-/// `next_sync_committee` in the state: depth 6.
-const NEXT_COMMITTEE_INDEX: usize = 23;
-/// `execution_payload.state_root` in the block's body: field 9 of the body
-/// (depth 4), then field 2 of the payload (depth 5).
-const STATE_ROOT_INDEX: usize = 9 * 32 + 2;
+/// Where the fields these proofs go through sit, as generalized indices.
+pub(crate) struct Places {
+    /// `finalized_checkpoint.root` in the state.
+    pub finalized: u32,
+    /// `next_sync_committee` in the state.
+    pub next_committee: u32,
+    /// The hash of an execution block in the body of a beacon block: its own
+    /// before Glamsterdam, the one it builds on since.
+    pub execution_block: u32,
+}
+
+/// In blocks from before Glamsterdam.
+pub(crate) const BEFORE: Places = Places {
+    finalized: 169,
+    next_committee: 87,
+    execution_block: 812,
+};
+/// In blocks since Glamsterdam.
+pub(crate) const SINCE: Places = Places {
+    finalized: 735,
+    next_committee: 2_946,
+    execution_block: 2_856,
+};
+/// Where the root hash of Ethereum's state sits in the header of an execution
+/// block: after 3 bytes of length, two hashes and an address, each with one
+/// byte in front, and one byte more.
+const STATE_ROOT: Range<u32> = 91..123;
+
 /// `DOMAIN_SYNC_COMMITTEE`: separates these signatures from all others.
 const SYNC_COMMITTEE_DOMAIN: u8 = 7;
 /// Ethereum's signature scheme.
@@ -86,17 +111,14 @@ pub struct SignedBlock {
     pub participation: BytesN<64>,
     /// The aggregate signature, uncompressed.
     pub signature: BytesN<192>,
-    /// The version of Ethereum's rules the signature was made under. The
-    /// committee signs it too.
-    pub fork_version: BytesN<4>,
     /// The signed header: slot, proposer, parent root, state root and body
     /// root, 32 bytes each.
     pub attested: BytesN<160>,
     /// The finalized header, in the same form.
     pub finalized: BytesN<160>,
-    /// The seven hashes that lead from the finalized header to the state of
-    /// the signed one.
-    pub finality_branch: BytesN<224>,
+    /// The hashes that lead from the finalized header to the state of the
+    /// signed one: seven, or nine since Glamsterdam.
+    pub finality_branch: Bytes,
 }
 
 /// What [`verify`] established.
@@ -124,9 +146,6 @@ pub(crate) fn verify(
     let attested = Header(block.attested.to_array());
     let finalized = Header(block.finalized.to_array());
     let attested_slot = attested.slot();
-    if attested_slot >= config.until_slot {
-        return Err(ProvenNavError::FormatEnded);
-    }
 
     // The header of slot `n` is signed in slot `n + 1` or later. The
     // committee of slot `n + 1` must have signed it: a committee that has left
@@ -138,7 +157,7 @@ pub(crate) fn verify(
         .ok_or(ProvenNavError::UnknownCommittee)?;
     let (key, signers) = signers_key(e, block, &committee.root)?;
 
-    let message = signing_root(e, config, block, &attested);
+    let message = signing_root(e, config, &attested);
     let bls = e.crypto().bls12_381();
     let hash = bls.hash_to_g2(&Bytes::from_array(e, &message), &Bytes::from_slice(e, DST));
     let signed = bls.pairing_check(
@@ -153,14 +172,18 @@ pub(crate) fn verify(
         return Err(ProvenNavError::BadSignature);
     }
 
-    let branch = block.finality_branch.to_array();
-    if root_from(e, finalized.root(e), &branch, FINALIZED_INDEX) != attested.state_root() {
+    // A block names only older ones as final. Without this check, validators
+    // who left could sign an old header that names a recent one.
+    let finalized_slot = finalized.slot();
+    let place = places(config, attested_slot).finalized;
+    let state = root_from(e, finalized.root(e), &block.finality_branch, place)?;
+    if finalized_slot >= attested_slot || state != attested.state_root() {
         return Err(ProvenNavError::NotFinalized);
     }
     Ok(CheckedBlock {
         attested_slot,
         attested_state: attested.state_root(),
-        finalized_slot: finalized.slot(),
+        finalized_slot,
         finalized_body: finalized.body_root(),
         signers,
     })
@@ -170,9 +193,10 @@ pub(crate) fn verify(
 /// returns its period.
 pub(crate) fn proves_next(
     e: &Env,
+    config: &ProvenNavConfig,
     block: &CheckedBlock,
     next: &BytesN<32>,
-    branch: &BytesN<192>,
+    branch: &Bytes,
 ) -> Result<u64, ProvenNavError> {
     // The next committee is fixed for a whole period, so a block finalized in
     // that period settles it.
@@ -180,25 +204,40 @@ pub(crate) fn proves_next(
     if block.finalized_slot / SLOTS_PER_PERIOD != period {
         return Err(ProvenNavError::NotFinalized);
     }
-    let root = root_from(e, next.to_array(), &branch.to_array(), NEXT_COMMITTEE_INDEX);
-    if root != block.attested_state {
+    let place = places(config, block.attested_slot).next_committee;
+    if root_from(e, next.to_array(), branch, place)? != block.attested_state {
         return Err(ProvenNavError::NotInBlock);
     }
     Ok(period + 1)
 }
 
-/// Checks that `state` is the root of Ethereum's state in the finalized block.
-pub(crate) fn proves_state(
+/// Checks that `header` is the one of the execution block that the finalized
+/// block names, and returns the root of Ethereum's state in it.
+pub(crate) fn state_root(
     e: &Env,
+    config: &ProvenNavConfig,
     block: &CheckedBlock,
-    state: &BytesN<32>,
-    branch: &BytesN<288>,
-) -> Result<(), ProvenNavError> {
-    let root = root_from(e, state.to_array(), &branch.to_array(), STATE_ROOT_INDEX);
-    if root != block.finalized_body {
+    header: &Bytes,
+    branch: &Bytes,
+) -> Result<[u8; 32], ProvenNavError> {
+    let hash = e.crypto().keccak256(header).to_array();
+    let place = places(config, block.finalized_slot).execution_block;
+    if root_from(e, hash, branch, place)? != block.finalized_body {
         return Err(ProvenNavError::NotInBlock);
     }
-    Ok(())
+    // Always there: this is the header of a block Ethereum accepted.
+    let mut state = [0; 32];
+    header.slice(STATE_ROOT).copy_into_slice(&mut state);
+    Ok(state)
+}
+
+/// Where the fields sit in the block of `slot`.
+fn places(config: &ProvenNavConfig, slot: u64) -> &'static Places {
+    if slot < config.glamsterdam_slot {
+        &BEFORE
+    } else {
+        &SINCE
+    }
 }
 
 /// The sum of the public keys that signed, and their number.
@@ -294,15 +333,16 @@ fn compress(point: &[u8; 2 * KEY]) -> Result<[u8; KEY], ProvenNavError> {
 }
 
 /// What the committee signs for a header: its hash, mixed with the network and
-/// the version of the rules.
-fn signing_root(
-    e: &Env,
-    config: &ProvenNavConfig,
-    block: &SignedBlock,
-    header: &Header,
-) -> [u8; 32] {
+/// the version of the rules. A header signed under later rules than those of
+/// Glamsterdam gives another result, so the signature fails.
+fn signing_root(e: &Env, config: &ProvenNavConfig, header: &Header) -> [u8; 32] {
+    let rules = if header.slot() < config.glamsterdam_slot {
+        &config.version_before
+    } else {
+        &config.version_since
+    };
     let mut version = [0; 32];
-    version[..4].copy_from_slice(&block.fork_version.to_array());
+    version[..4].copy_from_slice(&rules.to_array());
     let network = hash_pair(e, &version, &config.genesis_validators_root.to_array());
     let mut domain = [0; 32];
     domain[0] = SYNC_COMMITTEE_DOMAIN;
@@ -379,17 +419,31 @@ fn key_leaf(e: &Env, key: &[u8; KEY]) -> [u8; 32] {
     sha256(e, &padded)
 }
 
-/// The root reached from `leaf`, at place `index`, through `branch`.
-fn root_from(e: &Env, leaf: [u8; 32], branch: &[u8], index: usize) -> [u8; 32] {
+/// The root reached from `leaf`, at `place`, through `branch`: one hash for
+/// each level of the tree.
+fn root_from(
+    e: &Env,
+    leaf: [u8; 32],
+    branch: &Bytes,
+    place: u32,
+) -> Result<[u8; 32], ProvenNavError> {
+    let depth = place.ilog2();
+    if branch.len() != depth * 32 {
+        return Err(ProvenNavError::Malformed);
+    }
     let mut node = leaf;
-    for (level, sibling) in branch.as_chunks::<32>().0.iter().enumerate() {
-        node = if index >> level & 1 == 1 {
-            hash_pair(e, sibling, &node)
+    for level in 0..depth {
+        let mut sibling = [0; 32];
+        branch
+            .slice(level * 32..(level + 1) * 32)
+            .copy_into_slice(&mut sibling);
+        node = if place >> level & 1 == 1 {
+            hash_pair(e, &sibling, &node)
         } else {
-            hash_pair(e, &node, sibling)
+            hash_pair(e, &node, &sibling)
         };
     }
-    node
+    Ok(node)
 }
 
 fn hash_pair(e: &Env, left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {

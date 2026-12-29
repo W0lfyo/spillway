@@ -16,7 +16,7 @@ use soroban_sdk::{
 };
 
 use crate::{
-    light_client::{part, SignedBlock, COMMITTEE_SIZE, SLOTS_PER_PERIOD},
+    light_client::{part, SignedBlock, BEFORE, COMMITTEE_SIZE, SINCE, SLOTS_PER_PERIOD},
     trie::keccak,
     Asset, Committee, PriceProof, ProvenNavConfig,
 };
@@ -42,7 +42,8 @@ pub const FEED_CODE: [u8; 32] = [0xc1; 32];
 /// Stands for the hash of the aggregator's code.
 pub const AGGREGATOR_CODE: [u8; 32] = [0xc2; 32];
 const NETWORK: [u8; 32] = [0x4b; 32];
-const FORK_VERSION: [u8; 4] = [6, 0, 0, 0];
+/// The versions of the rules, before Glamsterdam and since.
+const VERSIONS: [[u8; 4]; 2] = [[6, 0, 0, 0], [7, 0, 0, 0]];
 
 /// What a block says. Start from [`MiniEthereum::block`] and change fields.
 #[derive(Clone, Debug)]
@@ -61,6 +62,8 @@ pub struct MiniBlock {
     pub absent: Vec<usize>,
     /// The period of the committee that signs, if not the one in office.
     pub signed_by: Option<u64>,
+    /// The version of the rules it is signed under, if not the one in force.
+    pub version: Option<[u8; 4]>,
     /// The aggregator the feed names.
     pub aggregator: [u8; 20],
     /// The hash of the feed's code.
@@ -79,7 +82,7 @@ pub struct MiniProof {
     /// For `advance`: the next committee's root.
     pub next: BytesN<32>,
     /// For `advance`: its branch.
-    pub next_branch: BytesN<192>,
+    pub next_branch: Bytes,
 }
 
 struct Keys {
@@ -94,16 +97,30 @@ struct Keys {
 #[derive(Clone)]
 pub struct MiniEthereum {
     e: Env,
+    /// First slot of its Glamsterdam upgrade.
+    glamsterdam_slot: u64,
     committees: Rc<RefCell<BTreeMap<u64, Rc<Keys>>>>,
 }
 
 impl MiniEthereum {
-    /// A network whose committees are made when a block needs them.
+    /// A network whose committees are made when a block needs them. Its
+    /// Glamsterdam upgrade is far away.
     pub fn new(e: &Env) -> Self {
+        Self::upgrading_at(e, 1_000 * SLOTS_PER_PERIOD)
+    }
+
+    /// A network whose Glamsterdam upgrade is at `glamsterdam_slot`.
+    pub fn upgrading_at(e: &Env, glamsterdam_slot: u64) -> Self {
         Self {
             e: e.clone(),
+            glamsterdam_slot,
             committees: Rc::default(),
         }
+    }
+
+    /// Where it runs.
+    pub fn env(&self) -> &Env {
+        &self.e
     }
 
     /// The settings of a contract that reads this network's feed for `fund`.
@@ -119,7 +136,9 @@ impl MiniEthereum {
             feed_decimals: 6,
             genesis_validators_root: BytesN::from_array(e, &NETWORK),
             genesis_time,
-            until_slot: 1_000 * SLOTS_PER_PERIOD,
+            glamsterdam_slot: self.glamsterdam_slot,
+            version_before: BytesN::from_array(e, &VERSIONS[0]),
+            version_since: BytesN::from_array(e, &VERSIONS[1]),
         }
     }
 
@@ -142,6 +161,7 @@ impl MiniEthereum {
             round: 7,
             absent: (0..20).map(|i| i * 25 + 3).collect(),
             signed_by: None,
+            version: None,
             aggregator: AGGREGATOR,
             feed_code: FEED_CODE,
             aggregator_code: AGGREGATOR_CODE,
@@ -152,36 +172,28 @@ impl MiniEthereum {
     pub fn prove(&self, block: &MiniBlock) -> MiniProof {
         let e = &self.e;
         let (state_root, nodes) = self.state(block);
-        let state_branch: Vec<[u8; 32]> = (0..9).map(|i| [0x50 + i; 32]).collect();
-        let body = self.climb(state_root, &state_branch, 9 * 32 + 2);
+        let [finalized_in, signed_in] = [block.finalized_slot, block.slot].map(|slot| {
+            if slot < self.glamsterdam_slot {
+                &BEFORE
+            } else {
+                &SINCE
+            }
+        });
+        let execution = execution_header(&state_root);
+        let place = finalized_in.execution_block;
+        let (body, header_branch) = self.prove_place(&[(place, keccak(e, &execution))], place);
         let finalized = header(block.finalized_slot, [0x33; 32], body);
 
-        // The signed header's state: 128 places, of which the finalized
-        // header is number 41. One level up, number 23 is the next committee.
+        // The signed header's state names the finalized block and the next
+        // committee.
         let next = self.keys((block.slot / SLOTS_PER_PERIOD) + 1).root;
-        let mut level: Vec<[u8; 32]> = (0..128).map(|i| [i; 32]).collect();
-        level[41] = self.header_root(&finalized);
-        let mut levels = vec![level];
-        while levels[levels.len() - 1].len() > 1 {
-            let below = &levels[levels.len() - 1];
-            let mut above: Vec<[u8; 32]> = below
-                .chunks(2)
-                .map(|pair| self.pair(&pair[0], &pair[1]))
-                .collect();
-            if above.len() == 64 {
-                above[23] = next;
-            }
-            levels.push(above);
-        }
-        let siblings = |mut index: usize, from: usize| -> Vec<u8> {
-            let mut out = Vec::new();
-            for level in &levels[from..7] {
-                out.extend_from_slice(&level[index ^ 1]);
-                index /= 2;
-            }
-            out
-        };
-        let attested = header(block.slot, levels[7][0], [0x44; 32]);
+        let fields = [
+            (signed_in.finalized, self.header_root(&finalized)),
+            (signed_in.next_committee, next),
+        ];
+        let (state, finality_branch) = self.prove_place(&fields, signed_in.finalized);
+        let (_, next_branch) = self.prove_place(&fields, signed_in.next_committee);
+        let attested = header(block.slot, state, [0x44; 32]);
 
         // The signature: the sum of the secret keys, times the message.
         let office = (block.slot + 1) / SLOTS_PER_PERIOD;
@@ -191,7 +203,8 @@ impl MiniEthereum {
             .filter(signs)
             .map(|i| keys.first_secret + i as u128)
             .sum();
-        let message = self.signing_root(&attested);
+        let in_force = VERSIONS[usize::from(block.slot >= self.glamsterdam_slot)];
+        let message = self.signing_root(&attested, block.version.unwrap_or(in_force));
         let bls = e.crypto().bls12_381();
         let hash = bls.hash_to_g2(
             &Bytes::from_array(e, &message),
@@ -218,18 +231,17 @@ impl MiniEthereum {
                 aggregate: BytesN::from_array(e, &keys.aggregate),
                 participation: BytesN::from_array(e, &participation),
                 signature: signature.to_bytes(),
-                fork_version: BytesN::from_array(e, &FORK_VERSION),
                 attested: BytesN::from_array(e, &attested),
                 finalized: BytesN::from_array(e, &finalized),
-                finality_branch: BytesN::from_array(e, &part(&siblings(41, 0), 0)),
+                finality_branch,
             },
             price: PriceProof {
-                state_root: BytesN::from_array(e, &state_root),
-                state_branch: BytesN::from_array(e, &part(&state_branch.concat(), 0)),
+                header: Bytes::from_slice(e, &execution),
+                header_branch,
                 nodes: Bytes::from_slice(e, &nodes),
             },
             next: BytesN::from_array(e, &next),
-            next_branch: BytesN::from_array(e, &part(&siblings(23, 1), 0)),
+            next_branch,
         }
     }
 
@@ -321,10 +333,10 @@ impl MiniEthereum {
         Bls12381Fr::from_u256(U256::from_u128(&self.e, n))
     }
 
-    fn signing_root(&self, header: &[u8; 160]) -> [u8; 32] {
-        let mut version = [0; 32];
-        version[..4].copy_from_slice(&FORK_VERSION);
-        let network = self.pair(&version, &NETWORK);
+    fn signing_root(&self, header: &[u8; 160], version: [u8; 4]) -> [u8; 32] {
+        let mut padded = [0; 32];
+        padded[..4].copy_from_slice(&version);
+        let network = self.pair(&padded, &NETWORK);
         let mut domain = [0; 32];
         domain[0] = 7;
         domain[4..].copy_from_slice(&network[..28]);
@@ -355,17 +367,30 @@ impl MiniEthereum {
         level[0]
     }
 
-    fn climb(&self, leaf: [u8; 32], branch: &[[u8; 32]], index: usize) -> [u8; 32] {
-        branch
-            .iter()
-            .enumerate()
-            .fold(leaf, |node, (level, sibling)| {
-                if index >> level & 1 == 1 {
-                    self.pair(sibling, &node)
-                } else {
-                    self.pair(&node, sibling)
-                }
-            })
+    /// The root of a tree that holds `fields` at their places, and the hashes
+    /// that lead to it from `place`.
+    fn prove_place(&self, fields: &[(u32, [u8; 32])], place: u32) -> ([u8; 32], Bytes) {
+        let mut branch = Bytes::new(&self.e);
+        for level in 0..place.ilog2() {
+            let sibling = self.node_at(fields, place >> level ^ 1);
+            branch.extend_from_array(&sibling);
+        }
+        (self.node_at(fields, 1), branch)
+    }
+
+    /// The node at `place` of that tree. What is on the way to no field is
+    /// filled with any bytes.
+    fn node_at(&self, fields: &[(u32, [u8; 32])], place: u32) -> [u8; 32] {
+        if let Some((_, value)) = fields.iter().find(|(at, _)| *at == place) {
+            return *value;
+        }
+        let above = |at: u32| at > place && at >> (at.ilog2() - place.ilog2()) == place;
+        if fields.iter().any(|(at, _)| above(*at)) {
+            let left = self.node_at(fields, 2 * place);
+            self.pair(&left, &self.node_at(fields, 2 * place + 1))
+        } else {
+            [place as u8; 32]
+        }
     }
 
     fn pair(&self, left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
@@ -385,6 +410,14 @@ fn header(slot: u64, state_root: [u8; 32], body_root: [u8; 32]) -> [u8; 160] {
     out[96..128].copy_from_slice(&state_root);
     out[128..].copy_from_slice(&body_root);
     out
+}
+
+/// The header of an execution block, with what matters here: its state root.
+fn execution_header(state_root: &[u8; 32]) -> Vec<u8> {
+    let mut fields = vec![rlp(&[0x11; 32]), rlp(&[0x12; 32]), rlp(&[0x13; 20])];
+    fields.push(rlp(state_root));
+    fields.extend([rlp(&[0x14; 32]), rlp(&[0x15; 32]), rlp(&[0x16; 256])]);
+    rlp_list(&fields)
 }
 
 fn compress(point: &[u8; 96]) -> [u8; 48] {

@@ -7,10 +7,12 @@ import { provenNav } from "@spillway/contracts";
 import {
   committeeAt,
   currentPeriod,
+  type EthereumServers,
   GLAMSTERDAM_SLOT,
   hex,
   MAINNET_GENESIS_TIME,
   MAINNET_VALIDATORS_ROOT,
+  MAINNET_VERSIONS,
   provePrice,
   proveNextCommittee,
   type ProvenPrice,
@@ -25,30 +27,60 @@ import { SAFO_NAV } from "./spiko.ts";
 import { deployContract } from "./stack.ts";
 import { type Journal, send } from "./tx.ts";
 
+/** An Ethereum network, as the contract and the public servers know it. */
+export interface EthereumNetwork {
+  servers: EthereumServers;
+  validatorsRoot: string;
+  genesisTime: number;
+  glamsterdamSlot: bigint;
+  versions: { before: string; since: string };
+}
+
 /**
- * Chainlink's feed of SAFO's NAV on Ethereum mainnet, and the hashes of the
- * code of the feed and of the aggregator behind it. The contract refuses a
- * feed that runs other code, whose storage could mean something else.
+ * A Chainlink feed on Ethereum, and the hashes of its code and of the code of
+ * the aggregator behind it. The contract refuses a feed that runs other code,
+ * whose storage could mean something else.
  */
-export const SAFO_FEED = {
+export interface EthereumFeed {
+  network: EthereumNetwork;
+  address: string;
+  decimals: number;
+  code: string;
+  aggregatorCode: string;
+}
+
+const MAINNET: EthereumNetwork = {
+  servers: PUBLIC_SERVERS,
+  validatorsRoot: MAINNET_VALIDATORS_ROOT,
+  genesisTime: MAINNET_GENESIS_TIME,
+  glamsterdamSlot: GLAMSTERDAM_SLOT,
+  versions: MAINNET_VERSIONS,
+};
+
+/** SAFO's official NAV. */
+export const SAFO_FEED: EthereumFeed = {
+  network: MAINNET,
   address: SAFO_NAV.address,
   decimals: 6,
   code: "bd6f524cdc4268b6bd1bb6f77a8821faeea9c52ee9e0afa0b6d948ce82c966c2",
   aggregatorCode: "06a99e0beeb8b19dede95c4031dbcd85d1f668858b51de71fa4828ac642c6b5a",
-} as const;
+};
 
 /** The settings of the feed of `fund`, fixed when it is created. */
-export function provenNavConfig(fund: string): provenNav.ProvenNavConfig {
+export function provenNavConfig(fund: string, feed = SAFO_FEED): provenNav.ProvenNavConfig {
+  const { network } = feed;
   return {
     fund,
     base: { tag: "Other", values: ["USD"] },
-    feed: hex(SAFO_FEED.address),
-    feed_code: hex(SAFO_FEED.code),
-    aggregator_code: hex(SAFO_FEED.aggregatorCode),
-    feed_decimals: SAFO_FEED.decimals,
-    genesis_validators_root: hex(MAINNET_VALIDATORS_ROOT),
-    genesis_time: BigInt(MAINNET_GENESIS_TIME),
-    until_slot: GLAMSTERDAM_SLOT,
+    feed: hex(feed.address),
+    feed_code: hex(feed.code),
+    aggregator_code: hex(feed.aggregatorCode),
+    feed_decimals: feed.decimals,
+    genesis_validators_root: hex(network.validatorsRoot),
+    genesis_time: BigInt(network.genesisTime),
+    glamsterdam_slot: network.glamsterdamSlot,
+    version_before: hex(network.versions.before),
+    version_since: hex(network.versions.since),
   };
 }
 
@@ -56,9 +88,9 @@ export function provenNavConfig(fund: string): provenNav.ProvenNavConfig {
  * The committee in office, where the contract's trust starts. Each server is
  * asked alone; all that answer must agree, and at least `quorum` must answer.
  */
-export async function checkpoint(quorum: number): Promise<{ committee: provenNav.Committee; servers: number }> {
-  const period = await currentPeriod();
-  const answers = await Promise.allSettled(PUBLIC_SERVERS.beacon.map((url) => committeeAt(period, { ...PUBLIC_SERVERS, beacon: [url] })));
+export async function checkpoint(quorum: number, { servers } = MAINNET): Promise<{ committee: provenNav.Committee; servers: number }> {
+  const period = await currentPeriod(servers);
+  const answers = await Promise.allSettled(servers.beacon.map((url) => committeeAt(period, { ...servers, beacon: [url] })));
   const committees = answers.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : []));
   const [first] = committees;
   if (!first || committees.length < quorum) {
@@ -82,10 +114,11 @@ export async function deployProvenNav(
   fund: string,
   quorum: number,
   log = console.log,
+  feed = SAFO_FEED,
 ): Promise<string> {
-  const config = provenNavConfig(fund);
+  const config = provenNavConfig(fund, feed);
   return deployContract(journal, deployer, PROVEN_NAV_CONTRACT, wasmHash, { config }, log, async () => {
-    const { committee, servers } = await checkpoint(quorum);
+    const { committee, servers } = await checkpoint(quorum, feed.network);
     log(`    Ethereum's validators of period ${committee.period}: ${toHex(committee.root).slice(0, 12)}…, the same on ${servers} server(s)`);
     return { committee };
   });
@@ -108,14 +141,16 @@ export async function bringPrice(
   contractId: string,
   log = console.log,
   ready?: ProvenPrice,
+  feed = SAFO_FEED,
 ): Promise<Brought> {
+  const { servers } = feed.network;
   const nav = new provenNav.Client(actor.clientOptions(contractId));
   const newest = async () => Number((await nav.committees()).result.at(-1)?.period ?? 0);
   const start = await newest();
   // Validators who left since then no longer count for a contract created with their successors.
-  const price = ready && ready.period >= start ? ready : await provePrice(SAFO_FEED.address);
+  const price = ready && ready.period >= start ? ready : await provePrice(feed.address, servers);
   for (let known = start; known < price.period; known += 1) {
-    const { period, ...next } = await proveNextCommittee(known);
+    const { period, ...next } = await proveNextCommittee(known, servers);
     await orDoneByOthers(
       async () => send(journal, `proven-nav.advance: Ethereum's validators of period ${period}`, await nav.advance(next)),
       async () => (await newest()) >= period,
@@ -131,7 +166,7 @@ export async function bringPrice(
     async () =>
       send(
         journal,
-        `proven-nav.update: ${Number(price.answer) / 10 ** SAFO_FEED.decimals}, signed by ${price.signers} of 512 validators`,
+        `proven-nav.update: ${Number(price.answer) / 10 ** feed.decimals}, signed by ${price.signers} of 512 validators`,
         await nav.update({ block, proof }),
       ),
     async () => (await latest()) >= price.timestamp,

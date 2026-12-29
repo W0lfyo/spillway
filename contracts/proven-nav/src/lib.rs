@@ -15,7 +15,8 @@
 //! 2. **Their signature.** At least two thirds of the committee signed an
 //!    Ethereum block header (one BLS12-381 aggregate signature).
 //! 3. **The state behind it.** That header names a finalized block, and this
-//!    block names Ethereum's whole state by its root hash.
+//!    block names an execution block, whose header has the root hash of
+//!    Ethereum's whole state.
 //! 4. **The price in that state.** A Merkle proof leads from the root hash to
 //!    the feed's own storage: its current aggregator, its last round, and
 //!    the price of that round.
@@ -37,8 +38,10 @@
 //!
 //! ## When it stops
 //!
-//! The contract refuses blocks from `until_slot` on, the slot of Ethereum's
-//! next upgrade, which moves the fields these proofs go through. It also
+//! Ethereum's Glamsterdam upgrade moves the fields these proofs go through.
+//! The contract knows where they are before it and since, and goes on. It does
+//! not know the upgrade after that one, which has no date yet: validators
+//! sign the version of the rules, so their signatures will fail here. It also
 //! refuses a feed or an aggregator whose code changed. In both cases no new
 //! price arrives and the vault's own age limit closes its exits.
 //!
@@ -71,7 +74,7 @@ pub const MAX_HISTORY: u32 = 30;
 /// are forgotten, so that their keys no longer count.
 pub const MAX_COMMITTEES: u32 = 2;
 /// Oldest block a price is read from, in seconds: the time a committee is in
-/// office. Validators who left can no longer sign a price, even if nobody
+/// office. Validators who left longer ago cannot sign a price, even if nobody
 /// has brought the committees that came after them.
 pub const MAX_BLOCK_AGE: u64 = SLOTS_PER_PERIOD * SECONDS_PER_SLOT;
 
@@ -100,9 +103,10 @@ pub enum ProvenNavError {
     BadSignature = 6,
     /// The signed block does not say that the other one is final.
     NotFinalized = 7,
-    /// Ethereum has changed its block format since this contract was written.
-    FormatEnded = 8,
-    /// This state is not the one of the finalized block.
+    /// The block is older than [`MAX_BLOCK_AGE`] or dated after this ledger,
+    /// or the price is dated after its block.
+    OutOfDate = 8,
+    /// This header, or this committee, is not the one the block names.
     NotInBlock = 9,
     /// This price is not in Ethereum's state.
     NotInState = 10,
@@ -113,9 +117,6 @@ pub enum ProvenNavError {
     NotNewer = 12,
     /// The contract already knows the next committee.
     CommitteeKnown = 13,
-    /// The block is older than [`MAX_BLOCK_AGE`] or dated after this ledger,
-    /// or the price is dated after its block.
-    OutOfDate = 14,
 }
 
 /// What the contract is bound to, fixed at construction.
@@ -139,18 +140,25 @@ pub struct ProvenNavConfig {
     pub genesis_validators_root: BytesN<32>,
     /// When slot 0 of that network was, in Unix seconds: it dates the blocks.
     pub genesis_time: u64,
-    /// First slot the contract refuses: Ethereum's next change of format.
-    pub until_slot: u64,
+    /// First slot of Ethereum's Glamsterdam upgrade, which moves the fields
+    /// the proofs go through.
+    pub glamsterdam_slot: u64,
+    /// The version of Ethereum's rules before Glamsterdam. Validators sign it.
+    pub version_before: BytesN<4>,
+    /// The version since.
+    pub version_since: BytesN<4>,
 }
 
 /// The way from a finalized block to the price, as Ethereum nodes give it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PriceProof {
-    /// Root hash of Ethereum's state in the finalized block.
-    pub state_root: BytesN<32>,
-    /// The nine hashes that lead from `state_root` to the block's body root.
-    pub state_branch: BytesN<288>,
+    /// Header of the execution block that the finalized block names, encoded
+    /// as Ethereum hashes it (RLP).
+    pub header: Bytes,
+    /// The hashes that lead from the hash of `header` to the finalized
+    /// block's body root: nine, or eleven since Glamsterdam.
+    pub header_branch: Bytes,
     /// Trie nodes, in order: the feed's account, its current aggregator, the
     /// aggregator's account, its last round, the price of that round. Each
     /// list starts with its number of nodes (1 byte), each node with its
@@ -240,10 +248,9 @@ impl ProvenNav {
     /// # Errors
     ///
     /// [`ProvenNavError::InvalidParameter`] when the feed has more than
-    /// [`DECIMALS`] decimals, or when `committee` is from `until_slot` on.
+    /// [`DECIMALS`] decimals.
     pub fn __constructor(e: &Env, config: ProvenNavConfig, committee: Committee) {
-        let starts = committee.period.checked_mul(SLOTS_PER_PERIOD);
-        if config.feed_decimals > DECIMALS || starts.is_none_or(|slot| slot >= config.until_slot) {
+        if config.feed_decimals > DECIMALS {
             panic_with_error!(e, ProvenNavError::InvalidParameter);
         }
         let storage = e.storage().instance();
@@ -261,8 +268,8 @@ impl ProvenNav {
     /// # Errors
     ///
     /// - Those of a block that is not proven, from
-    ///   [`ProvenNavError::Malformed`] to [`ProvenNavError::FormatEnded`].
-    /// - [`ProvenNavError::NotInBlock`] when the state is another block's.
+    ///   [`ProvenNavError::Malformed`] to [`ProvenNavError::NotFinalized`].
+    /// - [`ProvenNavError::NotInBlock`] when the header is another block's.
     /// - [`ProvenNavError::NotInState`] when the price is not in that state.
     /// - [`ProvenNavError::UnknownCode`] when the feed changed its code.
     /// - [`ProvenNavError::OutOfDate`] when the block is not a recent one.
@@ -307,23 +314,24 @@ impl ProvenNav {
     /// period missed brings the contract up to date. Returns the new period.
     ///
     /// `block` is a finalized block of the period in office, `next` the hash
-    /// tree root of the next committee, and `branch` the six hashes that lead
-    /// from it to the state of the signed block. Emits [`CommitteeAdvanced`].
+    /// tree root of the next committee, and `branch` the hashes that lead from
+    /// it to the state of the signed block: six, or eleven since Glamsterdam.
+    /// Emits [`CommitteeAdvanced`].
     ///
     /// # Errors
     ///
     /// - Those of a block that is not proven, from
-    ///   [`ProvenNavError::Malformed`] to [`ProvenNavError::FormatEnded`].
+    ///   [`ProvenNavError::Malformed`] to [`ProvenNavError::NotFinalized`].
     /// - [`ProvenNavError::NotFinalized`] when the finalized block is from an
     ///   earlier period than the signed one.
     /// - [`ProvenNavError::NotInBlock`] when `next` is not the next committee.
     /// - [`ProvenNavError::CommitteeKnown`] when the contract knows it.
-    pub fn advance(e: &Env, block: SignedBlock, next: BytesN<32>, branch: BytesN<192>) -> u64 {
+    pub fn advance(e: &Env, block: SignedBlock, next: BytesN<32>, branch: Bytes) -> u64 {
         let config = Self::config(e);
         let mut committees = Self::committees(e);
         let checked = light_client::verify(e, &config, &committees, &block)
             .unwrap_or_else(|error| panic_with_error!(e, error));
-        let period = light_client::proves_next(e, &checked, &next, &branch)
+        let period = light_client::proves_next(e, &config, &checked, &next, &branch)
             .unwrap_or_else(|error| panic_with_error!(e, error));
         if committees.last().is_some_and(|c| c.period >= period) {
             panic_with_error!(e, ProvenNavError::CommitteeKnown);
@@ -392,8 +400,9 @@ impl ProvenNav {
         proof: &PriceProof,
     ) -> Result<ProofRecord, ProvenNavError> {
         let checked = light_client::verify(e, config, &Self::committees(e), block)?;
-        light_client::proves_state(e, &checked, &proof.state_root, &proof.state_branch)?;
-        let round = chainlink::latest_round(e, config, &proof.state_root, &proof.nodes)?;
+        let state =
+            light_client::state_root(e, config, &checked, &proof.header, &proof.header_branch)?;
+        let round = chainlink::latest_round(e, config, &state, &proof.nodes)?;
         let now = e.ledger().timestamp();
         let block_time = checked
             .finalized_slot
@@ -496,6 +505,6 @@ fn bump(e: &Env) {
 }
 
 #[cfg(test)]
-mod mainnet_test;
+mod recorded_test;
 #[cfg(test)]
 mod test;

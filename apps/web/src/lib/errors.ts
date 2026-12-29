@@ -64,7 +64,6 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   TooFewSigners: "Fewer than two thirds of the validators signed this block.",
   BadSignature: "Ethereum's validators did not sign this block.",
   NotFinalized: "The signed block does not say that this one is final.",
-  FormatEnded: "Ethereum has changed its block format since this contract was written, so it takes no new price.",
   NotInBlock: "This state is not the one of the block Ethereum's validators signed.",
   NotInState: "This price is not in the state Ethereum's validators signed.",
   UnknownCode: "Chainlink's feed no longer runs the code this contract knows how to read.",

@@ -10,7 +10,10 @@ import { REPO_ROOT } from "./artifacts.ts";
 
 const SAFO_FEED = "0xC1E5FA6d48ba11cA163b03f2aBf843471eB7B2fB";
 const DATA = join(REPO_ROOT, "contracts", "proven-nav", "testdata");
-const answers = JSON.parse(readFileSync(join(DATA, "servers.json"), "utf8")) as Record<string, unknown>;
+const answersOf = (file: string) => JSON.parse(readFileSync(join(DATA, file), "utf8")) as Record<string, unknown>;
+const MAINNET = answersOf("servers.json");
+/** Ethereum's test network, which has had the Glamsterdam upgrade since 6 October 2026. */
+const SEPOLIA = answersOf("sepolia-servers.json");
 const SERVERS = { beacon: ["https://beacon.test"], execution: ["https://execution.test"] };
 
 const { spec } = new provenNav.Client({
@@ -23,8 +26,8 @@ const encoded = (name: string, args: Record<string, unknown>): string[] =>
   spec.funcArgsToScVals(name, args).map((value) => toHex(value.toXdr()));
 const saved = (file: string): string => toHex(readFileSync(join(DATA, file)));
 
-/** Runs `body` with `fetch` answering from the saved answers, after `change`. */
-async function offline<T>(body: () => Promise<T>, change: (key: string, answer: unknown) => unknown = (_, a) => a): Promise<T> {
+/** Runs `body` with `fetch` answering from the saved `answers`, after `change`. */
+async function offline<T>(body: () => Promise<T>, change: (key: string, answer: unknown) => unknown = (_, a) => a, answers = MAINNET): Promise<T> {
   const original = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const { pathname, search } = new URL(input);
@@ -56,12 +59,57 @@ test("a committee proves the one the contract knows next", async () => {
   assert.equal(toHex(next.next), toHex(committee.root));
 });
 
+test("a network that has had the Glamsterdam upgrade gives proofs too", async () => {
+  const [price, next] = await offline(
+    () => Promise.all([provePrice("0x7447b4b2180257dE521B278cF3691E38A42Dc07D", SERVERS), proveNextCommittee(1_452, SERVERS)]),
+    undefined,
+    SEPOLIA,
+  );
+  assert.deepEqual(encoded("update", { block: price.block, proof: price.proof }), [
+    saved("sepolia-price-block.xdr"),
+    saved("sepolia-price-proof.xdr"),
+  ]);
+  assert.equal(encoded("advance", { ...next })[0], saved("sepolia-committee-block.xdr"));
+  const { answer, timestamp, slot, signers } = price;
+  assert.deepEqual({ answer, timestamp, slot, signers }, { answer: 10_015n, timestamp: 1_798_579_980, slot: 11_904_160, signers: 455 });
+});
+
+test("a finalized block from before the upgrade, in an answer of the new form, gives the same proof", async () => {
+  const inNewForm = (key: string, answer: unknown): unknown => {
+    if (!key.endsWith("finality_update")) return answer;
+    const update = answer as { version: string; data: { finalized_header: Record<string, unknown> } };
+    const header = update.data.finalized_header;
+    const branch = Array.from({ length: 9 }, (_, i) => `0x${toHex(own.proof.header_branch.slice(i * 32, i * 32 + 32))}`);
+    const zero = `0x${"00".repeat(32)}`;
+    update.data.finalized_header = {
+      beacon: header.beacon,
+      execution_block_hash: (header.execution as { block_hash: string }).block_hash,
+      execution_branch: [zero, zero, ...branch],
+    };
+    return { ...update, version: "gloas" };
+  };
+  const own = await offline(() => provePrice(SAFO_FEED, SERVERS));
+  assert.deepEqual(await offline(() => provePrice(SAFO_FEED, SERVERS), inNewForm), own);
+});
+
+test("a header of another block is refused before it is sent", async () => {
+  const other = offline(
+    () => provePrice(SAFO_FEED, SERVERS),
+    (_, answer) => {
+      const { result } = (answer ?? {}) as { result?: { gasUsed?: string } };
+      if (result?.gasUsed) result.gasUsed = "0x1";
+      return answer;
+    },
+  );
+  await assert.rejects(other, /execution\.test: the header is of another block/);
+});
+
 test("a storage proof of another block is refused before it is sent", async () => {
   const other = offline(
     () => provePrice(SAFO_FEED, SERVERS),
     (key, answer) => {
-      const { result } = (answer ?? {}) as { result?: { accountProof: string[] } };
-      if (key.startsWith("[") && result) result.accountProof[0] = `0x${"00".repeat(40)}`;
+      const { result } = (answer ?? {}) as { result?: { accountProof?: string[] } };
+      if (result?.accountProof) result.accountProof[0] = `0x${"00".repeat(40)}`;
       return answer;
     },
   );
@@ -71,9 +119,9 @@ test("a storage proof of another block is refused before it is sent", async () =
 test("an upgrade of Ethereum the contract cannot read is named", async () => {
   const later = offline(
     () => provePrice(SAFO_FEED, SERVERS),
-    (key, answer) => (key.endsWith("finality_update") ? { ...(answer as object), version: "gloas" } : answer),
+    (key, answer) => (key.endsWith("finality_update") ? { ...(answer as object), version: "heze" } : answer),
   );
-  await assert.rejects(later, /runs the gloas upgrade/);
+  await assert.rejects(later, /runs the heze upgrade/);
 });
 
 test("points of the curve are decompressed", () => {

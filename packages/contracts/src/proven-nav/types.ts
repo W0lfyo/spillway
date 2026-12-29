@@ -50,20 +50,22 @@ export interface NavProvenEvent {
  */
 export interface PriceProof {
   /**
+   * Header of the execution block that the finalized block names, encoded
+   * as Ethereum hashes it (RLP).
+   */
+  header: Uint8Array;
+  /**
+   * The hashes that lead from the hash of `header` to the finalized
+   * block's body root: nine, or eleven since Glamsterdam.
+   */
+  header_branch: Uint8Array;
+  /**
    * Trie nodes, in order: the feed's account, its current aggregator, the
    * aggregator's account, its last round, the price of that round. Each
    * list starts with its number of nodes (1 byte), each node with its
    * length (2 bytes, big endian).
    */
   nodes: Uint8Array;
-  /**
-   * The nine hashes that lead from `state_root` to the block's body root.
-   */
-  state_branch: Uint8Array;
-  /**
-   * Root hash of Ethereum's state in the finalized block.
-   */
-  state_root: Uint8Array;
 }
 
 /**
@@ -126,11 +128,12 @@ export const ProvenNavError = {
    */
   7 : { message: "NotFinalized" },
   /**
-   * Ethereum has changed its block format since this contract was written.
+   * The block is older than [`MAX_BLOCK_AGE`] or dated after this ledger,
+   * or the price is dated after its block.
    */
-  8 : { message: "FormatEnded" },
+  8 : { message: "OutOfDate" },
   /**
-   * This state is not the one of the finalized block.
+   * This header, or this committee, is not the one the block names.
    */
   9 : { message: "NotInBlock" },
   /**
@@ -149,12 +152,7 @@ export const ProvenNavError = {
   /**
    * The contract already knows the next committee.
    */
-  13 : { message: "CommitteeKnown" },
-  /**
-   * The block is older than [`MAX_BLOCK_AGE`] or dated after this ledger,
-   * or the price is dated after its block.
-   */
-  14 : { message: "OutOfDate" }
+  13 : { message: "CommitteeKnown" }
 }
 
 /**
@@ -195,9 +193,18 @@ export interface ProvenNavConfig {
    */
   genesis_validators_root: Uint8Array;
   /**
-   * First slot the contract refuses: Ethereum's next change of format.
+   * First slot of Ethereum's Glamsterdam upgrade, which moves the fields
+   * the proofs go through.
    */
-  until_slot: bigint;
+  glamsterdam_slot: bigint;
+  /**
+   * The version of Ethereum's rules before Glamsterdam. Validators sign it.
+   */
+  version_before: Uint8Array;
+  /**
+   * The version since.
+   */
+  version_since: Uint8Array;
 }
 
 /**
@@ -245,19 +252,14 @@ export interface SignedBlock {
    */
   attested: Uint8Array;
   /**
-   * The seven hashes that lead from the finalized header to the state of
-   * the signed one.
+   * The hashes that lead from the finalized header to the state of the
+   * signed one: seven, or nine since Glamsterdam.
    */
   finality_branch: Uint8Array;
   /**
    * The finalized header, in the same form.
    */
   finalized: Uint8Array;
-  /**
-   * The version of Ethereum's rules the signature was made under. The
-   * committee signs it too.
-   */
-  fork_version: Uint8Array;
   /**
    * The committee's 512 public keys, compressed (48 bytes each), in order.
    */

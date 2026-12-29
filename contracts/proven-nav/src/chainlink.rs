@@ -12,7 +12,7 @@
 //!
 //! They only hold for that code, so the hash of both codes is checked too.
 
-use soroban_sdk::{Bytes, BytesN, Env};
+use soroban_sdk::{Bytes, Env};
 
 use crate::light_client::part;
 use crate::trie::{keccak, Proofs};
@@ -34,17 +34,16 @@ pub(crate) struct Round {
 pub(crate) fn latest_round(
     e: &Env,
     config: &ProvenNavConfig,
-    state: &BytesN<32>,
+    state: &[u8; 32],
     nodes: &Bytes,
 ) -> Result<Round, ProvenNavError> {
     const ABSENT: ProvenNavError = ProvenNavError::NotInState;
-    let state = state.to_array();
     let mut proofs = Proofs::new(e, nodes);
 
     // The proxy names its aggregator: 2 bytes of phase number, then 20 of
     // address, from the right.
     let feed = proofs
-        .account(&state, &config.feed.to_array())
+        .account(state, &config.feed.to_array())
         .ok_or(ABSENT)?;
     if feed.code != config.feed_code.to_array() {
         return Err(ProvenNavError::UnknownCode);
@@ -53,7 +52,7 @@ pub(crate) fn latest_round(
         .word(&feed.storage, &slot(PROXY_PHASE_SLOT))
         .ok_or(ABSENT)?;
 
-    let aggregator = proofs.account(&state, &part(&phase, 10)).ok_or(ABSENT)?;
+    let aggregator = proofs.account(state, &part(&phase, 10)).ok_or(ABSENT)?;
     if aggregator.code != config.aggregator_code.to_array() {
         return Err(ProvenNavError::UnknownCode);
     }

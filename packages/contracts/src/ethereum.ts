@@ -8,7 +8,11 @@
  *
  * - The consensus servers ("beacon") give the signed and finalized headers
  *   (https://ethereum.github.io/beacon-APIs/#/Beacon, light client).
- * - The execution servers give the storage proofs (`eth_getProof`, EIP-1186).
+ * - The execution servers give the header of the block behind them, and the
+ *   storage proofs (`eth_getProof`, EIP-1186).
+ *
+ * Ethereum's Glamsterdam upgrade changes what the consensus servers answer.
+ * Both forms are read, so nothing here changes on that day.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -38,7 +42,7 @@ export const MAINNET_GENESIS_TIME = 1_606_824_023;
 /**
  * First slot of Ethereum's Glamsterdam upgrade: epoch 505,600, on 26 January
  * 2027 at 14:40 UTC (`GLOAS_FORK_EPOCH` in `/eth/v1/config/spec`). It moves
- * the fields these proofs go through.
+ * the fields these proofs go through; the contract knows both places.
  */
 export const GLAMSTERDAM_SLOT = 505_600n * 32n;
 /** Slots a sync committee is in office: about 27 hours. */
@@ -46,8 +50,10 @@ export const SLOTS_PER_PERIOD = 8_192;
 /** Seconds a server has to answer. */
 const PATIENCE = 12_000;
 
-/** The versions of Ethereum's rules whose blocks the contract can read. */
-const FORK_VERSIONS: Readonly<Record<string, string>> = { electra: "05000000", fulu: "06000000" };
+/** The rules a block is signed under, before Glamsterdam and since (`FULU_FORK_VERSION`, `GLOAS_FORK_VERSION`). */
+export const MAINNET_VERSIONS = { before: "06000000", since: "07000000" } as const;
+/** The names servers give them. */
+const READABLE: readonly string[] = ["fulu", "gloas"];
 
 /** A price with its proof, ready for `proven-nav`. */
 export interface ProvenPrice {
@@ -109,10 +115,13 @@ interface SyncCommittee {
   aggregate_pubkey: string;
 }
 
+/** Before Glamsterdam a server gives the fields of the execution block, and since then its hash. */
+type FinalizedHeader = { beacon: BeaconHeader; execution_branch: string[] } & ({ execution: ExecutionHeader } | { execution_block_hash: string });
+
 /** What both light client answers have. */
 interface SignedUpdate {
   attested_header: { beacon: BeaconHeader };
-  finalized_header: { beacon: BeaconHeader; execution: ExecutionHeader; execution_branch: string[] };
+  finalized_header: FinalizedHeader;
   finality_branch: string[];
   sync_aggregate: { sync_committee_bits: string; sync_committee_signature: string };
   signature_slot: string;
@@ -128,6 +137,9 @@ interface Versioned<T> {
   data: T;
 }
 
+/** The header of an execution block, as `eth_getBlockByHash` gives it. */
+type RpcBlock = Record<string, string | undefined>;
+
 interface AccountProof {
   accountProof: string[];
   codeHash: string;
@@ -141,21 +153,20 @@ export async function provePrice(feed: string, servers = PUBLIC_SERVERS): Promis
   const { version, data: update } = await beacon<Versioned<SignedUpdate>>(servers, "/eth/v1/beacon/light_client/finality_update");
   const period = signingPeriod(update);
   const { finalized_header: finalized } = update;
-  const [committee, storage] = await Promise.all([
+  const { hash, branch } = executionBlock(finalized);
+  const header = headerOf(hash, servers);
+  const [committee, storage, { rlp, number }] = await Promise.all([
     committeeOf(period, servers),
-    priceStorage(feed, finalized.execution, servers),
+    header.then((block) => priceStorage(feed, block, servers)),
+    header,
   ]);
   return {
     block: signedBlock(update, version, committee),
-    proof: {
-      state_root: hex(finalized.execution.state_root),
-      state_branch: join(stateRootBranch(finalized.execution), ...finalized.execution_branch.map(hex)),
-      nodes: storage.nodes,
-    },
+    proof: { header: rlp, header_branch: branch, nodes: storage.nodes },
     answer: storage.answer,
     timestamp: storage.timestamp,
     slot: Number(finalized.beacon.slot),
-    blockNumber: Number(finalized.execution.block_number),
+    blockNumber: number,
     signers: signersOf(update),
     period,
   };
@@ -208,8 +219,7 @@ const committeeOf = async (period: number, servers: EthereumServers): Promise<Sy
   (await committeeUpdate(period - 1, servers)).data.next_sync_committee;
 
 function signedBlock(update: SignedUpdate, version: string, committee: SyncCommittee): SignedBlock {
-  const fork = FORK_VERSIONS[version];
-  if (!fork) throw new Error(`Ethereum runs the ${version} upgrade, whose blocks this contract cannot read`);
+  if (!READABLE.includes(version)) throw new Error(`Ethereum runs the ${version} upgrade, whose blocks this contract cannot read`);
   const participation = hex(update.sync_aggregate.sync_committee_bits);
   const absent = committee.pubkeys.filter((_, i) => ((participation[i >> 3] ?? 0) >> (i & 7)) % 2 === 0);
   return {
@@ -218,7 +228,6 @@ function signedBlock(update: SignedUpdate, version: string, committee: SyncCommi
     aggregate: decompressG1(hex(committee.aggregate_pubkey)),
     participation,
     signature: decompressG2(hex(update.sync_aggregate.sync_committee_signature)),
-    fork_version: hex(fork),
     attested: headerBytes(update.attested_header.beacon),
     finalized: headerBytes(update.finalized_header.beacon),
     finality_branch: join(...update.finality_branch.map(hex)),
@@ -237,8 +246,18 @@ function committeeRoot({ pubkeys, aggregate_pubkey }: SyncCommittee): Uint8Array
   return sha256(join(treeLevels(pubkeys.map(leaf)).at(-1)?.[0] ?? ZERO, leaf(aggregate_pubkey)));
 }
 
-/** The five hashes from an execution header's state root (field 2) to its own root. */
-function stateRootBranch(header: ExecutionHeader): Uint8Array {
+/** The hash of the execution block behind a finalized header, and the hashes that lead from it to the header's body root. */
+function executionBlock(finalized: FinalizedHeader): { hash: string; branch: Uint8Array } {
+  const branch = finalized.execution_branch.map(hex);
+  if ("execution" in finalized) return { hash: finalized.execution.block_hash, branch: join(blockHashBranch(finalized.execution), ...branch) };
+  // A block from before Glamsterdam has a shorter branch. In an answer of the
+  // new form, zeros fill its start.
+  const start = branch.findIndex((node) => node.some((byte) => byte !== 0));
+  return { hash: finalized.execution_block_hash, branch: join(...branch.slice(start)) };
+}
+
+/** The five hashes from an execution header's block hash (field 12) to its own root. */
+function blockHashBranch(header: ExecutionHeader): Uint8Array {
   const extra = hex(header.extra_data);
   const bloom = hex(header.logs_bloom);
   const fields = [
@@ -262,7 +281,7 @@ function stateRootBranch(header: ExecutionHeader): Uint8Array {
   ];
   while (fields.length < 32) fields.push(ZERO);
   const levels = treeLevels(fields);
-  return join(...Array.from({ length: 5 }, (_, level) => levels[level]?.[(2 >> level) ^ 1] ?? ZERO));
+  return join(...Array.from({ length: 5 }, (_, level) => levels[level]?.[(12 >> level) ^ 1] ?? ZERO));
 }
 
 /** A binary tree of SHA-256 hashes, from its leaves to its root. */
@@ -282,13 +301,39 @@ const PHASE_SLOT = word(2);
 const HOT_VARS_SLOT = word(11);
 const TRANSMISSIONS_SLOT = word(12);
 
+/** The fields of an execution block's header, in order. The last two came with Glamsterdam. */
+const HEADER_FIELDS = [
+  ...["parentHash", "sha3Uncles", "miner", "stateRoot", "transactionsRoot", "receiptsRoot", "logsBloom", "difficulty", "number"],
+  ...["gasLimit", "gasUsed", "timestamp", "extraData", "mixHash", "nonce", "baseFeePerGas", "withdrawalsRoot", "blobGasUsed"],
+  ...["excessBlobGas", "parentBeaconBlockRoot", "requestsHash", "blockAccessListHash", "slotNumber"],
+];
+/** Those that are numbers, written without leading zeros. */
+const NUMBERS = new Set(["difficulty", "number", "gasLimit", "gasUsed", "timestamp", "baseFeePerGas", "blobGasUsed", "excessBlobGas", "slotNumber"]);
+
+interface ExecutionBlock {
+  /** The header as Ethereum hashes it. */
+  rlp: Uint8Array;
+  number: number;
+  stateRoot: Uint8Array;
+}
+
+/** The header of the execution block `hash`. A header with another hash is refused. */
+function headerOf(hash: string, servers: EthereumServers): Promise<ExecutionBlock> {
+  return askExecution(servers, "eth_getBlockByHash", [hash, false], (block) => {
+    const present = HEADER_FIELDS.filter((name) => block[name] !== undefined);
+    const rlp = rlpList(present.map((name) => (NUMBERS.has(name) ? minimal(block[name] ?? "") : hex(block[name] ?? ""))));
+    if (toHex(keccak_256(rlp)) !== toHex(hex(hash))) throw new Error("the header is of another block");
+    return { rlp, number: Number(block.number), stateRoot: hex(block.stateRoot ?? "") };
+  });
+}
+
 async function priceStorage(
   feed: string,
-  header: ExecutionHeader,
+  block: ExecutionBlock,
   servers: EthereumServers,
 ): Promise<{ nodes: Uint8Array; answer: bigint; timestamp: number }> {
   const at = (address: string, slots: Uint8Array[]) =>
-    proofAt(address, slots, `0x${BigInt(header.block_number).toString(16)}`, servers, hex(header.state_root));
+    proofAt(address, slots, `0x${block.number.toString(16)}`, servers, block.stateRoot);
   const proxy = await at(feed, [PHASE_SLOT]);
   const aggregator = aggregatorOf(proxy);
   const hot = await at(aggregator, [HOT_VARS_SLOT]);
@@ -321,25 +366,36 @@ function proofAt(
   servers: EthereumServers,
   stateRoot?: Uint8Array,
 ): Promise<AccountProof> {
-  const body = JSON.stringify({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "eth_getProof",
-    params: [address, slots.map((slot) => `0x${toHex(slot)}`), block],
-  });
-  return firstGood(servers.execution, async (url) => {
-    const answer = await getJson<{ result?: AccountProof; error?: { message: string } }>(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
-    });
-    const { result } = answer;
-    if (!result) throw new Error(answer.error?.message ?? "no result");
-    const top = result.accountProof[0];
+  const params = [address, slots.map((slot) => `0x${toHex(slot)}`), block];
+  return askExecution(servers, "eth_getProof", params, (proof) => {
+    const top = proof.accountProof[0];
     if (!top || (stateRoot && toHex(keccak_256(hex(top))) !== toHex(stateRoot))) throw new Error("the proof is of another block");
-    return result;
+    return proof;
   });
 }
+
+/** What the execution servers answer to each request. */
+interface ExecutionAnswers {
+  eth_getBlockByHash: RpcBlock;
+  eth_getProof: AccountProof;
+}
+
+/** Asks the execution servers. An answer that `read` refuses is not a good one. */
+const askExecution = <M extends keyof ExecutionAnswers, R>(
+  servers: EthereumServers,
+  method: M,
+  params: unknown[],
+  read: (result: ExecutionAnswers[M]) => R,
+): Promise<R> =>
+  firstGood(servers.execution, async (url) => {
+    const answer = await getJson<{ result?: ExecutionAnswers[M] | null; error?: { message: string } }>(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    if (!answer.result) throw new Error(answer.error?.message ?? "no result");
+    return read(answer.result);
+  });
 
 /** A list of trie nodes as the contract reads it. */
 const nodeList = (nodes: string[]): Uint8Array =>
@@ -347,6 +403,22 @@ const nodeList = (nodes: string[]): Uint8Array =>
     Uint8Array.of(nodes.length),
     ...nodes.map(hex).flatMap((node) => [Uint8Array.of(node.length >> 8, node.length & 255), node]),
   );
+
+/** A list of strings in RLP, Ethereum's encoding. */
+const rlpList = (items: Uint8Array[]): Uint8Array => rlp(0xc0, join(...items.map((item) => rlp(0x80, item))));
+
+function rlp(kind: 0x80 | 0xc0, data: Uint8Array): Uint8Array {
+  if (kind === 0x80 && data.length === 1 && (data[0] ?? 0) < 0x80) return data;
+  if (data.length < 56) return join(Uint8Array.of(kind + data.length), data);
+  const length = minimal(data.length);
+  return join(Uint8Array.of(kind + 55 + length.length), length, data);
+}
+
+/** A number without leading zeros: none at all for zero. */
+function minimal(n: string | number): Uint8Array {
+  const digits = BigInt(n).toString(16);
+  return digits === "0" ? new Uint8Array(0) : hex(digits.padStart(digits.length + (digits.length % 2), "0"));
+}
 
 // ------------------------------------------------------------------ curves
 

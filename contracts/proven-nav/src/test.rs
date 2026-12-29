@@ -41,11 +41,19 @@ impl World {
     }
 
     fn with(change: impl FnOnce(&mut ProvenNavConfig)) -> Self {
-        let e = Env::default();
+        Self::on(MiniEthereum::new(&Env::default()), change)
+    }
+
+    /// With an Ethereum whose Glamsterdam upgrade is at `slot`.
+    fn upgrading_at(slot: u64) -> Self {
+        Self::on(MiniEthereum::upgrading_at(&Env::default(), slot), |_| {})
+    }
+
+    fn on(ethereum: MiniEthereum, change: impl FnOnce(&mut ProvenNavConfig)) -> Self {
+        let e = ethereum.env().clone();
         e.cost_estimate().budget().reset_unlimited();
         e.ledger().set_timestamp(u64::from(NOW) + 3_600);
         let fund = Address::generate(&e);
-        let ethereum = MiniEthereum::new(&e);
         let mut config = ethereum.config(&fund, GENESIS_TIME);
         change(&mut config);
         let id = e.register(ProvenNav, (config, ethereum.committee(PERIOD)));
@@ -323,7 +331,7 @@ fn every_part_of_the_proof_has_its_own_refusal() {
     let honest = w.ethereum.prove(&w.block());
     let last = honest.price.nodes.len() - 1;
     type Lie = fn(&Env, &mut MiniProof, u32);
-    let lies: [(&str, Lie, ProvenNavError); 10] = [
+    let lies: [(&str, Lie, ProvenNavError); 11] = [
         (
             "one unit more on the price",
             |_, p, last| p.price.nodes = flip_bytes(&p.price.nodes, last),
@@ -331,13 +339,18 @@ fn every_part_of_the_proof_has_its_own_refusal() {
         ),
         (
             "another state",
-            |e, p, _| p.price.state_root = flip(e, &p.price.state_root, 0),
+            |_, p, _| p.price.header = flip_bytes(&p.price.header, 91),
             ProvenNavError::NotInBlock,
         ),
         (
             "another way to the state",
-            |e, p, _| p.price.state_branch = flip(e, &p.price.state_branch, 287),
+            |_, p, _| p.price.header_branch = flip_bytes(&p.price.header_branch, 287),
             ProvenNavError::NotInBlock,
+        ),
+        (
+            "a way to the state that is too short",
+            |_, p, _| p.price.header_branch = p.price.header_branch.slice(32..),
+            ProvenNavError::Malformed,
         ),
         (
             "another finalized block",
@@ -350,9 +363,9 @@ fn every_part_of_the_proof_has_its_own_refusal() {
             ProvenNavError::BadSignature,
         ),
         (
-            "another version of the rules",
-            |e, p, _| p.block.fork_version = flip(e, &p.block.fork_version, 0),
-            ProvenNavError::BadSignature,
+            "a way to the signed block that is too long",
+            |_, p, _| p.block.finality_branch.push_back(0),
+            ProvenNavError::Malformed,
         ),
         (
             "the key of an outsider",
@@ -563,6 +576,23 @@ fn only_a_recent_block_gives_a_price() {
     assert_eq!(w.send(&proof), Ok(PRICE * 10));
 }
 
+/// Nobody brought a newer committee, so the contract still knows the one of
+/// `PERIOD`. Long out of office, its validators sign an old header again, but
+/// one that names a recent block as final.
+#[test]
+fn validators_who_left_cannot_vouch_for_a_newer_block() {
+    let w = World::new();
+    let recent = SLOT + 3 * SLOTS_PER_PERIOD;
+    w.go_to(recent, 900);
+    for finalized_slot in [recent, SLOT + 1, SLOT] {
+        let block = MiniBlock {
+            finalized_slot,
+            ..w.block()
+        };
+        assert_eq!(w.update(&block), Err(ProvenNavError::NotFinalized));
+    }
+}
+
 #[test]
 fn a_price_dated_after_its_block_is_refused() {
     let w = World::new();
@@ -578,17 +608,46 @@ fn a_price_dated_after_its_block_is_refused() {
     assert_eq!(w.update(&at_the_block), Ok(PRICE * 10));
 }
 
+/// The signed block and the finalized one each have the form of their own
+/// slot, on the day of the upgrade too.
 #[test]
-fn stops_when_ethereum_changes_its_format() {
-    let w = World::with(|config| config.until_slot = SLOT + 1);
-    let block = w.block();
-    let after = MiniBlock {
-        slot: SLOT + 1,
-        ..block.clone()
-    };
-    assert_eq!(w.update(&after), Err(ProvenNavError::FormatEnded));
-    assert_eq!(w.advance(SLOT + 1), Err(ProvenNavError::FormatEnded));
-    assert_eq!(w.update(&block), Ok(PRICE * 10));
+fn goes_on_through_the_glamsterdam_upgrade() {
+    for (upgrade, moment) in [
+        (SLOT + 1, "just before"),
+        (SLOT, "the first signed block"),
+        (SLOT - 63, "the last finalized block of the old form"),
+        (SLOT - 64, "the first of the new one"),
+        (PERIOD * SLOTS_PER_PERIOD, "long after"),
+    ] {
+        let w = World::upgrading_at(upgrade);
+        assert_eq!(w.update(&w.block()), Ok(PRICE * 10), "{moment}");
+        assert_eq!(w.advance(SLOT), Ok(PERIOD + 1), "{moment}");
+    }
+}
+
+/// Validators sign the version of the rules in force. The contract knows two
+/// of them, each for its own slots, and no later one.
+#[test]
+fn a_block_of_other_rules_is_refused() {
+    let [before, since, later] = [6, 7, 8].map(|n| Some([n, 0, 0, 0]));
+    for (upgrade, right, wrong) in [
+        (SLOT + 1, before, [since, later]),
+        (SLOT, since, [before, later]),
+    ] {
+        let w = World::upgrading_at(upgrade);
+        for version in wrong {
+            let block = MiniBlock {
+                version,
+                ..w.block()
+            };
+            assert_eq!(w.update(&block), Err(ProvenNavError::BadSignature));
+        }
+        let block = MiniBlock {
+            version: right,
+            ..w.block()
+        };
+        assert_eq!(w.update(&block), Ok(PRICE * 10));
+    }
 }
 
 #[test]
@@ -603,26 +662,26 @@ fn a_feed_with_more_than_seven_decimals_is_refused() {
     World::with(|config| config.feed_decimals = 8);
 }
 
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn a_first_committee_after_the_end_is_refused() {
-    World::with(|config| config.until_slot = PERIOD * SLOTS_PER_PERIOD);
-}
-
 // --------------------------------------------------------------- properties
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
-    /// Whatever bit of a whole proof changes, it no longer proves anything.
+    /// Whatever bit of a whole proof changes, it no longer proves anything,
+    /// before Glamsterdam or since.
     #[test]
-    fn no_changed_bit_gives_a_price(place in 0..100_000_usize, bit in 0..8_u8) {
-        let w = World::new();
+    fn no_changed_bit_gives_a_price(
+        place in 0..100_000_usize,
+        bit in 0..8_u8,
+        upgrade in prop::sample::select(std::vec![SLOT + 1, SLOT - 64]),
+    ) {
+        let w = World::upgrading_at(upgrade);
         let MiniProof { mut block, mut price, .. } = w.ethereum.prove(&w.block());
         let sizes = [
-            block.keys.len() as usize, block.absent.len() as usize, 96, 64, 192, 4, 160, 160,
-            224, 32, 288, price.nodes.len() as usize,
-        ];
+            block.keys.len(), block.absent.len(), 96, 64, 192, 160, 160,
+            block.finality_branch.len(), price.header.len(), price.header_branch.len(),
+            price.nodes.len(),
+        ].map(|len| len as usize);
         let mut at = place % sizes.iter().sum::<usize>();
         let mut field = 0;
         while at >= sizes[field] {
@@ -645,12 +704,11 @@ proptest! {
             2 => fixed!(block.aggregate),
             3 => fixed!(block.participation),
             4 => fixed!(block.signature),
-            5 => fixed!(block.fork_version),
-            6 => fixed!(block.attested),
-            7 => fixed!(block.finalized),
-            8 => fixed!(block.finality_branch),
-            9 => fixed!(price.state_root),
-            10 => fixed!(price.state_branch),
+            5 => fixed!(block.attested),
+            6 => fixed!(block.finalized),
+            7 => block.finality_branch = change(&block.finality_branch),
+            8 => price.header = change(&price.header),
+            9 => price.header_branch = change(&price.header_branch),
             _ => price.nodes = change(&price.nodes),
         }
         prop_assert!(w.feed.try_update(&block, &price).is_err(), "field {field}, byte {at}");

@@ -57,6 +57,12 @@ npm run prove     # about 20 seconds
 
 A new Friendbot account brings SAFO's official NAV, read on Ethereum through public servers, to the `proven-nav` contract of the live dollar vault, which checks the validators' signature and the proof. When the feed already has the latest price, it says so and sends nothing. How it works and what it does not prove: `docs/decisions/0013-proven-nav.md`.
 
+```sh
+npm run check:glamsterdam   # about 40 seconds, 2 testnet transactions
+```
+
+Ethereum mainnet gets the Glamsterdam upgrade on 26 January 2027; its test network Sepolia has had it since October 2026. This run deploys the same `proven-nav` Wasm with the settings of a Chainlink feed on Sepolia, brings it a price from there, then checks that a false one is refused (`NotInState`, simulated).
+
 ## Replay of two real weeks (offline, no key)
 
 ```sh

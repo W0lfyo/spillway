@@ -2,7 +2,7 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "updatedAt": "2026-12-29T22:03:28.941Z",
+  "updatedAt": "2026-12-29T23:03:33.922Z",
   "admin": "GC4LZSEML34ICUVREAZ3V442DU7K7Z7BQNKTMEBSSOXCUNN4U3T2GJLJ",
   "keeper": "GA5MG5XV2PP34WTQBSR7LL2PIUU4AXTLO2WWE5TIFSAUJQ3623YTWNMN",
   "settings": {
@@ -505,18 +505,18 @@
       "fund": "CCTBLXAZJO4J5L4CEO2TMXYDFM2IKP6PEGVNR42O44CQBOFSJGLSBLAY",
       "redemption": "CAYYTKRUIQ5XCIY5FQBIH2XVKD2WRQPB4RL7NLW3IC4LNOMV4X3WCCGN",
       "cash": "CALS6LKDRYL43M3AD47ZMZBCHVPOKILIB3HHVMQROMS6RH3QEX2X77EA",
-      "oracle": "CBXPFMW7Z47UMRYWG7YBCJIO77INJ2NCKZOCEAC7N5OUEMU22RRNPZ5C",
+      "oracle": "CACH5TBH7VWDQZIK5WFVCTV4UHD5JZCPGMSWVTD4A5VZQPTDDDWMMGKD",
       "faucet": "CCYVIPBRNHJCMZBMCMBH4MWVNIM7DZTQ6YW5UEIVGXN5P5NCSF6N4YZR",
-      "adapter": "CBM4OY37VCI6XM5HUWEICQZNJG7XE7A54YQVEI3GQUEJQTGRKD3Z2Y3Y",
-      "vault": "CC2FMPXFQX27MDLNRHNQ77QFCIM6ZDAL3H5CER7SU2AXMMPINF5ACVU7",
-      "operator": "CBHTQZKUV2V5OVN7FDSX3CVDASN2M5CEBRYTMOMCQXVYDCTAFI3EZPFA",
-      "pay": "CACLNGDMAPRCQJXJTHSU4NA55DHSBP7NIT33653DQVQT63UGVHE6RYQX"
+      "adapter": "CAHJAOLU63T5HOGUBTSZRY47SDU74N5XXKRFIYJHOQHCFYW5JMYHTURS",
+      "vault": "CD2DEVHRDHHJVRBXRT6R5DFZ6AOKSU4LNRR6ON6365546EUXGBPUPGFF",
+      "operator": "CDS6EUJCIKN4E7QJ5BZDFE5E6KFFA4URGPN4MAPLN5S6KHH7XV57TC7G",
+      "pay": "CB2EJ2UZNIALT57BNIZ55YTOOAAYJCFJJXOQKJARTTC5MFC6HOOR5EZG"
     },
     "wasm": {
       "roles": "f4de70f678124ba1f17642e07b7a06355deb468e0df573b8897269258fb0ff1a",
       "fund": "83bf0a7fbe1502271f2e14d2a5a46c9cde1aa213be97616bd7c6b102b342692f",
       "redemption": "ebad9a30db7f22f11743c9857b86ba1784600f71fb4dae5236f5139d3e465e59",
-      "oracle": "83d63889de983c4b9be25efe6513c3f56417e0a74f7b0114094657d3167749d8",
+      "oracle": "49a9884ef585317afe51076fca62d6899824aec1c8099b438adceab4d2f33f09",
       "faucet": "772321555d78a8cd749df7d0fbaeb6699f1d4f780304e88eec7a97ae23acd322",
       "adapter": "dfd81618d3c4ce76298479402d68302ae0bc0fd814e2e69fd3f16fda27c9fdbf",
       "vault": "b46acfc49f230f3242afd30ae02fcd154da5ac3214f10b14a8f5816fc1139aac",
@@ -723,6 +723,98 @@
       {
         "label": "adapter.renounce_admin",
         "hash": "8173f2d88f0a58672373b6f4fa1c029210be815450a769c56eb90d054bccca1c"
+      },
+      {
+        "label": "deploy proven-nav → CACH5TBH7VWDQZIK5WFVCTV4UHD5JZCPGMSWVTD4A5VZQPTDDDWMMGKD",
+        "hash": "d04480939fa43d6f46564885c97952c8c9fdeb319ea6b8e0a62ca8f7215e4f3a"
+      },
+      {
+        "label": "deploy spiko-adapter → CAHJAOLU63T5HOGUBTSZRY47SDU74N5XXKRFIYJHOQHCFYW5JMYHTURS",
+        "hash": "92e5614e2d8593414feeb97367fc3d738646c04e15a4e7bef45140c43c27bb7e"
+      },
+      {
+        "label": "deploy spillway-vault → CD2DEVHRDHHJVRBXRT6R5DFZ6AOKSU4LNRR6ON6365546EUXGBPUPGFF",
+        "hash": "d4439149e37090f196df86f5c1a9b551134cbe009e8658ced9a598309c1ed77a"
+      },
+      {
+        "label": "token.set_permission_manager",
+        "hash": "aead6bea1dc2356e5c9168f9948d7452cb8c9515f1b961c03a3ef2c9dabfdc3c"
+      },
+      {
+        "label": "token.set_redemption",
+        "hash": "c50d0e64e384ffa7cb691b459d4192fd59d73d813a1ec43bcea43c7c94a49391"
+      },
+      {
+        "label": "redemption.set_permission_manager",
+        "hash": "b9ad34d2eb3ee62c99f41b519373abbe709ba4963dada24a4e32387347b33cb4"
+      },
+      {
+        "label": "redemption.add_token",
+        "hash": "6348c3ac3667e8bdb857d4ae6506d30be1b813b867710e7daffb9006d4e2e66e"
+      },
+      {
+        "label": "grant_role(redemption contract, BURNER)",
+        "hash": "b9b28db1a64b6c5422a6569a90ea849ab2598d12cc2fc5c54082a942d4b917fd"
+      },
+      {
+        "label": "grant_role(issuer, WLISTER)",
+        "hash": "8770a231e8a609cf7cd6f8fe7b0171684cd31e283bcae0c6234a3b5c687d4ad0"
+      },
+      {
+        "label": "grant_role(issuer, MINTER)",
+        "hash": "8a2e486d37f39aca12b225738badd2f3546f2185ce3754c7b1110ede869b0e04"
+      },
+      {
+        "label": "grant_role(issuer, REXECUTOR)",
+        "hash": "b865d505f5357b8ced42e402288eeb4b3856b037f6e08fdc83451a813526a0ec"
+      },
+      {
+        "label": "issuer approves the redemption contract, the adapter and the vault as holders",
+        "hash": "cd76ffa69312117ce3d1aaa87a4f64e9996f26bde1ef68accf2a7185974f9b4f"
+      },
+      {
+        "label": "adapter.set_vault(vault)",
+        "hash": "d88db8178ea76094cc5b9455aa49d60134656c6999e713adb0da16d6d032aff4"
+      },
+      {
+        "label": "deploy mock-operator → CDS6EUJCIKN4E7QJ5BZDFE5E6KFFA4URGPN4MAPLN5S6KHH7XV57TC7G",
+        "hash": "5362fdc1c7e5c28367dba83f47f730174420942f4cffaa9d78489a38ef403f5d"
+      },
+      {
+        "label": "grant_role(operator, WLISTER)",
+        "hash": "4ceb74f9f86be7525cdd6f39879ef4d53837f1134e8465ac5eec6613fc7cc9d1"
+      },
+      {
+        "label": "grant_role(operator, MINTER)",
+        "hash": "b7315269ebf23a584fd30bc7694a7881a0d0a49ef10446a4046869eca63403c0"
+      },
+      {
+        "label": "grant_role(operator, REXECUTOR)",
+        "hash": "0935c48fde86674c143ebc9fad9bf30c1981bba3173af301893b9d0c6d1f4870"
+      },
+      {
+        "label": "deploy fund-pay → CB2EJ2UZNIALT57BNIZ55YTOOAAYJCFJJXOQKJARTTC5MFC6HOOR5EZG",
+        "hash": "687bf9cce01443400de96cd0fc729326b23646d26fd219aa110bc8fd4596c647"
+      },
+      {
+        "label": "proven-nav.update: 1.033611, signed by 506 of 512 validators",
+        "hash": "c2c5e251eb82720bd4918a0cb44424ccab5ff84b3809c405b0560dc9152810cf"
+      },
+      {
+        "label": "faucet: 1000000 ctUSD to deployer",
+        "hash": "d5d1f06167bdee3974bc5052889308fa72383ab4d9966eb128720401fb19338b"
+      },
+      {
+        "label": "first LP deposit: 1000000 ctUSD",
+        "hash": "a5c449176788c3a12e93f3b207fbfc401d849d50a50040d252a4c38ce277a334"
+      },
+      {
+        "label": "vault.renounce_admin",
+        "hash": "ecd53d04fe8f8584ea22c5b1daea34b12ecf167b81f7d69f40a22043450a5ae1"
+      },
+      {
+        "label": "adapter.renounce_admin",
+        "hash": "5ee2865beb3a21f1fad6a52d5a62c82505f81af8ce2237e406052fad75df0fd7"
       }
     ]
   }
