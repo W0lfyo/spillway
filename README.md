@@ -1,61 +1,54 @@
 <a href="https://w0lfyo.github.io/spillway/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.webp">
-    <img src="docs/readme/banner-light.webp" width="100%" alt="Spillway. Grey liquid, your fund shares, stands behind a gate made of the two letters l, the vault, and flows out green: euros, at once.">
+    <img src="docs/readme/banner-light.webp" width="100%" alt="Spillway. Grey liquid, your fund shares, stands behind a gate made of the two letters l, the vault, and flows out green: dollars, at once.">
   </picture>
 </a>
 
 # Pay an invoice from a tokenized fund. Even on a Sunday.
 
-[![CI](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml) [![Browser test](https://github.com/W0lfyo/spillway/actions/workflows/browser.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/browser.yml)
+[![CI](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/ci.yml) [![Browser test](https://github.com/W0lfyo/spillway/actions/workflows/browser.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/browser.yml) [![Live checks](https://github.com/W0lfyo/spillway/actions/workflows/live.yml/badge.svg)](https://github.com/W0lfyo/spillway/actions/workflows/live.yml)
 
-Companies keep spare cash in money-market funds, where it earns interest. On Stellar, a payment network, shares of such funds are now tokens. To spend that money, a company has to get it back from the fund's issuer first.
+**The problem.** Companies keep spare dollars in money-market funds, whose shares are now tokens on Stellar. To spend that money they must ask the fund's issuer, and wait. Ask on Thursday 31 December 2026 after 3 pm in Paris, and the dollars come on **Tuesday 5 January** at the earliest.
 
-**With eurSAFO, the largest of these funds, that is often instant already.** Its issuer, Spiko, [pays within minutes](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), free of charge, 24/7, up to €500,000 a day, into a bank account. In the week we measured, 64% of eurSAFO's redemptions had been paid that way, but only 21% of the money ([our reading](docs/DEMAND.md)).
+**What Spillway changes.** A vault buys just enough of the company's shares, for a **0.05% fee**, and the supplier receives the exact amount in the same transaction, within seconds.
 
-**Spillway is for the rest:** amounts above that limit, funds without such a service, and suppliers to pay in a stablecoin. There, the money usually comes the next business day. Spillway is a vault that buys just enough of the company's shares now, for a 0.20% fee, and sends the supplier the exact amount, all in one transaction. It is made for the payment platforms that keep companies' cash in these funds.
+**Nobody has to trust our price.** The vault pays the fund's official price, proven from the signatures of Ethereum's validators by a contract on Stellar. No key of ours can publish one, and the vault has no admin any more.
 
-<a href="https://w0lfyo.github.io/spillway/#/pay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-try-dark.png"><img src="docs/readme/button-try-light.png" height="48" alt="Try it in your browser"></picture></a>&nbsp;&nbsp;<a href="#how-to-run"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-run-dark.png"><img src="docs/readme/button-run-light.png" height="48" alt="Run it with one command"></picture></a>
+<a href="https://w0lfyo.github.io/spillway/#/pay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-try-dark.png"><img src="docs/readme/button-try-light.png" height="48" alt="Try it in your browser"></picture></a>&nbsp;&nbsp;<a href="#check-it-yourself"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-run-dark.png"><img src="docs/readme/button-run-light.png" height="48" alt="Run it with one command"></picture></a>
 
-It runs on Stellar's test network, with test money: two clicks, no wallet. [Watch the demo video](https://youtu.be/8JY78-kge-c) (2 min 49, with captions, no voice).
+Or [try to cheat the vault](https://w0lfyo.github.io/spillway/#/cheat): four attacks, refused on the live contracts while you watch.
 
 <a href="https://w0lfyo.github.io/spillway/#/pay">
   <picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/readme/paid-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/paid-light.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/payment-dark.webp">
-    <img src="docs/readme/payment-light.webp" width="100%" alt="The payment page: Pay 500.00 ctEUR to a supplier for an invoice. The gate stays shut while the network confirms, then opens, and the page turns green: Invoice paid.">
+    <img src="docs/readme/payment-light.webp" width="100%" alt="The payment page: Pay 500.00 ctUSD to a supplier for an invoice. The gate stays shut while the network confirms, then opens, and the page turns green: Invoice paid.">
   </picture>
 </a>
 
-<sub>Real payments of 500 test euros on Stellar's test network, filmed at real speed: [transaction in the light version](https://stellar.expert/explorer/testnet/tx/376dcc511393ca2827e5b547b2d4c39695199bd6a381d4ac4bf159d97c111a7a), [in the dark one](https://stellar.expert/explorer/testnet/tx/2ec475944b42bece06e4289bf937bc170e24d7fded62caa4e5d5fc67b7788150).</sub>
+<sub>Real payments of 500 test dollars on Stellar's test network, filmed at real speed: [transaction in the light version](https://stellar.expert/explorer/testnet/tx/52b479a7fff70ca13c7a5bc1f88c87efacbde150dcef2313854e89fb21b2f71d), [in the dark one](https://stellar.expert/explorer/testnet/tx/6b882431178845ee224c0bfc0a0e92c973c9389b73e961661e3aa883aaca06cf).</sub>
 
-> **This is a testnet demo**, built for the Stellar Hacks: Full Orbit hackathon in December 2026. The vault is real; the fund is our own copy, with no assets. It runs the contract code of eurSAFO, a fund issued by Spiko, but **we are not affiliated with Spiko**. Nothing here has been audited.
+> **This is a testnet demo**, built for the Stellar Hacks: Full Orbit hackathon in December 2026. The vault is real; the fund is our own copy, with no assets. It runs the contract code of SAFO, a fund issued by Spiko, but **we are not affiliated with Spiko**. Nothing here has been audited.
 
-## How to run
+## Check it yourself
 
-**In your browser: two clicks, no wallet.** Open [the payment page](https://w0lfyo.github.io/spillway/#/pay).
-
-1. **Create the demo company.** The page opens throwaway test accounts: a company that owns 10,000 shares of our demo fund, its payment platform, and a supplier.
-2. **Pay 500.00 ctEUR**, our test euro. The company signs once, and the supplier receives exactly 500.
-
-Then try to pay the same invoice again: it is refused. The [Sell page](https://w0lfyo.github.io/spillway/#/exit?fund=deon) sells shares for cash, and lets you play what comes next, when the issuer pays the vault back.
-
-**In a terminal: one command.** It needs Node.js 22.12 or later; no wallet, no key, no Rust.
+| | What you do | What it shows |
+|---|---|---|
+| **In your browser**, no wallet | [Create the demo company](https://w0lfyo.github.io/spillway/#/pay), then pay 500.00 ctUSD, our test dollar | One signature, no XLM, and the supplier has exactly 500 |
+| **As a thief** | [Try four attacks](https://w0lfyo.github.io/spillway/#/cheat): lie about the price, sell without approval, pay one invoice twice, change the supplier after the signature | Who refuses each one, and why |
+| **In 20 seconds**, in a terminal | `npm run judge` | Eight claims of this page, checked on the live contracts |
+| **From nothing**, in 5 minutes | `npm run demo` | A new fund and a new vault, from the first deposit to the profit of those who funded it: 42 transactions, each with its explorer link |
 
 ```sh
 git clone https://github.com/W0lfyo/spillway.git && cd spillway
-npm install
-npm run demo    # about 5 minutes, 43 testnet transactions
+npm install          # Node.js 22.12 or later; no wallet, no key, no Rust
+npm run judge
+npm run demo
 ```
 
-It deploys its own vault and fund, then plays the whole story with an explorer link for each transaction: a supplier paid, a sale refused on purpose, the issuer paying the vault back, the profit of those who funded it.
-
-The public vault buys at most 250,000 ctEUR of shares a day, from all visitors together. If that is used up, the app says so until 00:00 UTC; the command does not depend on it.
-
-| Sell shares for cash | See everything the vault holds |
-|---|---|
-| [![The Sell page after a sale: 1,000 dEON sold for 1,018.20 ctEUR, and a button to finish the redemption](docs/screenshots/exit.jpg)](https://w0lfyo.github.io/spillway/#/exit?fund=deon) | [![The Vault page: the cash, the fund shares it holds, and the last redemption the issuer paid](docs/screenshots/vault.jpg)](https://w0lfyo.github.io/spillway/#/vault?fund=deon) |
+The public vault buys at most 500,000 ctUSD of shares a day, from all visitors together. The demo has a vault of its own. There is also a [video](https://youtu.be/8JY78-kge-c) (2 min 49) of the first version, in euros and at a 0.20% fee.
 
 ## How it works
 
@@ -64,111 +57,93 @@ The public vault buys at most 250,000 ctEUR of shares a day, from all visitors t
   <img src="docs/readme/how-light.webp" width="100%" alt="The company gives fund shares to the vault, and the supplier gets cash now. The vault gives the shares to the fund's issuer and gets cash the next business day. Liquidity providers put cash in the vault and earn the fee and the yield.">
 </picture>
 
-1. **The company pays.** It names a supplier, an amount and an invoice, and signs once. A small contract, `fund-pay`, finds the fewest shares that cover the amount, sells them to the vault and pays the supplier. The same invoice number is paid only once per supplier address. The company needs no XLM, the coin that pays Stellar's fees: its platform pays them.
-2. **The vault checks, then buys.** Only wallets approved by the fund's issuer may own its shares, so the vault asks the fund itself whether the seller is approved. It also checks the fund's official price per share (its NAV, net asset value): recent, no sudden jump, confirmed by a second source. Each sale, holder and day has a cap.
-3. **The issuer pays the vault back.** The vault is one more approved holder. It redeems the shares on the normal schedule, the next business day (T+1). Anyone can trigger this step, and the money can only go to the vault.
-4. **Liquidity providers (LPs) earn the difference.** Their stablecoins, tokens worth one euro or one dollar, fund the vault. They receive the 0.20% fee, plus the fund's yield while the shares wait.
+1. **The company pays.** It signs once: a supplier, an amount, an invoice. The contract [`fund-pay`](contracts/fund-pay) sells the fewest shares that cover the amount and pays the supplier, or does nothing at all. The payment platform pays the network fee, so the company needs no XLM.
+2. **The vault checks, then buys.** Only wallets approved by the issuer may own these shares, so the vault asks the fund itself about the seller. Then it checks the price, its age, its last move, and caps per sale, per holder and per day.
+3. **The issuer pays the vault back.** The vault is one more approved holder, and redeems on the normal schedule, the next business day. Anyone can trigger it; the money can only go to the vault.
+4. **Liquidity providers earn the difference:** the fee, and the fund's yield while the shares wait.
 
-## Evidence for each judging criterion
-
-| Criterion | What you can check |
-|---|---|
-| **Working product** | The [live app](https://w0lfyo.github.io/spillway/), `npm run demo`, and the [transactions](#on-chain-evidence) |
-| **Innovation** | [What we did not find in similar projects](#what-is-different) |
-| **Market fit** | `npm run demand` reads Stellar's main network, and `npm run replay` plays a real week of large orders against vaults of several sizes |
-| **Code quality** | 207 Rust tests and fuzzing (random inputs) in [CI](.github/workflows/ci.yml) on every push, which also rebuilds the contracts and compares them, byte for byte, with [`deployments/wasm`](deployments/wasm) |
+**Where the price comes from.** Chainlink writes SAFO's official price (its NAV, net asset value) on Ethereum, not on Stellar. Our contract [`proven-nav`](contracts/proven-nav) takes it from anyone who brings the proof: at least 342 of the 512 validators in office signed a block, and that block leads, hash by hash, to Chainlink's own storage. Change one digit and the hashes no longer match. This proves that Chainlink wrote the price, not that the price is right ([what it trusts, and when it ends](docs/decisions/0013-proven-nav.md)).
 
 ## Who it is for
 
-**Payment platforms that place their clients' cash in these funds.** [Fipto](https://capitalpioneer.co.uk/news/fipto-and-spiko-bring-fund-yield-to-stablecoin-balances) does it with Spiko, and gets the money back "within one to two business days" (a public example, not a client of ours). Selling the shares to someone else is rarely possible: [83% of the value of tokenized real-world assets on Stellar](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) has no on-chain market.
+**Payment platforms that place their clients' cash in these funds.** [Fipto](https://capitalpioneer.co.uk/news/fipto-and-spiko-bring-fund-yield-to-stablecoin-balances) does, with Spiko, and gets the money back "within one to two business days" (a public example, not a client of ours). A platform can add the payment with [one short file](examples/pay-invoice.ts), which `npm run judge` runs: [integration guide](docs/INTEGRATION.md).
 
-**Holders do use an instant exit where there is one.** We measured it on Stellar's main network from 15 to 22 December 2026. The reading of the transfers is ours; Spiko does not document it ([method](docs/DEMAND.md)).
+**Dollar holders wait; euro holders often do not.** Spiko pays euro holders [at once and for free](https://docs.spiko.io/documentation/account_management/deposits_withdrawals), up to €500,000 a day, into a bank account. In the two weeks we read on Stellar's main network, that was the case for 64% and 70% of the redemptions of eurSAFO, the largest fund, and for almost none of SAFO's, its dollar twin: 1 of about 150. From 24 to 27 December, the issuer executed no redemption at all ([method and data](docs/DEMAND.md)).
 
-- **64% of eurSAFO's 2,174 redemptions** had already been paid at once by Spiko's own [instant service](https://docs.spiko.io/documentation/account_management/deposits_withdrawals). In the funds without it: 1 of 147.
-- **€86.5M of the €144.7M** redeemed that week was above that service's limit of €500,000 a day.
-- **A vault of €10M could have bought 26% of those €86.5M**, and one of €50M 87%, if all these holders had come ([our calculation](docs/ECONOMICS.md#a-real-week-replayed)).
+**Is $1M enough?** Played against every SAFO redemption of 22 to 29 December, a vault of $1M could have bought 47% to 65% of the $4.27M and earned more than the fund itself, if all these holders had come. To hold over time, it needs about 38% of them ([our calculation](docs/ECONOMICS.md#a-real-week-replayed), `npm run replay`).
 
-**What speaks against us.** Spiko offers its service free of charge; we measured a cost of about 0.01%. Our 0.20% is too much for someone who can wait one night, and RedStone writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/). No issuer, holder or LP has committed to using Spillway. We also wrote down [when not to use it](docs/ECONOMICS.md#when-not-to-use-spillway).
+**What speaks against us.** No issuer, holder or liquidity provider has committed to using Spillway. For a few nights, an overdraft costs less if you have one. None of the 2,128 accounts that redeemed last week can hold a stablecoin yet: a platform would have to open that for them. And RedStone writes that ["T+1 Treasury holders rarely pay for speed"](https://www.redstone.finance/blog/tokenized-does-not-mean-instantly-redeemable/). We wrote down [when not to use it](docs/ECONOMICS.md#when-not-to-use-spillway).
 
-**Two outside opinions**, personal, given on 22 December 2026 and quoted with permission (our translation). Neither is a commitment.
+**Two outside opinions**, personal, given on 22 December 2026, when the only fee was 0.20%, and quoted with permission (our translation):
 
-- **Cyprien Gibault**, blockchain and smart contract engineer, finds instant redemption "very interesting, notably for the corporate use cases Spiko targets". For a placement of a few hours or a weekend, 0.20% is "prohibitive"; with an urgent need of cash, "one is much less particular about fees". The same message named a risk that is now in our [security model](docs/SECURITY.md#known-limits): a hacked fund that mints shares backed by nothing.
-- **Enzo Eynard**, who worked on tokenized funds during an internship, told us in a call: "There is a need, and it is what makes Spiko's success today." And also: issuers do it "in-house, for their own fund", large funds are starting to build it themselves, and a launch in France would need licences.
+- **Cyprien Gibault**, blockchain and smart contract engineer, finds instant redemption "very interesting, notably for the corporate use cases Spiko targets". For a few hours or a weekend, 0.20% is "prohibitive"; with an urgent need of cash, "one is much less particular about fees".
+- **Enzo Eynard**, who worked on tokenized funds during an internship: "There is a need, and it is what makes Spiko's success today." But issuers do it "in-house, for their own fund", and a launch in France would need licences.
 
 ## What is different
 
-Buying shares early and redeeming them later is not new. In the public documents and code of the projects we read, we did not find:
+Buying shares early and redeeming them later is not new. Spiko itself has [`InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit), a contract with the same mechanism, meant for Ethereum according to its audit. In this hackathon, [Afterhours](https://github.com/Dotman-Bei/afterhours) is the closest, and [Snipbond](https://github.com/SannyDermawan/Snipbond) pays exact amounts from bonds that trade on an open exchange. In the public documents and code we read, we did not find:
 
-- **A real fund's own contract code.** Our vault buys, redeems and gets paid through the exact bytecode (compiled code) of eurSAFO, [the largest tokenized fund on Stellar](docs/DEMAND.md#who-these-holders-are).
-- **An invoice paid at its exact amount from fund shares that have no market.** Snipbond, below, pays an exact amount too, from tokens that trade on an open exchange. For restricted shares, others lend against them, or buy a number of shares you choose.
-- **One vault contract for three kinds of fund share,** including Stellar's standard for regulated assets (SEP-57) and its classic assets.
-- **A payout in a stablecoin the holder never held,** with one signature: the vault opens the account's access to it during the sale.
+- **A fund's price proven from Ethereum, on Stellar.** Checking the signatures of Ethereum's validators there is not ours alone: [Şahit](https://github.com/rbeyzas/sahit) does it to release an escrow.
+- **A real fund's own contract code.** The vault buys, redeems and gets paid through the exact bytecode SAFO and eurSAFO run on the main network. `npm run judge` compares them.
+- **An exact invoice paid from shares that have no market,** once per supplier and invoice number.
+- **One vault contract for three kinds of fund share,** Stellar's standard for regulated assets (SEP-57) and its classic assets included.
 
-| Compared with | The difference |
-|---|---|
-| [Afterhours](https://github.com/Dotman-Bei/afterhours), the closest | Also a vault funded by LPs and authorized by the issuer, and cheaper: 0.10%. On a mock fund, without invoice payment. |
-| [Curb](https://github.com/0xdopewilly/curb) | A pool that buys at NAV minus 0.04 to 0.34%, built first to liquidate loans backed by fund shares. |
-| [ClearExit](https://github.com/AndriyAmaro/clearexit) | Also a vault funded by LPs, with a fee that adjusts itself and protection when an issuer takes tokens back. Approved buyers refill its cash; ours redeems with the issuer. No invoice payment. |
-| [Snipbond](https://github.com/SannyDermawan/Snipbond) | Pays anyone an exact amount by selling just enough tokenized bonds on open exchanges, also to other networks. It needs a market for the token; Spillway is for shares that have none. |
-| Spiko's instant service | Offered free of charge, up to €500,000 a day, into a bank account, for euro holders. Spillway is for larger amounts, funds in other currencies, and payments in stablecoins. |
-
-More projects, and how we searched: [similar projects](docs/COMPARISON.md).
+It uses two recent additions to Stellar: [CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md), to pay in a stablecoin the holder never held, with one signature, and [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md), to name a custodian's client in the payment. All the projects we compared, and how we searched: [similar projects](docs/COMPARISON.md).
 
 ## What's real vs simulated
 
 | Part | Status |
 |---|---|
-| [Vault](contracts/spillway-vault), [adapter to Spiko's contracts](contracts/spiko-adapter), [supplier payments](contracts/fund-pay), web app, tests | **Real**, on testnet |
-| dEON, the demo fund | Real code, simulated fund: new copies of the bytecode eurSAFO runs, with no assets |
-| Its price | Real value, copied: eurSAFO's official NAV. On the public app the copy can be many hours old; the page shows its age |
-| Its issuer | Simulated by [our contract](contracts/mock-operator), which any visitor may call. The next business day is shortened to 60 seconds |
-| Second price source | On the public app, one key of ours publishes both prices, so they are not independent there |
-| ctEUR and the other stablecoins | Simulated: free test tokens |
+| [Vault](contracts/spillway-vault), [adapter to Spiko's contracts](contracts/spiko-adapter), [supplier payments](contracts/fund-pay), [price proof](contracts/proven-nav), web app, tests | **Real**, on testnet |
+| Price of dSOFR | **Real:** SAFO's official price, proven from Ethereum's main network |
+| dSOFR and dEON, the demo funds | Real code, simulated funds: copies of the bytecode SAFO and eurSAFO run, with no assets |
+| Their issuer | Simulated by [our contract](contracts/mock-operator), which any visitor may call: it approves holders, creates shares and pays redemptions. The next business day is shortened to 60 seconds |
+| Price of dEON | Real value, copied by one key of ours; the copy can be many hours old, and the app shows its age |
+| ctUSD and the other stablecoins | Simulated: free test tokens |
 | dOVN and dGOV, two other demo funds | Simulated by our contracts, price included, to test the other kinds of fund share |
 
 ## On-chain evidence
 
-Testnet, 22 December 2026. The first four lines come from one run of `npm run demo`. Every contract and transaction: [DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
+Testnet, 29 December 2026, from one run of `npm run demo`. Every contract and transaction: [DEPLOYMENTS.md](docs/DEPLOYMENTS.md).
 
 | What it shows | Transaction |
 |---|---|
-| A company with 0 XLM pays a supplier **exactly 500 ctEUR** from its fund shares, with one signature | [`8899e299…`](https://stellar.expert/explorer/testnet/tx/8899e29943517a894d6cd89726755ef5035dc7d3c92401af594d2d4ce9747053) |
-| A holder sells 5,000 dEON for 5,091.02 ctEUR, at NAV 1.020245 | [`b9962bcc…`](https://stellar.expert/explorer/testnet/tx/b9962bccac4c33f5d9ab903cca75ac314f89a71b3ac864843462eba12c7b5794) |
-| A sale is **refused**: the issuer no longer approves the holder | [`01e14cd3…`](https://stellar.expert/explorer/testnet/tx/01e14cd33f4498735bd50738d6bb2f189ccee17c8e493e051e6e3e971dc0c580) |
-| The vault redeems through the fund's own code: [sent](https://stellar.expert/explorer/testnet/tx/f4563a3e4c164adb30ead31e45a31bcc31bab6a682f5351f5fc1d2a385933084), [burned](https://stellar.expert/explorer/testnet/tx/a5058fd2063e4e4e7b8d367bfd1d29fd7819cba8faf1c8c61d834e220f89d162), [paid](https://stellar.expert/explorer/testnet/tx/b7aa448bd7356f71bcda08727d93819a8277396c1fd28e3568cb612420e79ba8), collected | [`dd0007cc…`](https://stellar.expert/explorer/testnet/tx/dd0007cc39df73309578372fee44c253c414f24b0cf7ad1e264fa2c436e147b9) |
-| A sale is **refused** on dOVN: its two price sources are 0.5% apart | [`b27e6cf9…`](https://stellar.expert/explorer/testnet/tx/b27e6cf93e8a1efc28afef7187c3052708413b30b6b5d26f5ade0a5b0e20d03c) |
-| One transaction on dGOV sells the shares, opens the holder's access to the stablecoin (a trustline) and pays into it | [`304ba314…`](https://stellar.expert/explorer/testnet/tx/304ba3141f7012c0bbaa406c52f254c6a375e58fb50c7a2c88a9ffdf25be0bcd) |
+| The price contract accepts SAFO's price, 1.033611, signed by 488 of 512 validators | [`4a596e17…`](https://stellar.expert/explorer/testnet/tx/4a596e1739efbd2fe000a095aa6689be342675c435039c3f83b4018a45e14e1b) |
+| The vault's admin role is given up | [`141a78bb…`](https://stellar.expert/explorer/testnet/tx/141a78bb5cd15ef49bf84126dd1cd604ad96b513a7f16ab54229c4e6de8985b4) |
+| A company with 0 XLM pays a supplier **exactly 500 ctUSD** from its fund shares, with one signature | [`fab60844…`](https://stellar.expert/explorer/testnet/tx/fab608448288836bc39859d117666bd2ec4b0d38beeaa333139de9cb13751421) |
+| One transaction sells 5,000 dSOFR, opens the holder's access to the stablecoin and pays 5,165.47 ctUSD into it | [`ffadaa69…`](https://stellar.expert/explorer/testnet/tx/ffadaa69b5535289c868aa7c876cdaf41441d25e8a7239537a1bcb36e897c288) |
+| A sale is **refused**: the issuer no longer approves the holder | [`b9de15f6…`](https://stellar.expert/explorer/testnet/tx/b9de15f60907832e007634b6d2d15e0c0fde315b6ff7609fc4724bbd92baaa2f) |
+| The vault redeems through the fund's own code: [sent](https://stellar.expert/explorer/testnet/tx/eb7c70ce4143e10ae971a8e6e68602df978df2ea91463ee9cf40a98ce74b03df), [burned](https://stellar.expert/explorer/testnet/tx/ea7d0b5c74133166aaf754ca3d6403d8bbef0f63588c5f2d6496605cbeeef617), [paid](https://stellar.expert/explorer/testnet/tx/bd2d3566ba1b7028d44d49a369c04722b1109ab1b423b25ea03714bb5cc5d994), collected | [`c425d9ae…`](https://stellar.expert/explorer/testnet/tx/c425d9aea42290a76db56c29bf9e1c09a9432484462b07e87182f4da7f69fee3) |
 
 | Live contract | ID |
 |---|---|
-| Vault for dEON, used by the app | [`CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ`](https://stellar.expert/explorer/testnet/contract/CDXLNYHC3PMQJYSFK3BUXFKG3GG6QKHYO4LCL3HGBNURTX5FPO7S6YOQ) |
-| Supplier payments for dEON | [`CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR`](https://stellar.expert/explorer/testnet/contract/CDTBLXECANBIFMTIR5FDFY75GSEN2MLB3V72ZGL7A2XGSO6QH5DPQGSR) |
-| Vault for dOVN, also in the app | [`CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN`](https://stellar.expert/explorer/testnet/contract/CCLHVMUCAPCCOXJOXF3KLA2CPYXYQMVXU4O3B2JPA7TOTB5JDT34X6EN) |
-| Vault for dGOV, not in the app | [`CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU`](https://stellar.expert/explorer/testnet/contract/CDIJYN5BMO5NGVCIYI7HJKCPG2PM7G5ONHP72TKWSPYTJCAUHJSX66QU) |
+| Vault for dSOFR, used by the app | [`CAJTT7VHM6VNW42MZOPGT7CG4XY2KUJBMZDW7EHD7PSQV723I3WDVQ2X`](https://stellar.expert/explorer/testnet/contract/CAJTT7VHM6VNW42MZOPGT7CG4XY2KUJBMZDW7EHD7PSQV723I3WDVQ2X) |
+| Its price, proven from Ethereum | [`CAULAJFCPWALF5M2XZTDJSGO53TCDCDSUOH66H6OCHH77KESUOHLCGXP`](https://stellar.expert/explorer/testnet/contract/CAULAJFCPWALF5M2XZTDJSGO53TCDCDSUOH66H6OCHH77KESUOHLCGXP) |
+| Its supplier payments | [`CAEUWWWD3HW66JDIRBZOLTP76BJHFQR742YMOIWSSADMKE52JPEWU2NO`](https://stellar.expert/explorer/testnet/contract/CAEUWWWD3HW66JDIRBZOLTP76BJHFQR742YMOIWSSADMKE52JPEWU2NO) |
+| Vaults for dEON, dOVN and dGOV | [Earlier builds](docs/DEPLOYMENTS.md#the-contracts-in-use-today), kept so that their history stays |
 
-The dOVN and dGOV vaults run [earlier builds](docs/SECURITY.md#known-limits), kept so that their history stays.
+## Code, tests and security
 
-## Architecture, security and tests
-
-The contracts are in Rust, on [OpenZeppelin's Stellar library](https://github.com/OpenZeppelin/stellar-contracts). The vault follows ERC-4626, the common standard for vaults: LPs hold shares of it. When its cash is away at the issuer, they queue, first in, first out. A guardian can pause deposits and sales, never withdrawals. The admin cannot take funds or upgrade the vault. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md).
+The contracts are in Rust, on [OpenZeppelin's Stellar library](https://github.com/OpenZeppelin/stellar-contracts). The vault follows ERC-4626, the common standard for vaults, with a first-in, first-out queue for when its cash is away at the issuer.
 
 ```sh
-(cd contracts && cargo test)    # 207 tests, needs Rust
+(cd contracts && cargo test)    # 244 tests, needs Rust
 npm test                        # scripts and web app
 ```
 
-Tests on random operations check that LPs lose what the shares lose and nothing more, apart from the issuer's rounding, that nobody can claim more than the vault owns, and that each payment equals its quote. A [browser test](.github/workflows/browser.yml) plays a visitor on the live contracts. All commands: [AGENTS.md](AGENTS.md).
+[CI](.github/workflows/ci.yml) runs them on every push, with fuzzing (random inputs), and rebuilds the contracts to compare them, byte for byte, with [`deployments/wasm`](deployments/wasm). Tests on random operations check that nobody can claim more than the vault owns, and that liquidity providers lose what the shares lose and nothing more, apart from the issuer's rounding. The price proof is tested on real blocks of Ethereum, and with each of its steps broken alone. More: [architecture](docs/ARCHITECTURE.md), [security model](docs/SECURITY.md), [all commands](AGENTS.md).
 
 ## Limits, and what a real deployment needs
 
-- **The issuer's agreement.** Spillway is not connected to any real fund. For eurSAFO, Spiko would have to approve the vault and its adapter as holders.
+- **The issuer's agreement.** Spillway is not connected to any real fund. Spiko would have to approve the vault and its adapter as holders.
+- **The price proof ends on 26 January 2027,** when Ethereum's next upgrade moves the fields it reads. Seven working days after its last price the dollar vault stops buying; liquidity providers can still leave.
+- **Nobody can repair the dollar vault.** That shows it works without us, and is too rigid for real money: a real vault needs several signers and a delay. The dEON vault still has one admin key, ours.
+- **Liquidity providers carry the fund's risk.** If the fund loses value or the issuer does not pay, they lose. A NAV lowered by up to 0.50% on a day of heavy redemptions [costs them more than the fee](docs/ECONOMICS.md#swing-pricing-more-than-the-fee).
 - **The payer has to check the supplier's address.** The same invoice sent with another address counts as a new one, and [could be paid twice](docs/SECURITY.md#known-limits).
-- **LPs carry the fund's risk.** If the fund loses value or the issuer does not pay, they lose. Spiko's prospectus also allows a NAV lowered by up to 0.50% on days of heavy redemptions, which [can cost LPs more than the fee](docs/ECONOMICS.md#swing-pricing-more-than-the-fee).
-- **The admin has to be trusted today.** One key of ours sets the risk limits without delay and controls the simulated prices. A real deployment needs several signers or a delay, and a second price source run by someone else.
 - **Also missing:** an audit, licences, and a real stablecoin such as USDC or EURC.
 
 ## Documentation and licence
 
-[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Demand](docs/DEMAND.md) · [Economics](docs/ECONOMICS.md) · [Similar projects](docs/COMPARISON.md) · [Decisions](docs/decisions) · [Deployments](docs/DEPLOYMENTS.md) · [Run steps](AGENTS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Integration](docs/INTEGRATION.md) · [Demand](docs/DEMAND.md) · [Economics](docs/ECONOMICS.md) · [Similar projects](docs/COMPARISON.md) · [Decisions](docs/decisions) · [Deployments](docs/DEPLOYMENTS.md) · [Run steps](AGENTS.md)
 
 MIT, see [LICENSE](LICENSE).

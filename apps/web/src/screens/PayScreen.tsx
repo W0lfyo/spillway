@@ -190,7 +190,7 @@ function Order({ fund, demo, amount, supplier, invoiceNumber }: OrderProps) {
           <span>{quote ? `${sharesText(fund, quote.shares, 5)} at NAV ${formatAmount(quote.nav, 7, 7)}` : loading ? "…" : "–"}</span>
         </div>
         <div className="row">
-          <span className="mut">That NAV</span>
+          <span className="mut">{fund.model}'s NAV</span>
           <span>{nav && vault.data ? <NavSource fund={fund} vault={vault.data} age={vault.data.now - nav.timestamp} /> : "–"}</span>
         </div>
         <div className="row">
@@ -212,10 +212,10 @@ function Order({ fund, demo, amount, supplier, invoiceNumber }: OrderProps) {
 
 /** Where the price on screen comes from, in a few words. */
 function NavSource({ fund, vault: { proof }, age }: { fund: SpikoFund; vault: VaultState; age: number }) {
-  if (fund.nav === "copied") return <>the official one, our copy, {formatDuration(age)} old</>;
+  if (fund.nav === "copied") return <>our copy, {formatDuration(age)} old</>;
   return (
     <>
-      {fund.model}'s, {formatDuration(age)} old,{" "}
+      {formatDuration(age)} old,{" "}
       {proof ? (
         <a href={explorer.slot(proof.slot)} target="_blank" rel="noreferrer">
           signed by {proof.signers} Ethereum validators ↗

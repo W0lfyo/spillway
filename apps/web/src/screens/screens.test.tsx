@@ -343,13 +343,13 @@ describe("PayScreen", () => {
     expect(render(ready)).not.toContain("dOVN");
   });
   it("says where the price comes from, and when the fund itself would pay", () => {
-    expect(text(render(ready))).toContain("the official one, our copy, 6.0 h old");
+    expect(text(render(ready))).toContain("eurSAFO's NAV our copy, 6.0 h old");
     show(undefined, DSOFR);
     company = ready;
     vi.useFakeTimers({ now: new Date("2026-12-31T14:30:00Z") });
     const page = text(renderToStaticMarkup(<PayScreen />));
     vi.useRealTimers();
-    expect(page).toContain("SAFO's, 5.0 h old, signed by 506 Ethereum validators");
+    expect(page).toContain("SAFO's NAV 5.0 h old, signed by 506 Ethereum validators");
     expect(page).toContain("Asking the fund instead Tuesday 5 January at the earliest");
   });
   it("says what the contract takes for the same invoice", () => {

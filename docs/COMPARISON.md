@@ -2,7 +2,7 @@
 
 Buying fund shares early and redeeming them later is not new. This page lists the projects we found that do it or answer the same need, what Spillway takes from the common idea, and what we did not find elsewhere.
 
-**How we looked.** Keyword searches of the public repositories that mention this hackathon, and web searches, on 22 December 2026. On 23 December we read again the README of every project of this hackathon in the table, and Octarine's, and added Swipe and Laci after reading their README and the contract function that pays. On 29 December we searched again and added ClearExit, Snipbond, Ekman and Sameshare: we read their README, and for the first two the contract functions that pay. Others may be missing, and these projects keep changing.
+**How we looked.** Keyword searches of the public repositories that mention this hackathon, and web searches, on 22 December 2026. On 23 December we read again the README of every project of this hackathon in the table, and Octarine's, and added Swipe and Laci after reading their README and the contract function that pays. On 29 December we searched again and added ClearExit, Snipbond, Ekman and Sameshare: we read their README, and for the first two the contract functions that pay. The same day we added Şahit, which answers another need but proves facts of Ethereum on Stellar as we do. Others may be missing, and these projects keep changing.
 
 ## What each one does
 
@@ -23,8 +23,9 @@ Buying fund shares early and redeeming them later is not new. This page lists th
 | [Ekman](https://github.com/jadonamite/ekman) (this hackathon) | A company's treasury: it plans the fund's redemptions ahead, so that the cash is back before each scheduled payout. On a mock fund. |
 | [Sameshare](https://github.com/Driedsandwich/sameshare) (this hackathon) | Redemption windows for the fund itself: when cash is short, every holder gets the same share of what they asked for. |
 | [Laci](https://github.com/DivaManik/laci) (this hackathon) | A shop's treasury. Idle USDC goes into a DeFindex vault, which lends it on Blend. A withdrawal, to a supplier for example, takes what is missing back from the vault in the same call. |
+| [Şahit](https://github.com/rbeyzas/sahit) (this hackathon) | Not an exit: an escrow on Stellar that opens when a payment on Ethereum is proven, by a contract that checks the validators' signatures. |
 | [Spiko's instant withdrawal](https://docs.spiko.io/documentation/account_management/deposits_withdrawals) | The issuer's own service: euro holders are paid at once, for free, up to €500,000 a day, into a bank account. What holders do with it is measured in [DEMAND.md](DEMAND.md). |
-| [Spiko's `InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit) | The issuer's own cash buffer, meant for Ethereum only according to its audit (November 2026). |
+| [Spiko's `InstantRedemption`](https://www.openzeppelin.com/news/spiko-instantredemption-audit) | The issuer's own cash buffer, the same mechanism as Spillway: it pays at once, then redeems the shares. Meant for Ethereum only according to its audit (November 2026). |
 | SWEEP, a fund on Stellar | Redeems in PYUSD [at any hour while its own cash lasts](https://digitalmoneytimes.com/2026/12/06/sweep-stellar-pyusd-redemption-terms/). |
 
 Also in this field: [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-kit-stellar) and [Upshift](https://docs.upshift.finance/vault-architecture/stellar-vaults) on Stellar; [Symbiotic Liquid Lane](https://symbiotic.fi/liquid-lane), [RedStone Settle](https://www.redstone.finance/settle), [Ondo Nexus](https://ondo.finance/nexus) and [Grove Basin](https://crypto.news/grove-launches-1-billion-liquidity-network-for-tokenized-treasury-funds/) elsewhere.
@@ -33,13 +34,14 @@ Also in this field: [Strata](https://blog.bootnode.dev/posts/strata-rwa-vault-ki
 
 **Snipbond is the closest to our payment.** It also sells just enough and delivers the exact amount. The difference is who buys: Snipbond needs offers on an open exchange, and shares that only approved wallets may hold have none. There, Spillway's vault is the buyer, and it gets its money back from the issuer. Snipbond does more on other points: several bonds in one payment, and suppliers on other networks.
 
-What each one charges is compared in [ECONOMICS.md](ECONOMICS.md#for-the-holder). At 0.20%, Spillway is not the cheapest.
+What each one charges is compared in [ECONOMICS.md](ECONOMICS.md#for-the-holder). At 0.05% for dollars, Spillway is among the cheaper ones; at 0.20% for euros, it is not.
 
 ## What we did not find in them
 
 This is about their public documents and code, on the days above.
 
-- **The real contract code of a fund.** The vault buys, redeems and gets paid through the exact bytecode of eurSAFO's token, permission manager and redemption contract. They follow no shared standard, so a small [adapter](../contracts/spiko-adapter) translates ([decision 0011](decisions/0011-spiko-adapter.md)).
+- **A fund's price proven from Ethereum.** The dollar vault reads SAFO's official NAV from a contract that checks the signatures of Ethereum's validators and a proof of Chainlink's storage ([decision 0013](decisions/0013-proven-nav.md)). Two parts of it are known: light clients of Ethereum are an old idea, and [Şahit](https://github.com/rbeyzas/sahit) (this hackathon) already checks these signatures on Stellar, to release an escrow when somebody pays on Ethereum. We found no fund priced this way.
+- **The real contract code of a fund.** The vault buys, redeems and gets paid through the exact bytecode of SAFO's and eurSAFO's token, permission manager and redemption contract. They follow no shared standard, so a small [adapter](../contracts/spiko-adapter) translates ([decision 0011](decisions/0011-spiko-adapter.md)).
 - **Three kinds of fund share, one vault contract:** a token behind an adapter, a token of Stellar's standard for regulated assets (SEP-57), or a classic asset whose issuer approves each trustline ([decision 0009](decisions/0009-classic-regulated-assets.md)).
 - **An exit into a stablecoin the holder has never held, with one signature.** The vault opens the missing trustline (an account's opt-in to an asset) inside the exit ([CAP-73](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0073.md)).
 - **An exact payment out of fund shares that have no market, by selling them.** It is a twist on known parts: Snipbond does it with tokens that trade on an open exchange, Tenor and phoenix-2203's afterhours answer the same need with a loan, Ballast and Octarine can send a sale's proceeds to another address, and Swipe and Laci pay an exact amount without fund shares ([decision 0012](decisions/0012-pay-from-the-fund.md)).
