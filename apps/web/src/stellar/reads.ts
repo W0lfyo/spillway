@@ -3,7 +3,7 @@
  * of view functions. A read that fails (for example a price that a guard
  * blocks) comes back as undefined instead of failing the whole snapshot.
  */
-import type { spillwayVault } from "@spillway/contracts";
+import type { provenNav, spillwayVault } from "@spillway/contracts";
 import { type Fund, valueAtNav } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
 import { forgetWithdrawal, knownWithdrawals } from "../lib/storage.ts";
@@ -50,6 +50,10 @@ export interface VaultState {
   referenceFeed?: string | null;
   /** The latest NAV of the reference feed. */
   referenceNav?: Nav;
+  /** How the latest NAV was proven, for a proven one. */
+  proof?: provenNav.ProofRecord;
+  /** Who may change the vault's rules (null: nobody any more). */
+  admin?: string | null;
   /** Oldest first. */
   openRedemptions: OpenRedemption[];
   /** Fund shares the issuer's desk still takes today. */
@@ -120,7 +124,7 @@ async function refusal(call: Promise<unknown>): Promise<string | undefined> {
 }
 
 export async function readVault(fund: Fund): Promise<VaultState> {
-  const { vault, share, cash: stablecoin, oracle, reference, desk, issuer } = reader(fund);
+  const { vault, share, cash: stablecoin, oracle, reference, proven, desk, issuer } = reader(fund);
   const asset = navAsset(fund);
   const [
     latest,
@@ -138,6 +142,8 @@ export async function readVault(fund: Fund): Promise<VaultState> {
     gateRemaining,
     referenceFeed,
     referencePrice,
+    proof,
+    admin,
   ] = await Promise.all([
     server.getLatestLedger(),
     optional(read(vault.total_assets())),
@@ -153,7 +159,9 @@ export async function readVault(fund: Fund): Promise<VaultState> {
     optional(read(vault.open_redemptions())),
     optional(read(desk.gate_remaining())),
     optional(read(vault.reference_feed())),
-    optional(read(reference.lastprice({ asset }))),
+    reference && optional(read(reference.lastprice({ asset }))),
+    proven && optional(read(proven.last_proof())),
+    optional(read(vault.get_admin())),
   ]);
   const [openRedemptions, submitRefusal] = await Promise.all([
     Promise.all(
@@ -190,6 +198,8 @@ export async function readVault(fund: Fund): Promise<VaultState> {
     previousNav: toNav(prices?.[1]),
     referenceFeed,
     referenceNav: toNav(referencePrice ?? undefined),
+    proof: proof ?? undefined,
+    admin,
     openRedemptions,
     gateRemaining,
     submitRefusal,

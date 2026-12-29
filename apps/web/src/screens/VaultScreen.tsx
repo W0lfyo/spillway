@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Head } from "../components/Stage.tsx";
 import { Amount, Part, Sim, TxLink } from "../components/ui.tsx";
-import { explorer, REPO_URL } from "../config.ts";
+import { explorer, source } from "../config.ts";
 import { cashText, type ContractKind, sharesText } from "../funds.ts";
 import { formatAmount, formatBps, formatDuration, ratioBps, shortAddress } from "../lib/format.ts";
 import { guardReadings, type Reading } from "../lib/guards.ts";
@@ -17,8 +17,7 @@ const KIND_TAGS: Record<ContractKind, ReactNode> = {
   simulated: <Sim />,
 };
 
-/** What the current build adds (decision 0010). */
-const OLDER_BUILD_URL = `${REPO_URL}/blob/main/docs/decisions/0010-fee-release-redemption-size-weekends.md`;
+const KNOWN_LIMITS_URL = source("docs/SECURITY.md#known-limits");
 
 export function VaultScreen() {
   const { fund, vault, refreshKey } = useApp();
@@ -65,11 +64,11 @@ export function VaultScreen() {
         note={
           fund.olderBuild ? (
             <>
-              This vault runs an earlier build of Spillway, without{" "}
-              <a href={OLDER_BUILD_URL} target="_blank" rel="noreferrer">
-                three later improvements ↗
+              This vault runs an earlier build of Spillway, with{" "}
+              <a href={KNOWN_LIMITS_URL} target="_blank" rel="noreferrer">
+                known weaknesses corrected since ↗
               </a>
-              . The dEON vault runs the current one.
+              . The dSOFR vault runs the current one.
             </>
           ) : (
             "Open any of them in a public explorer."
@@ -97,42 +96,72 @@ function GuardStatus({ v }: { v?: VaultState }) {
   const { navAge, navMove, referenceAge, navGap } = guardReadings(fund, v);
   const mark = ({ ok }: Reading): string | undefined => (ok === undefined ? undefined : ok ? "good" : "bad");
   const reference = v?.referenceNav;
+  const proven = fund.kind === "spiko" && fund.nav === "proven";
   return (
     <Part title="Guards" note="The vault buys only while every one of these holds.">
       <div className="row">
-        <span>{fund.kind === "spiko" ? "NAV, last copy of Spiko's feed" : "NAV"}</span>
+        <span>{proven ? `${fund.model}'s official NAV` : fund.kind === "spiko" ? "NAV, last copy of Spiko's feed" : "NAV"}</span>
         <span>{v?.nav ? `${formatAmount(v.nav.price, 7, 7)} ${fund.cash} per ${fund.share}` : "–"}</span>
       </div>
+      {proven && (
+        <div className="row">
+          <span>
+            Proven from Ethereum <span className="mut small">(by a contract, without a publisher)</span>
+          </span>
+          <span className={v?.proof && "good"}>
+            {v?.proof ? (
+              <a href={explorer.slot(v.proof.slot)} target="_blank" rel="noreferrer">
+                {v.proof.signers} of 512 validators signed ↗
+              </a>
+            ) : (
+              "–"
+            )}
+          </span>
+        </div>
+      )}
       <div className="row">
         <span>NAV freshness {fund.navAgeSkipsWeekends && <span className="mut small">(weekends not counted)</span>}</span>
         <span className={mark(navAge)}>
-          {navAge.value !== undefined ? formatDuration(navAge.value) : "–"} (max {navAge.limit !== undefined ? formatDuration(navAge.limit) : "–"})
+          {navAge.value !== undefined ? formatDuration(navAge.value) : "–"} (max{" "}
+          {navAge.limit !== undefined ? formatDuration(navAge.limit) : "–"})
         </span>
       </div>
       <div className="row">
         <span>NAV move vs previous</span>
         <span className={mark(navMove)}>
-          {navMove.value !== undefined ? formatBps(navMove.value, 3) : "–"} (max {navMove.limit !== undefined ? formatBps(navMove.limit) : "–"})
+          {navMove.value !== undefined ? formatBps(navMove.value, 3) : "–"} (max{" "}
+          {navMove.limit !== undefined ? formatBps(navMove.limit) : "–"})
         </span>
       </div>
-      <div className="row">
-        <span>
-          {fund.kind === "spiko" ? "Second NAV, last copy of Chainlink's feed" : <>Second NAV source <Sim /></>}
-        </span>
-        <span className={referenceAge.ok === false ? "bad" : undefined}>
-          {v?.referenceFeed === null
-            ? "none set"
-            : reference
-              ? `${formatAmount(reference.price, 7, 7)} (${referenceAge.value !== undefined ? formatDuration(referenceAge.value) : "–"} old)`
-              : "–"}
-        </span>
-      </div>
-      <div className="row">
-        <span>Gap between the two NAVs</span>
-        <span className={mark(navGap)}>
-          {navGap.value !== undefined ? formatBps(navGap.value, 3) : "–"} (max {navGap.limit !== undefined ? formatBps(navGap.limit) : "–"})
-        </span>
-      </div>
+      {!proven && (
+        <>
+          <div className="row">
+            <span>
+              {fund.kind === "spiko" ? (
+                "Second NAV, last copy of Chainlink's feed"
+              ) : (
+                <>
+                  Second NAV source <Sim />
+                </>
+              )}
+            </span>
+            <span className={referenceAge.ok === false ? "bad" : undefined}>
+              {v?.referenceFeed === null
+                ? "none set"
+                : reference
+                  ? `${formatAmount(reference.price, 7, 7)} (${referenceAge.value !== undefined ? formatDuration(referenceAge.value) : "–"} old)`
+                  : "–"}
+            </span>
+          </div>
+          <div className="row">
+            <span>Gap between the two NAVs</span>
+            <span className={mark(navGap)}>
+              {navGap.value !== undefined ? formatBps(navGap.value, 3) : "–"} (max{" "}
+              {navGap.limit !== undefined ? formatBps(navGap.limit) : "–"})
+            </span>
+          </div>
+        </>
+      )}
       <div className="row">
         <span>Exit fee</span>
         <span>{params ? formatBps(params.fee_bps) : "–"}</span>
@@ -149,6 +178,22 @@ function GuardStatus({ v }: { v?: VaultState }) {
         <span>Pause</span>
         <span className={v?.paused === undefined ? undefined : v.paused ? "bad" : "good"}>
           {v?.paused === undefined ? "–" : v.paused ? "Paused" : "Not paused"}
+        </span>
+      </div>
+      <div className="row">
+        <span>Admin</span>
+        <span>
+          {v?.admin === undefined ? (
+            "–"
+          ) : v.admin === null ? (
+            <>
+              <span className="good">None.</span> Nobody can pause the vault or change its rules
+            </>
+          ) : (
+            <a className="mono" href={explorer.account(v.admin)} target="_blank" rel="noreferrer">
+              {shortAddress(v.admin)} ↗
+            </a>
+          )}
         </span>
       </div>
     </Part>
@@ -182,7 +227,9 @@ export function RecentActivity({ activity }: { activity: Polled<VaultActivity> }
       {!activity.loading && activity.error !== undefined && items.length === 0 && (
         <div className="error-box">Cannot read events right now. Testnet RPC may be busy.</div>
       )}
-      {!activity.loading && activity.error === undefined && items.length === 0 && <p className="mut">No vault activity in the last 7 days.</p>}
+      {!activity.loading && activity.error === undefined && items.length === 0 && (
+        <p className="mut">No vault activity in the last 7 days.</p>
+      )}
       {items.length > 0 && (
         <div className="scroll-x">
           <table>

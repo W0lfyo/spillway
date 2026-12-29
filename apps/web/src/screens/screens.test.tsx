@@ -5,11 +5,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Header } from "../components/Header.tsx";
-import { DEON, DOVN, type Fund } from "../funds.ts";
+import { DEON, DOVN, DSOFR, type Fund } from "../funds.ts";
 import type { AppState } from "../state/app.tsx";
 import type { CompanyDemo } from "../state/useCompany.ts";
 import type { Activity } from "../stellar/activity.ts";
 import type { AccountState, VaultState } from "../stellar/reads.ts";
+import { CheatScreen } from "./CheatScreen.tsx";
 import { ExitScreen } from "./ExitScreen.tsx";
 import { HolderSetup } from "./HolderSetup.tsx";
 import { HomeScreen } from "./HomeScreen.tsx";
@@ -78,6 +79,19 @@ const DEON_VAULT: VaultState = {
 };
 const DEON_HOLDER: AccountState = { ...HOLDER, fundShares: 10_000n * SHARE };
 
+/** The dollar fund: one price, proven from Ethereum, and a vault without an admin. */
+const DSOFR_NAV = { price: 10_336_110n, timestamp: NOW - 5 * 3_600 };
+const DSOFR_VAULT: VaultState = {
+  ...DEON_VAULT,
+  params: VAULT.params && { ...VAULT.params, fee_bps: 5 },
+  nav: DSOFR_NAV,
+  referenceFeed: null,
+  referenceNav: undefined,
+  admin: null,
+  proof: { price: DSOFR_NAV.price, timestamp: BigInt(DSOFR_NAV.timestamp), proven_at: BigInt(NOW - 3_600), signers: 506, slot: 15_000_000n },
+};
+const VAULTS = { dsofr: DSOFR_VAULT, deon: DEON_VAULT, dovn: VAULT };
+
 let state: AppState;
 
 vi.mock("../state/app.tsx", () => ({ useApp: () => state }));
@@ -109,7 +123,7 @@ function show(account?: AccountState, fund: Fund = DOVN): void {
     connectDemo: done,
     connectWallet: done,
     disconnect: done,
-    vault: { data: fund === DEON ? DEON_VAULT : VAULT, loading: false },
+    vault: { data: VAULTS[fund.key], loading: false },
     account: { data: account, loading: false },
     refresh: () => undefined,
     refreshKey: 0,
@@ -131,7 +145,7 @@ function text(html: string): string {
     .replace(/\s+/g, " ");
 }
 
-/** A page without its fund switch, which names both funds. */
+/** A page without its fund switch, which names every fund. */
 const withoutSwitch = (html: string): string => html.replace(/<nav class="funds".*?<\/nav>/, "");
 
 /** The marks (✓ or …) of the check list, in order. */
@@ -155,6 +169,17 @@ describe("HomeScreen", () => {
     expect(page).not.toMatch(/NAV[^.]{0,20}\(live/);
     expect(page).toMatch(/Issuer: approvals, burns and payments Simulated by our contract/);
     expect(page).not.toContain("tUSD");
+  });
+  it("says that the dollar fund's NAV is proven, and by whom", () => {
+    show(undefined, DSOFR);
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(text(html)).toContain("SAFO's official NAV, proven from Ethereum 1.033611 signed by 506 of 512 validators");
+    expect(html).toContain("https://beaconcha.in/slot/15000000");
+    expect(text(html)).toMatch(/for a 0\.05% fee/);
+    expect(text(html)).toMatch(/Bytecode SAFO runs on mainnet; our own fund, no assets/);
+    expect(text(html)).toMatch(/Issuer: approvals, burns and payments Simulated by our contract/);
+    expect(html).toContain('href="#/cheat?fund=dsofr"');
+    expect(text(html)).not.toMatch(/ctEUR|eurSAFO's official/);
   });
   it("opens on the payment for dEON, on the sale for the fund without it", () => {
     show(undefined, DEON);
@@ -228,6 +253,47 @@ describe("ExitScreen for the fund on Spiko's bytecode", () => {
   });
 });
 
+describe("ExitScreen for the dollar fund", () => {
+  it("shows the proof of the only price, and that nobody can pause the vault", () => {
+    show(DEON_HOLDER, DSOFR);
+    const html = renderToStaticMarkup(<ExitScreen />);
+    const page = text(withoutSwitch(html));
+    expect(page).toContain("SAFO's official NAV, written on Ethereum by Chainlink");
+    expect(page).toContain("Proven: 506 of Ethereum's 512 validators signed the block it is in");
+    expect(page).toContain("Nobody can pause the vault or change its rules");
+    expect(page).not.toMatch(/Arbitrum|copied|Second NAV|No second/);
+  });
+  it("does not call a price proven before it has read the proof", () => {
+    show(DEON_HOLDER, DSOFR);
+    state.vault = { data: { ...DSOFR_VAULT, proof: undefined }, loading: false };
+    const page = text(renderToStaticMarkup(<ExitScreen />));
+    expect(page).toContain("Reading how that NAV was proven");
+    expect(page).not.toContain("Proven:");
+  });
+});
+
+describe("CheatScreen", () => {
+  it("offers the four attacks, and claims no result before they ran", () => {
+    show(undefined, DSOFR);
+    const html = renderToStaticMarkup(<CheatScreen />);
+    for (const button of ["Send this price", "Sell from a new account", "Pay it again", "Divert the payment"]) expect(html).toContain(button);
+    expect(text(html)).not.toMatch(/refused\.|accepted\./);
+    expect(text(html)).toContain("What it does not prove: that the price is right.");
+  });
+  it("shows nothing for a fund whose price is copied", () => {
+    show(undefined, DEON);
+    expect(renderToStaticMarkup(<CheatScreen />)).toBe("");
+  });
+  it("is in the menu of the dollar fund only", () => {
+    vi.stubGlobal("document", { documentElement: { classList: { contains: () => false } } });
+    for (const fund of [DSOFR, DEON, DOVN]) {
+      show(undefined, fund);
+      expect(renderToStaticMarkup(<Header route="home" />).includes("#/cheat")).toBe(fund === DSOFR);
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("PayScreen", () => {
   const SUPPLIER = "GCFLHZBTSMNZ753AN7YEVQPWSXCVDC553SKKDTMQRT34KGANUUMYR2XP";
   const done = () => Promise.resolve();
@@ -270,10 +336,21 @@ describe("PayScreen", () => {
     vi.unstubAllGlobals();
     expect(text(render(nobody))).toContain("This page pays from its own demo company");
   });
-  it("says that payments use dEON, and offers no other fund", () => {
-    const html = render(ready);
-    expect(text(html)).toContain("Payments use dEON only");
-    expect(html).not.toMatch(/class="funds"|dOVN/);
+  it("offers the two funds that have payments, not dOVN", () => {
+    const funds = /<nav class="funds".*?<\/nav>/.exec(render(ready))?.[0] ?? "";
+    expect(funds).toContain("#/pay?fund=dsofr");
+    expect(funds).toContain("#/pay?fund=deon");
+    expect(render(ready)).not.toContain("dOVN");
+  });
+  it("says where the price comes from, and when the fund itself would pay", () => {
+    expect(text(render(ready))).toContain("the official one, our copy, 6.0 h old");
+    show(undefined, DSOFR);
+    company = ready;
+    vi.useFakeTimers({ now: new Date("2026-12-31T14:30:00Z") });
+    const page = text(renderToStaticMarkup(<PayScreen />));
+    vi.useRealTimers();
+    expect(page).toContain("SAFO's, 5.0 h old, signed by 506 Ethereum validators");
+    expect(page).toContain("Asking the fund instead Tuesday 5 January at the earliest");
   });
   it("says what the contract takes for the same invoice", () => {
     expect(text(render(nobody))).toContain("An invoice can be paid only once to the same supplier address.");
@@ -352,7 +429,15 @@ describe("VaultScreen", () => {
     const older = /This vault runs an earlier build of Spillway/;
     expect(text(renderToStaticMarkup(<VaultScreen />))).toMatch(older);
     show(undefined, DEON);
+    expect(text(renderToStaticMarkup(<VaultScreen />))).toMatch(older);
+    show(undefined, DSOFR);
     expect(text(renderToStaticMarkup(<VaultScreen />))).not.toMatch(older);
+  });
+  it("says who can change the vault: nobody for the dollar one", () => {
+    show(undefined, DSOFR);
+    expect(text(renderToStaticMarkup(<VaultScreen />))).toMatch(/Admin None\. Nobody can pause the vault or change its rules/);
+    state.vault = { data: { ...DSOFR_VAULT, admin: ADDRESS }, loading: false };
+    expect(text(renderToStaticMarkup(<VaultScreen />))).toContain("Admin GASC…ALR5");
   });
   it("offers the keeper calls that are possible", () => {
     show(HOLDER);

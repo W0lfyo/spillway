@@ -7,9 +7,9 @@
  * (https://docs.spiko.io/documentation/tokenization/nav) and repository
  * (https://github.com/spiko-tech/stellar-contracts), then checked on chain.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { rpc } from "@stellar/stellar-sdk";
-import { errorText } from "./errors.ts";
-import { PATIENCE, withPatience } from "./rpc.ts";
+import { PATIENCE, withPatience } from "@spillway/contracts/patience";
 
 /** A public RPC of Stellar mainnet. It keeps the last 7 days of events. */
 export const MAINNET_RPC_URL = process.env.STELLAR_MAINNET_RPC_URL ?? "https://mainnet.sorobanrpc.com";
@@ -33,6 +33,8 @@ export const SPIKO_INSTANT_HUB = "GDIOD5AQAAJOPWFZFPFYLS5YTGSPNF7COOXRWDLCB7MKRW
 
 /** eurSAFO, the Spiko Amundi Overnight Swap Fund in euros: the largest fund on Stellar. */
 export const EURSAFO = "CBOOCGZSVRSZFRE4U2NWR2B4RXYVJWRCBTGOUD2JPI2TDJPWMTJX7FZP";
+/** SAFO, the same fund's dollar share class, on Stellar mainnet. */
+export const SAFO = "CDGSC6BA4TCAOVSFQCUEHDMOIIHYYVNYBT6YEARS4MX3ITAHUINVGQHX";
 
 /** eurSAFO's yearly yield, from its NAV on Spiko's feed: 1.007297 on 2026-07-01, 1.020167 on 2026-12-21. */
 export const EURSAFO_YIELD = 0.028;

@@ -5,7 +5,7 @@
 import "./env.ts";
 import { PricedServer } from "@spillway/contracts/fees";
 import { Networks } from "@stellar/stellar-sdk";
-import { PATIENCE, withPatience } from "./rpc.ts";
+import { PATIENCE, withPatience } from "@spillway/contracts/patience";
 
 export const NETWORK = {
   name: "testnet",

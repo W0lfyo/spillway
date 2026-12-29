@@ -1,8 +1,7 @@
 /** Reading simulated results and sending signed contract calls. */
 import * as contracts from "@spillway/contracts";
 import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
-import { rpc } from "@stellar/stellar-sdk";
-import { DEON } from "../funds.ts";
+import { rpc, StrKey } from "@stellar/stellar-sdk";
 import { NETWORK } from "../config.ts";
 import { ContractError } from "../lib/errors.ts";
 
@@ -15,10 +14,11 @@ let errorNames: Map<string, string> | undefined;
  * name, for which the app has a sentence of its own.
  */
 export function contractError(documentation: string): ContractError {
+  // Only the interfaces are read: the address does not matter.
+  const contractId = StrKey.encodeContract(new Uint8Array(32));
   errorNames ??= new Map(
     Object.values(contracts).flatMap(({ Client }) => {
-      // Only the interface is read: the address does not matter.
-      const { spec } = new Client({ contractId: DEON.ids.vault, rpcUrl: NETWORK.rpcUrl, networkPassphrase: NETWORK.passphrase });
+      const { spec } = new Client({ contractId, rpcUrl: NETWORK.rpcUrl, networkPassphrase: NETWORK.passphrase });
       return spec.errorCases().map(({ doc, name }) => [doc.toString(), name.toString()] as const);
     }),
   );

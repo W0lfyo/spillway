@@ -1,9 +1,10 @@
-/** Typed clients for a fund's contracts, from `@spillway/contracts`, with one shape for the two funds. */
+/** Typed clients for a fund's contracts, from `@spillway/contracts`, with one shape for every fund. */
 import {
   mockFund,
   mockKyc,
   mockOperator,
   navOracle,
+  provenNav,
   redemptionDesk,
   sacFaucet,
   spikoAdapter,
@@ -11,14 +12,18 @@ import {
   testUsd,
 } from "@spillway/contracts";
 import { PricedServer } from "@spillway/contracts/fees";
+import { withPatience } from "@spillway/contracts/patience";
 import { Keypair, xdr } from "@stellar/stellar-sdk";
 import type { AssembledTransaction, ClientOptions } from "@stellar/stellar-sdk/contract";
 import { NETWORK } from "../config.ts";
 import type { Fund } from "../funds.ts";
 import { friendbot, type Signer } from "./signer.ts";
 
-/** Sends transactions whatever testnet asks for them: see `@spillway/contracts/fees`. */
-export const server = new PricedServer(NETWORK.rpcUrl, { networkPassphrase: NETWORK.passphrase, fund: friendbot });
+/** Sends transactions whatever testnet asks for them (`@spillway/contracts/fees`), and asks a busy server again for about 4 seconds. */
+export const server = withPatience(new PricedServer(NETWORK.rpcUrl, { networkPassphrase: NETWORK.passphrase, fund: friendbot }), {
+  attempts: 4,
+  waitMs: 600,
+});
 
 /**
  * The XLM of an account, in stroops, or undefined when testnet does not know it.
@@ -56,8 +61,10 @@ export interface Contracts {
   cash: Token;
   /** The fund's own NAV feed. */
   oracle: navOracle.Client;
-  /** The feed the vault checks it against. */
-  reference: navOracle.Client;
+  /** The feed the vault checks it against, if any. */
+  reference?: navOracle.Client;
+  /** The same contract as `oracle`, when it takes proofs instead of a publisher. */
+  proven?: provenNav.Client;
   desk: Desk;
   /** Whether the issuer approved `account` as a holder, as the vault checks it. */
   isApproved: (account: string) => Call<boolean>;
@@ -96,7 +103,7 @@ export function contracts(fund: Fund, signer?: Signer): Contracts {
     share: new mockFund.Client(at(fund.ids.fund)),
     cash: new mockFund.Client(at(fund.ids.cash)),
     oracle: new navOracle.Client(at(fund.ids.oracle)),
-    reference: new navOracle.Client(at(fund.ids.reference)),
+    reference: fund.ids.reference === undefined ? undefined : new navOracle.Client(at(fund.ids.reference)),
   };
   if (fund.kind === "spiko") {
     const adapter = new spikoAdapter.Client(at(fund.ids.desk));
@@ -104,6 +111,7 @@ export function contracts(fund: Fund, signer?: Signer): Contracts {
     const faucet = new sacFaucet.Client(at(fund.ids.faucet));
     return {
       ...common,
+      proven: fund.nav === "proven" ? new provenNav.Client(at(fund.ids.oracle)) : undefined,
       desk: adapter,
       isApproved: (account) => adapter.is_holder_approved({ account }),
       faucet: (to, amount) => faucet.faucet({ to, amount }),

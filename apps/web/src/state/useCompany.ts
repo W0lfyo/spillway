@@ -34,7 +34,7 @@ const POLL_MS = 20_000;
 
 /** The demo company of this browser: its accounts, what they hold, and its payments. Calls `onPaid` after each one. */
 export function useCompany(fund: SpikoFund, onPaid: () => void): CompanyDemo {
-  const [parties, setParties] = useState<Company | undefined>(loadCompany);
+  const [parties, setParties] = useState<Company | undefined>(() => loadCompany(fund));
   const [busy, setBusy] = useState<CompanyDemo["busy"]>();
   const [problem, setProblem] = useState<string>();
   const [receipt, setReceipt] = useState<Receipt>();
@@ -47,7 +47,7 @@ export function useCompany(fund: SpikoFund, onPaid: () => void): CompanyDemo {
         const state = await readCompany(fund, parties);
         // Testnet was reset: these accounts are gone.
         if (!state) {
-          forgetCompany();
+          forgetCompany(fund);
           setParties(undefined);
         }
         return state;
@@ -95,7 +95,7 @@ export function useCompany(fund: SpikoFund, onPaid: () => void): CompanyDemo {
       setProblem(undefined);
     },
     forget: () => {
-      forgetCompany();
+      forgetCompany(fund);
       setParties(undefined);
       setReceipt(undefined);
       setProblem(undefined);

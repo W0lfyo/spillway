@@ -11,11 +11,15 @@ export const NETWORK = {
 
 export const REPO_URL = "https://github.com/W0lfyo/spillway";
 
-/** Explorer links for transactions, contracts and accounts. */
+/** A file of the repository. */
+export const source = (path: string): string => `${REPO_URL}/blob/main/${path}`;
+
+/** Explorer links for transactions, contracts, accounts and blocks of Ethereum. */
 export const explorer = {
   tx: (hash: string): string => `${NETWORK.explorerUrl}/tx/${hash}`,
   contract: (id: string): string => `${NETWORK.explorerUrl}/contract/${id}`,
   account: (address: string): string => `${NETWORK.explorerUrl}/account/${address}`,
+  slot: (slot: bigint | number): string => `https://beaconcha.in/slot/${slot}`,
 };
 
 /** Decimals of the stablecoins and of the NAV. Fund shares have their own (`Fund.shareDecimals`). */

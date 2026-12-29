@@ -224,7 +224,8 @@ function YieldCard({ vault }: { vault?: VaultState }) {
         <span>
           {fund.kind === "spiko" ? (
             <>
-              what eurSAFO's official NAV gains <Sim>copied to testnet</Sim>
+              what {fund.model}'s official NAV gains{" "}
+              {fund.nav === "proven" ? <span className="good small">proven from Ethereum</span> : <Sim>copied to testnet</Sim>}
             </>
           ) : (
             <>

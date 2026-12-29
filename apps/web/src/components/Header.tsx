@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { explorer, SPLP_DECIMALS } from "../config.ts";
-import type { FundKey } from "../funds.ts";
 import { shortAddress } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
-import { href, type Route } from "../state/route.ts";
+import { hasRoute, href, type Route } from "../state/route.ts";
 import { Amount, Sim } from "./ui.tsx";
 
-const TABS: { route: Route; label: string; only?: FundKey }[] = [
-  { route: "pay", label: "Pay", only: "deon" },
+const TABS: { route: Route; label: string }[] = [
+  { route: "pay", label: "Pay" },
   { route: "exit", label: "Sell" },
   { route: "lp", label: "Earn" },
   { route: "vault", label: "Vault" },
+  { route: "cheat", label: "Cheat" },
 ];
 
 export function Header({ route }: { route: Route }) {
@@ -31,14 +31,14 @@ export function Header({ route }: { route: Route }) {
         </span>
       </a>
       <nav className="tabs" aria-label="Pages">
-        {TABS.filter(({ only }) => only === undefined || only === fund.key).map((tab) => (
+        {TABS.filter((tab) => hasRoute(tab.route, fund)).map((tab) => (
           <a key={tab.route} href={href(tab.route, fund.key)} aria-current={route === tab.route ? "page" : undefined}>
             {tab.label}
           </a>
         ))}
       </nav>
-      {/* The payment page pays from its own demo company: the visitor's account would look like the payer. */}
-      {route !== "pay" && (signer || route !== "home") && (
+      {/* These pages act from accounts of their own: the visitor's would look like the payer. */}
+      {route !== "pay" && route !== "cheat" && (signer || route !== "home") && (
         <div className="account">
           {signer ? (
             <button className="pill" onClick={() => setOpen(!open)} aria-expanded={open}>

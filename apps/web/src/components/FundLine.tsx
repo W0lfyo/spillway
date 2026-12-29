@@ -1,10 +1,11 @@
-import { DEON, FUNDS } from "../funds.ts";
+import { FUNDS } from "../funds.ts";
 import { useApp } from "../state/app.tsx";
-import { href, type Route } from "../state/route.ts";
+import { hasRoute, href, type Route } from "../state/route.ts";
 
-/** Says on every screen what is simulated, and lets the visitor choose the fund, except on the payment page: only dEON has one. */
+/** Says on every screen what is simulated, and lets the visitor choose among the funds that have this screen. */
 export function FundLine({ route }: { route: Route }) {
   const { fund } = useApp();
+  const funds = FUNDS.filter((option) => hasRoute(route, option));
   return (
     <div className="fund-line">
       <details className="notice">
@@ -13,23 +14,22 @@ export function FundLine({ route }: { route: Route }) {
           The Spillway vault is the product and runs for real on Stellar testnet.{" "}
           {fund.kind === "spiko" ? (
             <>
-              dEON is a simulated fund of our own, with no assets. It runs the contract code of Spiko's eurSAFO at
-              eurSAFO's official NAV, and a contract of ours plays its issuer. ctEUR is a test stablecoin.
+              {fund.share} is a simulated fund of our own, with no assets. It runs the contract code of Spiko's {fund.model} at {fund.model}
+              's official NAV, {fund.nav === "proven" ? "proven from Ethereum" : "copied by our keeper"}. A contract of ours plays its
+              issuer, and {fund.cash} is a test stablecoin.
             </>
           ) : (
             <>
-              The fund (dOVN), its KYC registry, its NAV feeds, its redemption desk and the tUSD stablecoin are simulated by our
-              own contracts, because no tokenized money-market fund exists on testnet. This vault runs an earlier build of Spillway
-              than the dEON one.
+              The fund (dOVN), its KYC registry, its NAV feeds, its redemption desk and the tUSD stablecoin are simulated by our own
+              contracts, because no tokenized money-market fund exists on testnet. This vault runs an earlier build of Spillway than the
+              dSOFR one.
             </>
           )}
         </p>
       </details>
-      {route === "pay" ? (
-        <span>Payments use {DEON.share} only</span>
-      ) : (
+      {funds.length > 1 && (
         <nav className="funds" aria-label="Fund">
-          {FUNDS.map((option) => (
+          {funds.map((option) => (
             <a
               key={option.key}
               href={href(route, option.key)}

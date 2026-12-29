@@ -5,12 +5,12 @@
  * The client signs what it does; the platform only wraps it (a fee-bump
  * transaction) and cannot change it.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { type Asset, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import type { Actor } from "./accounts.ts";
 import { NETWORK, server } from "./network.ts";
 import { CLASSIC_FEE, describeContractError, type Journal, type Sent, submit, type TxRecord } from "./tx.ts";
-import { errorText } from "./errors.ts";
 
 /**
  * Creates each of `accounts` with 0 XLM and a trustline for `asset`, in one

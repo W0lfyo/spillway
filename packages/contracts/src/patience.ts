@@ -1,12 +1,17 @@
 /**
- * An RPC client that asks again when the public server has a passing problem,
- * so that one lost answer does not end a run of forty transactions.
+ * An RPC client that asks again when the public server has a passing problem
+ * or gets too many requests, so that one lost answer neither ends a run of
+ * forty transactions nor leaves a blank on a page. Written by hand, shared by
+ * the app and the scripts.
  */
 import { rpc } from "@stellar/stellar-sdk";
-import { errorText } from "./errors.ts";
 
-/** Requests per call, the first one included. */
-const ATTEMPTS = 5;
+/** Requests per call, the first one included, and the wait before the second one. Each wait is about twice the one before. */
+export interface Retries {
+  attempts: number;
+  waitMs: number;
+}
+const RETRIES: Retries = { attempts: 5, waitMs: 1_000 };
 /** Longest wait for one answer. */
 const TIMEOUT_MS = 30_000;
 
@@ -34,10 +39,10 @@ function passingProblem({ error, result }: RpcAnswer): string | undefined {
  * cannot run twice: it is the same signed transaction, and the network answers
  * `DUPLICATE`, which here means that the first try did arrive.
  */
-export function withRetries(post: Post, waitMs = 1_000): Post {
+export function withRetries(post: Post, { attempts, waitMs } = RETRIES): Post {
   return async (url, request) => {
     for (let attempt = 1; ; attempt++) {
-      const last = attempt === ATTEMPTS;
+      const last = attempt === attempts;
       try {
         const response = await post(url, request);
         if (last || passingProblem(response.data) === undefined) {
@@ -48,7 +53,9 @@ export function withRetries(post: Post, waitMs = 1_000): Post {
       } catch (error) {
         if (last) throw new Error(`the RPC server did not answer: ${errorText(error)}`, { cause: error });
       }
-      await new Promise((resolve) => setTimeout(resolve, waitMs * 2 ** (attempt - 1)));
+      // Requests refused together do not come back together.
+      const spread = 0.75 + Math.random() / 2;
+      await new Promise((resolve) => setTimeout(resolve, waitMs * spread * 2 ** (attempt - 1)));
     }
   };
 }
@@ -57,8 +64,20 @@ export function withRetries(post: Post, waitMs = 1_000): Post {
 export const PATIENCE: rpc.Server.Options = { timeout: TIMEOUT_MS };
 
 /** Adds these retries to an RPC client. */
-export function withPatience<Client extends rpc.Server>(client: Client): Client {
+export function withPatience<Client extends rpc.Server>(client: Client, retries = RETRIES): Client {
   const { httpClient } = client;
-  httpClient.post = withRetries(httpClient.post.bind(httpClient) as Post) as typeof httpClient.post;
+  httpClient.post = withRetries(httpClient.post.bind(httpClient) as Post, retries) as typeof httpClient.post;
   return client;
+}
+
+/** What an error says. The RPC client also throws plain JSON-RPC errors, `{ code, message }`. */
+export function errorText(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (typeof error === "object" && error !== null) {
+    if ("message" in error && typeof error.message === "string" && error.message !== "") {
+      return "code" in error && typeof error.code === "number" ? `${error.message} (${error.code})` : error.message;
+    }
+    return JSON.stringify(error);
+  }
+  return String(error);
 }

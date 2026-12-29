@@ -21,7 +21,7 @@
  *
  * Not affiliated with Spiko. See `docs/decisions/0011-spiko-adapter.md`.
  */
-import { errorText } from "./errors.ts";
+import { errorText } from "@spillway/contracts/patience";
 import { createHash } from "node:crypto";
 import { type rpc, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient, type MethodOptions } from "@stellar/stellar-sdk/contract";
@@ -140,9 +140,9 @@ export async function connectOurs(ids: FundIds, actor: Actor) {
   };
 }
 
-/** The hash of the bytecode a mainnet contract runs now. */
-export async function mainnetWasmHash(contractId: string): Promise<string | undefined> {
-  const entry: rpc.Api.LedgerEntryResult = await mainnet.getContractData(
+/** The hash of the bytecode a contract runs now, on mainnet unless `network` is another server. */
+export async function runningWasmHash(contractId: string, network: rpc.Server = mainnet): Promise<string | undefined> {
+  const entry: rpc.Api.LedgerEntryResult = await network.getContractData(
     contractId,
     xdr.ScVal.scvLedgerKeyContractInstance(),
   );

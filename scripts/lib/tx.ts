@@ -2,10 +2,10 @@
  * Sends transactions and keeps a journal of every hash, so each script can
  * print an explorer link per transaction and a summary at the end.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { BASE_FEE, type FeeBumpTransaction, Operation, rpc, Transaction, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Err } from "@stellar/stellar-sdk/contract";
 import type { Actor } from "./accounts.ts";
-import { errorText } from "./errors.ts";
 import { explorer, NETWORK, server } from "./network.ts";
 
 /** Highest inclusion fee per operation, in stroops: above the minimum in case testnet is busy. */

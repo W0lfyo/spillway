@@ -1,7 +1,6 @@
+import { errorText, withRetries } from "@spillway/contracts/patience";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { errorText } from "./errors.ts";
-import { withRetries } from "./rpc.ts";
 
 type Answer = Parameters<typeof withRetries>[0] extends (...args: never[]) => Promise<{ data: infer D }> ? D : never;
 
@@ -11,7 +10,7 @@ function serverAnswering(...answers: (Answer | Error)[]) {
   const post = withRetries(() => {
     const answer = answers[Math.min(calls.count++, answers.length - 1)];
     return answer instanceof Error || !answer ? Promise.reject(answer ?? new Error("no answer")) : Promise.resolve({ data: { ...answer } });
-  }, 0);
+  }, { attempts: 5, waitMs: 0 });
   return { calls, ask: async (method: string) => (await post("https://rpc.test", { method })).data };
 }
 
@@ -46,6 +45,12 @@ test("a full queue is tried again, and a server that stays down ends with a clea
   const down = serverAnswering(new Error("fetch failed"));
   await assert.rejects(down.ask("getLatestLedger"), /RPC server did not answer: fetch failed/);
   assert.equal(down.calls.count, 5);
+});
+
+test("a server that gets too many requests is asked again", async () => {
+  const busy = serverAnswering(new Error("Request failed with status code 429"), new Error("Request failed with status code 429"), OK);
+  assert.deepEqual(await busy.ask("simulateTransaction"), OK);
+  assert.equal(busy.calls.count, 3);
 });
 
 test("errors of every shape are readable", () => {

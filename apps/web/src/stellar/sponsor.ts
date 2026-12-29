@@ -43,9 +43,14 @@ export async function sendSponsored<T>(tx: AssembledTransaction<T>, platform: Ke
   const result = valueOf(tx);
   await tx.sign();
   if (!tx.signed) throw new Error("The transaction was not signed.");
-  const bump = TransactionBuilder.buildFeeBumpTransaction(platform, FEE, tx.signed, NETWORK.passphrase);
+  return { result, ...(await submit(sponsored(tx.signed, platform))) };
+}
+
+/** `tx`, signed by a client, in a transaction of `platform` that pays its network fee. */
+export function sponsored(tx: Transaction, platform: Keypair): FeeBumpTransaction {
+  const bump = TransactionBuilder.buildFeeBumpTransaction(platform, FEE, tx, NETWORK.passphrase);
   bump.sign(platform);
-  return { result, ...(await submit(bump)) };
+  return bump;
 }
 
 /** Sends a signed transaction and waits until it lands. */

@@ -9,14 +9,14 @@ function pageErrors(page: Page): string[] {
 
 test("a visitor becomes a holder, sells to the vault and finishes the redemption alone", async ({ page }) => {
   const errors = pageErrors(page);
-  await page.goto("#/exit?fund=deon");
+  await page.goto("#/exit");
 
   await page.getByRole("button", { name: "Start with a demo account" }).click();
-  await page.getByRole("button", { name: /^Get 10,000 dEON/ }).click();
+  await page.getByRole("button", { name: /^Get 10,000 dSOFR/ }).click();
   await expect(page.getByLabel("You sell")).toHaveValue("1000");
 
   await page.getByRole("button", { name: "Sell to Spillway" }).click();
-  await expect(page.getByText(/^You received [\d,.]+ ctEUR/)).toBeVisible();
+  await expect(page.getByText(/^You received [\d,.]+ ctUSD/)).toBeVisible();
   const sale = page.getByRole("row", { name: /^Sell 1,000/ });
   await expect(sale.getByRole("link")).toHaveAttribute("href", /\/explorer\/testnet\/tx\/[0-9a-f]{64}$/);
 
@@ -39,20 +39,20 @@ test("a company without XLM pays an invoice out of its fund shares, once", async
   // The whole page is green once the network confirmed, never before.
   const green = "rgb(61, 220, 151)";
   await expect(page.locator("body")).not.toHaveCSS("background-color", green);
-  await page.getByRole("button", { name: "Pay 123.45 ctEUR" }).click();
+  await page.getByRole("button", { name: "Pay 123.45 ctUSD" }).click();
   await expect(page.locator(".stage")).toHaveAttribute("data-phase", "sending");
   await expect(page.locator("body")).not.toHaveCSS("background-color", green);
   const receipt = page.getByRole("status").filter({ hasText: "Invoice paid" });
-  await expect(receipt).toContainText("123.45 ctEUR");
+  await expect(receipt).toContainText("123.45 ctUSD");
   await expect(page.locator("body")).toHaveCSS("background-color", green);
   await expect(receipt.getByRole("link")).toHaveAttribute("href", /\/explorer\/testnet\/tx\/[0-9a-f]{64}$/);
 
   // Read back from the network: the exact amount arrived, and the company still has no XLM.
-  await expect(page.locator(".party").filter({ hasText: "Supplier" })).toContainText("123.45 ctEUR");
-  await expect(page.locator(".party").filter({ hasText: "Your company" })).toContainText(/9,\d{3}\.\d{2} dEON\s*0 XLM/);
+  await expect(page.locator(".party").filter({ hasText: "Supplier" })).toContainText("123.45 ctUSD");
+  await expect(page.locator(".party").filter({ hasText: "Your company" })).toContainText(/9,\d{3}\.\d{2} dSOFR\s*0 XLM/);
 
   await receipt.getByRole("button", { name: "Try to pay the same invoice again" }).click();
-  await expect(receipt).toContainText("this invoice is already paid");
+  await expect(receipt).toContainText("This invoice is already paid");
   expect(errors).toEqual([]);
 });
 
@@ -60,8 +60,8 @@ test("the demo company survives a network failure", async ({ page }) => {
   await page.goto("#/pay");
   await page.getByRole("button", { name: /^Create the demo company/ }).click();
   const company = page.locator(".party").filter({ hasText: "Your company" });
-  await expect(company).toContainText("10,000.00 dEON");
-  const saved = () => page.evaluate(() => localStorage.getItem("spillway:testnet:demo-company"));
+  await expect(company).toContainText("10,000.00 dSOFR");
+  const saved = () => page.evaluate(() => localStorage.getItem("spillway:testnet:demo-company:dsofr"));
   const before = await saved();
   expect(before).not.toBeNull();
 
@@ -78,7 +78,7 @@ test("the demo company survives a network failure", async ({ page }) => {
 
   // The network is back: the same company, with its shares.
   await page.unroute(rpc);
-  await expect(company).toContainText("10,000.00 dEON");
+  await expect(company).toContainText("10,000.00 dSOFR");
   expect(await saved()).toBe(before);
 });
 
@@ -95,12 +95,12 @@ test("two suppliers with the same invoice number are both paid, each of them onc
     await supplier.fill(to);
     await page.getByLabel("Invoice number").fill("2026-001");
     await page.getByLabel("Your supplier receives exactly").fill(amount);
-    await page.getByRole("button", { name: `Pay ${amount} ctEUR` }).click();
+    await page.getByRole("button", { name: `Pay ${amount} ctUSD` }).click();
     const receipt = page.getByRole("status").filter({ hasText: "Invoice paid" });
-    await expect(receipt).toContainText(`${amount} ctEUR`);
+    await expect(receipt).toContainText(`${amount} ctUSD`);
     await expect(receipt).not.toContainText("already paid");
     await receipt.getByRole("button", { name: "Try to pay the same invoice again" }).click();
-    await expect(receipt).toContainText("this invoice is already paid");
+    await expect(receipt).toContainText("This invoice is already paid");
     return (await receipt.getByRole("link").getAttribute("href")) ?? "";
   };
 
@@ -117,11 +117,44 @@ test("two suppliers with the same invoice number are both paid, each of them onc
   expect(errors).toEqual([]);
 });
 
-test("the payment page pays from dEON, whatever fund the address names", async ({ page }) => {
+test("the payment page pays from a fund that has payments, whatever fund the address names", async ({ page }) => {
   await page.goto("#/pay?fund=dovn");
-  await expect(page.getByText("Payments use dEON only")).toBeVisible();
+  await expect(page).toHaveURL(/#\/pay\?fund=dsofr$/);
+  const funds = page.getByRole("navigation", { name: "Fund" });
+  await expect(funds.getByRole("link")).toHaveCount(2);
+
+  // Each fund has its own demo company and its own currency.
+  await funds.getByRole("link", { name: /dEON/ }).click();
   await expect(page).toHaveURL(/#\/pay\?fund=deon$/);
-  await expect(page.getByRole("navigation", { name: "Fund" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Create the demo company/ }).click();
+  await page.getByLabel("Your supplier receives exactly").fill("12.34");
+  await page.getByRole("button", { name: "Pay 12.34 ctEUR" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Invoice paid" })).toContainText("12.34 ctEUR");
+  await funds.getByRole("link", { name: /dSOFR/ }).click();
+  await expect(page.getByRole("button", { name: /^Create the demo company/ })).toBeVisible();
+});
+
+test("four ways to cheat the vault are all refused by the network", async ({ page }) => {
+  const errors = pageErrors(page);
+  await page.goto("#/cheat");
+  await page.getByLabel("Your false price").fill("1.25");
+  await page.getByRole("button", { name: "Send this price" }).click();
+  // The true price passes with the same proof: only the lie is refused.
+  const verdicts = page.locator(".stage").getByRole("status");
+  await expect(verdicts).toContainText(/1\.\d{6}: accepted\. Chainlink wrote it for SAFO .* \d{3} of 512 validators/);
+  await expect(verdicts).toContainText("1.250000: refused.");
+  await expect(verdicts).toContainText("NotInState");
+
+  for (const [button, refusal] of [
+    ["Sell from a new account", "NotEligible"],
+    ["Pay it again", "InvoiceAlreadyPaid"],
+    ["Divert the payment", "txBadAuth"],
+  ] as const) {
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.locator(".trial").filter({ hasText: button })).toContainText(refusal);
+  }
+  await expect(page.locator(".error-box")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test("a notification covers neither the menu nor the main button", async ({ page }) => {
@@ -155,7 +188,7 @@ test("each fund has its own vault, and the choice stays in the address and in th
   const chosen = funds.locator("[aria-current=true]");
 
   await page.goto("");
-  await expect(chosen).toContainText("dEON");
+  await expect(chosen).toContainText("dSOFR");
   await expect(page.getByText("not affiliated with Spiko")).toBeVisible();
 
   await funds.getByRole("link", { name: /dOVN/ }).click();
@@ -222,10 +255,10 @@ test("the theme button changes the whole page at once, the liquid at rest includ
   expect(errors).toEqual([]);
 });
 
-for (const screen of ["home", "exit", "pay", "lp", "vault"]) {
+for (const screen of ["home", "exit", "pay", "lp", "vault", "cheat"]) {
   test(`the ${screen} screen fits a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`#/${screen === "home" ? "" : screen}?fund=deon`);
+    await page.goto(`#/${screen === "home" ? "" : screen}?fund=dsofr`);
     await expect(page.getByText("Testnet demo. Real vault, simulated fund")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

@@ -1,9 +1,10 @@
 import { Stage } from "../components/Stage.tsx";
 import { Amount, Part, Stat } from "../components/ui.tsx";
-import { DEON, type Fund } from "../funds.ts";
+import { type Fund, type SpikoFund } from "../funds.ts";
+import { explorer } from "../config.ts";
 import { formatAmount, formatBps, formatDuration } from "../lib/format.ts";
 import { useApp } from "../state/app.tsx";
-import { href } from "../state/route.ts";
+import { hasRoute, href } from "../state/route.ts";
 import { WhenNot } from "./WhenNot.tsx";
 
 const REDSTONE_URL = "https://www.redstone.finance/research/next-phase-rwa-stellar-2026/";
@@ -21,17 +22,19 @@ const VAULT_PIECE: Piece = {
   real: true,
 };
 
-const SPIKO_PIECES: Piece[] = [
+const spikoPieces = ({ model, nav, cash }: SpikoFund): Piece[] => [
   VAULT_PIECE,
   { part: "Adapter between the vault and Spiko's contracts", status: "Real contract on testnet", real: true },
   { part: "Pay from the fund: sale and payment in one signature", status: "Real contract on testnet", real: true },
+  nav === "proven"
+    ? { part: `NAV: ${model}'s official one, proven from Ethereum's signatures`, status: "Real contract on testnet, real data", real: true }
+    : { part: "NAV", status: `${model}'s official one, copied to testnet by our keeper, sometimes many hours late` },
   {
     part: "Fund token, permission manager, redemption contract",
-    status: "Bytecode eurSAFO runs on mainnet; our own fund, no assets",
+    status: `Bytecode ${model} runs on mainnet; our own fund, no assets`,
   },
-  { part: "NAV", status: "eurSAFO's official one, copied to testnet by our keeper, sometimes many hours late" },
   { part: "Issuer: approvals, burns and payments", status: "Simulated by our contract; T+1 compressed to 60 s" },
-  { part: "Stablecoin (ctEUR)", status: "Faucet token" },
+  { part: `Stablecoin (${cash})`, status: "Faucet token" },
 ];
 
 const SEP57_PIECES: Piece[] = [
@@ -70,7 +73,7 @@ function stepsOf(fund: Fund, fee: string | undefined): Step[] {
 }
 
 /** The opening for the fund that has "Pay from the fund": an invoice is what a company needs the cash for. */
-function PayFirst({ fee }: { fee?: string }) {
+function PayFirst({ fund, fee }: { fund: SpikoFund; fee?: string }) {
   return (
     <>
       <h1>
@@ -79,16 +82,22 @@ function PayFirst({ fee }: { fee?: string }) {
       </h1>
       <div className="say">
         <p>
-          Spillway buys just enough of your fund shares, for a {fee ? `${fee} ` : "small "}fee, and your supplier receives the exact
-          amount in the same transaction.
+          Spillway buys just enough of your fund shares, for a {fee ? `${fee} ` : "small "}fee, and your supplier receives the exact amount
+          in the same transaction.
         </p>
         <div className="actions">
-          <a className="btn" href={href("pay", DEON.key)}>
+          <a className="btn" href={href("pay", fund.key)}>
             Pay an invoice
           </a>
-          <a className="linkish" href={href("exit", DEON.key)}>
-            Or sell shares for cash
-          </a>
+          {hasRoute("cheat", fund) ? (
+            <a className="linkish" href={href("cheat", fund.key)}>
+              Or try to cheat the vault
+            </a>
+          ) : (
+            <a className="linkish" href={href("exit", fund.key)}>
+              Or sell shares for cash
+            </a>
+          )}
         </div>
       </div>
     </>
@@ -120,6 +129,11 @@ function SellFirst({ fund, fee }: { fund: Fund; fee?: string }) {
   );
 }
 
+function navLabel(fund: Fund): string {
+  if (fund.kind === "sep57") return "Fund NAV (simulated)";
+  return fund.nav === "proven" ? `${fund.model}'s official NAV, proven from Ethereum` : `${fund.model}'s official NAV, our last copy`;
+}
+
 export function HomeScreen() {
   const { fund, vault } = useApp();
   const v = vault.data;
@@ -139,10 +153,10 @@ export function HomeScreen() {
         captions={[
           { label: "In", value: "Your fund shares" },
           { label: gate, value: "The vault" },
-          { label: "Out", value: fund.kind === "spiko" ? "Euros, at once" : "Dollars, at once" },
+          { label: "Out", value: `${fund.currency}, at once` },
         ]}
       >
-        {fund.kind === "spiko" ? <PayFirst fee={fee} /> : <SellFirst fund={fund} fee={fee} />}
+        {fund.kind === "spiko" ? <PayFirst fund={fund} fee={fee} /> : <SellFirst fund={fund} fee={fee} />}
       </Stage>
 
       <ol className="steps">
@@ -171,15 +185,25 @@ export function HomeScreen() {
         <Stat label="Vault total assets (live)" value={<Amount value={v?.totalAssets} digits={0} />} sub={fund.cash} />
         <Stat label="Free liquidity for exits (live)" value={<Amount value={v?.freeLiquidity} digits={0} />} sub={fund.cash} />
         <Stat
-          label={fund.kind === "spiko" ? "eurSAFO's official NAV, our last copy" : "Fund NAV (simulated)"}
+          label={navLabel(fund)}
           value={v?.nav ? formatAmount(v.nav.price, 7, 6) : "–"}
-          sub={navAge !== undefined ? `${fund.kind === "spiko" ? "copied to testnet" : "published"} ${formatDuration(navAge)} ago` : `${fund.cash} per ${fund.share}`}
+          sub={
+            v?.proof ? (
+              <a href={explorer.slot(v.proof.slot)} target="_blank" rel="noreferrer">
+                signed by {v.proof.signers} of 512 validators ↗
+              </a>
+            ) : navAge !== undefined ? (
+              `${fund.kind === "spiko" ? "copied to testnet" : "published"} ${formatDuration(navAge)} ago`
+            ) : (
+              `${fund.cash} per ${fund.share}`
+            )
+          }
         />
       </div>
 
       <WhenNot />
       <Part title="What is real, what is simulated" note="No tokenized money-market fund exists on testnet, so parts of this one are ours.">
-        {(fund.kind === "spiko" ? SPIKO_PIECES : SEP57_PIECES).map(({ part, status, real }) => (
+        {(fund.kind === "spiko" ? spikoPieces(fund) : SEP57_PIECES).map(({ part, status, real }) => (
           <div className="row" key={status + part}>
             <span>{part}</span>
             <span className={real ? "good" : "mut"}>{status}</span>

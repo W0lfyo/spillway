@@ -7,10 +7,10 @@
  * storage of Chainlink's price feed, and sends them. The contract
  * (`proven-nav`) checks everything itself.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { freshActor } from "./lib/accounts.ts";
 import { say } from "./lib/demo.ts";
 import { requireDeployment } from "./lib/deployment.ts";
-import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
 import { explorer } from "./lib/network.ts";
 import { bringPrice, SAFO_FEED } from "./lib/proven-nav.ts";

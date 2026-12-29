@@ -19,6 +19,7 @@
  *
  * Pass `--markdown` to also print the transactions as a Markdown table.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { Asset, Operation } from "@stellar/stellar-sdk";
 import { freshActor } from "./lib/accounts.ts";
 import { CLASSIC_CONTRACTS } from "./lib/artifacts.ts";
@@ -31,7 +32,6 @@ import {
   trustlineBalance,
 } from "./lib/classic.ts";
 import { say, summary, waitUntil } from "./lib/demo.ts";
-import { errorText } from "./lib/errors.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
 import { DEFAULT_FUND_APY_BPS, DEFAULT_GATE_BPS, DEFAULT_VAULT_PARAMS, ensureWasm, fundAsset, ONE } from "./lib/stack.ts";
 import { expectRefusal, Journal, send, sendClassic, sendRefused } from "./lib/tx.ts";

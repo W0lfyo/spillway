@@ -12,6 +12,7 @@
  *
  * Usage: npm run demand [-- --json <file>]
  */
+import { errorText } from "@spillway/contracts/patience";
 import { writeFileSync } from "node:fs";
 import { Keypair, Networks, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { type AssembledTransaction, Client as ContractClient } from "@stellar/stellar-sdk/contract";
@@ -31,7 +32,6 @@ import {
   type ShareMove,
 } from "./lib/demand.ts";
 import { say } from "./lib/demo.ts";
-import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
 import { DEFAULT_VAULT_PARAMS } from "./lib/stack.ts";
 import {

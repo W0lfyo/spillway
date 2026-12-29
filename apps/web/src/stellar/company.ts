@@ -7,6 +7,7 @@
 import { fundPay, spillwayVault } from "@spillway/contracts";
 import { invoiceReference } from "@spillway/contracts/invoice";
 import { Asset, Keypair } from "@stellar/stellar-sdk";
+import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import type { SpikoFund } from "../funds.ts";
 import { ContractError } from "../lib/errors.ts";
 import { clientOptions, contracts, issuerOf, reader, xlmOf } from "./clients.ts";
@@ -43,12 +44,13 @@ export interface Invoice {
   number: string;
 }
 
-const STORAGE_KEY = "spillway:testnet:demo-company";
+/** One company per fund. The dEON key names no fund: it is older than the dollar fund. */
+const storageKey = ({ key }: SpikoFund): string => `spillway:testnet:demo-company${key === "deon" ? "" : `:${key}`}`;
 
-/** The demo company kept in this browser, if any. Its keys are testnet keys with no value. */
-export function loadCompany(): Company | undefined {
+/** The demo company of `fund` kept in this browser, if any. Its keys are testnet keys with no value. */
+export function loadCompany(fund: SpikoFund): Company | undefined {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Record<keyof Company, string> | null;
+    const saved = JSON.parse(localStorage.getItem(storageKey(fund)) ?? "null") as Record<keyof Company, string> | null;
     if (!saved) return undefined;
     return {
       company: Keypair.fromSecret(saved.company),
@@ -56,13 +58,13 @@ export function loadCompany(): Company | undefined {
       supplier: Keypair.fromSecret(saved.supplier),
     };
   } catch {
-    forgetCompany();
+    forgetCompany(fund);
     return undefined;
   }
 }
 
-export function forgetCompany(): void {
-  localStorage.removeItem(STORAGE_KEY);
+export function forgetCompany(fund: SpikoFund): void {
+  localStorage.removeItem(storageKey(fund));
 }
 
 /**
@@ -77,7 +79,7 @@ export async function createCompany(fund: SpikoFund): Promise<Company> {
   const asCompany = contracts(fund, signerOf(company));
   await againIfFailed(async () => sendSponsored(await issuerOf(asCompany, "spiko").join(company.publicKey()), platform));
   localStorage.setItem(
-    STORAGE_KEY,
+    storageKey(fund),
     JSON.stringify({ company: company.secret(), platform: platform.secret(), supplier: supplier.secret() }),
   );
   return parties;
@@ -104,25 +106,26 @@ export function quotePayment(fund: SpikoFund, amount: bigint): Promise<fundPay.P
 
 /** The company pays an invoice with one signature; its platform pays the network fee. */
 export function payInvoice(fund: SpikoFund, { company, platform }: Company, invoice: Invoice): Promise<SponsoredSent<bigint>> {
-  const pay = async () => {
-    const tx = await payClient(fund, company).pay({
-      payer: company.publicKey(),
-      to: invoice.to,
-      amount: invoice.amount,
-      max_shares: invoice.maxShares,
-      reference: invoiceReference(invoice.to, invoice.number),
-    });
-    return sendSponsored(tx, platform);
-  };
-  return named(againIfFailed(pay));
+  return named(againIfFailed(async () => sendSponsored(await payment(fund, company, invoice), platform)));
 }
 
-function payClient(fund: SpikoFund, payer?: Keypair): fundPay.Client {
+/** The payment of `invoice`, simulated and not signed yet. */
+export function payment(fund: SpikoFund, company: Keypair, invoice: Invoice): Promise<AssembledTransaction<bigint>> {
+  return payClient(fund, company).pay({
+    payer: company.publicKey(),
+    to: invoice.to,
+    amount: invoice.amount,
+    max_shares: invoice.maxShares,
+    reference: invoiceReference(invoice.to, invoice.number),
+  });
+}
+
+export function payClient(fund: SpikoFund, payer?: Keypair): fundPay.Client {
   return new fundPay.Client(clientOptions(fund.ids.pay, payer && signerOf(payer)));
 }
 
 /** `fund-pay` passes the vault's errors on with the vault's codes, which its own client cannot name. */
-async function named<T>(call: Promise<T>): Promise<T> {
+export async function named<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {

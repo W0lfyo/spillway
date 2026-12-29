@@ -20,7 +20,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: "list",
   outputDir: "../node_modules/.cache/playwright",
-  use: { baseURL: url, trace: "retain-on-failure" },
+  use: { baseURL: url, trace: "retain-on-failure", actionTimeout: 60_000 },
   projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
   ...(url === LOCAL_URL && {
     webServer: {

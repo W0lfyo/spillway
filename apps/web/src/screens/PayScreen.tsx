@@ -2,7 +2,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Stage } from "../components/Stage.tsx";
 import { Amount, AmountBlank, AmountNote, Blank, Part, TxLink } from "../components/ui.tsx";
 import { explorer } from "../config.ts";
-import { cashText, DEON, sharesText, valueAtNav } from "../funds.ts";
+import { cashText, type Fund, sharesText, type SpikoFund, valueAtNav } from "../funds.ts";
+import { dayInWords, issuerPaysOn } from "../lib/calendar.ts";
 import { explainError } from "../lib/errors.ts";
 import { formatAmount, formatBps, formatDuration, parseAmount, shortAddress, toInputValue } from "../lib/format.ts";
 import { demoInvoiceNumber, isPayable, paymentProblem } from "../lib/invoice.ts";
@@ -10,15 +11,16 @@ import type { Phase } from "../liquid/scene.ts";
 import { useApp } from "../state/app.tsx";
 import { type CompanyDemo, type Receipt, useCompany } from "../state/useCompany.ts";
 import { usePaymentQuote } from "../state/useQuote.ts";
+import type { VaultState } from "../stellar/reads.ts";
 import { WhenNot } from "./WhenNot.tsx";
 
 /** A payment costs a fraction of an XLM, unless testnet stores more than its target size: storage is then hundreds of times dearer. */
 const HIGH_FEE = 10_000_000n;
 
 /** An amount with every decimal it has, two at least: what the supplier receives is never rounded on screen. */
-function exactCash(amount: bigint): string {
+function exactCash(fund: Fund, amount: bigint): string {
   const decimals = toInputValue(amount).split(".")[1]?.length ?? 0;
-  return cashText(DEON, amount, Math.max(2, decimals));
+  return cashText(fund, amount, Math.max(2, decimals));
 }
 
 function phaseOf({ accounts, busy, receipt }: CompanyDemo): Phase {
@@ -29,9 +31,15 @@ function phaseOf({ accounts, busy, receipt }: CompanyDemo): Phase {
 
 /** Pays a supplier an exact amount out of fund shares, as a company whose payment platform pays the network fees. */
 export function PayScreen() {
+  const { fund } = useApp();
+  // The address of this page always names a fund that has payments.
+  return fund.kind === "spiko" ? <PayFrom fund={fund} /> : null;
+}
+
+function PayFrom({ fund }: { fund: SpikoFund }) {
   const { refresh, vault } = useApp();
   // A payment changes the vault too.
-  const demo = useCompany(DEON, refresh);
+  const demo = useCompany(fund, refresh);
   const [invoiceNumber, setInvoiceNumber] = useState(() => demoInvoiceNumber(new Date()));
   const [text, setText] = useState("500.00");
   // Undefined until the visitor types one: the demo supplier is then paid.
@@ -54,16 +62,16 @@ export function PayScreen() {
         route="pay"
         phase={phase}
         captions={[
-          { label: "Your company", value: sharesText(DEON, state?.shares) },
-          { label: "Vault, ready to pay out", value: cashText(DEON, vault.data?.freeLiquidity) },
-          { label: "Supplier", value: cashText(DEON, state?.supplierCash) },
+          { label: "Your company", value: sharesText(fund, state?.shares) },
+          { label: "Vault, ready to pay out", value: cashText(fund, vault.data?.freeLiquidity) },
+          { label: "Supplier", value: cashText(fund, state?.supplierCash) },
         ]}
       >
         <div>
           <h1 className="unseen">Pay an invoice from your fund</h1>
           <div className="sentence">
             <div>
-              {verb} <AmountBlank label="Your supplier receives exactly" text={text} onText={setText} readOnly={written} /> {DEON.cash}
+              {verb} <AmountBlank label="Your supplier receives exactly" text={text} onText={setText} readOnly={written} /> {fund.cash}
             </div>
             <div>
               to{" "}
@@ -81,31 +89,31 @@ export function PayScreen() {
               for <Blank label="Invoice number" value={invoiceNumber} onChange={setInvoiceNumber} readOnly={written} />
             </div>
           </div>
-          <AmountNote text={text} token={DEON.cash}>
+          <AmountNote text={text} token={fund.cash}>
             {supplier !== "" && !isPayable(supplier.trim()) && <span className="bad">Not a Stellar address. </span>}
-            {state && nav && !written && `Your fund shares are worth ${cashText(DEON, valueAtNav(DEON, state.shares, nav.price))}`}
+            {state && nav && !written && `Your fund shares are worth ${cashText(fund, valueAtNav(fund, state.shares, nav.price))}`}
           </AmountNote>
         </div>
         {receipt ? (
-          <PaidInvoice demo={demo} receipt={receipt} onNew={startAgain} />
+          <PaidInvoice fund={fund} demo={demo} receipt={receipt} onNew={startAgain} />
         ) : (
-          <Order demo={demo} amount={parseAmount(text)} supplier={supplier.trim()} invoiceNumber={invoiceNumber} />
+          <Order fund={fund} demo={demo} amount={parseAmount(text)} supplier={supplier.trim()} invoiceNumber={invoiceNumber} />
         )}
       </Stage>
-      <Parties demo={demo} />
+      <Parties fund={fund} demo={demo} />
       <Part title="How a payment works">
         <div className="points">
           <p>
-            <b>The yield runs until you pay.</b> One transaction sells just enough {DEON.share} to the vault and sends your supplier the exact
-            amount. Both go through together, or nothing happens.
+            <b>The yield runs until you pay.</b> One transaction sells just enough {fund.share} to the vault and sends your supplier the
+            exact amount. Both go through together, or nothing happens.
           </p>
           <p>
-            <b>The supplier needs no approval from the fund,</b> only a trustline for {DEON.cash}: the setting that lets a Stellar account hold a
-            token.
+            <b>The supplier needs no approval from the fund,</b> only a trustline for {fund.cash}: the setting that lets a Stellar account
+            hold a token.
           </p>
           <p>
-            <b>An invoice can be paid only once</b> to the same supplier address. The chain gets a fingerprint (SHA-256) of that address and the
-            invoice number. The same invoice sent with another address counts as a new one, so check the address.
+            <b>An invoice can be paid only once</b> to the same supplier address. The chain gets a fingerprint (SHA-256) of that address and
+            the invoice number. The same invoice sent with another address counts as a new one, so check the address.
           </p>
         </div>
       </Part>
@@ -115,6 +123,7 @@ export function PayScreen() {
 }
 
 interface OrderProps {
+  fund: SpikoFund;
   demo: CompanyDemo;
   amount?: bigint;
   supplier: string;
@@ -122,13 +131,13 @@ interface OrderProps {
 }
 
 /** The one button of the page before the payment, and what the payment costs. */
-function Order({ demo, amount, supplier, invoiceNumber }: OrderProps) {
+function Order({ fund, demo, amount, supplier, invoiceNumber }: OrderProps) {
   const { vault } = useApp();
   const { accounts, state, busy } = demo;
   const nav = vault.data?.nav;
   const feeBps = vault.data?.params?.fee_bps;
-  const { quote, error: quoteError, loading } = usePaymentQuote(DEON, amount, nav?.timestamp);
-  const problem = paymentProblem(DEON, { quote, balance: state?.shares, capacity: state?.capacity });
+  const { quote, error: quoteError, loading } = usePaymentQuote(fund, amount, nav?.timestamp);
+  const problem = paymentProblem(fund, { quote, balance: state?.shares, capacity: state?.capacity });
   const canPay =
     state !== undefined &&
     busy === undefined &&
@@ -146,10 +155,15 @@ function Order({ demo, amount, supplier, invoiceNumber }: OrderProps) {
     <div className="next">
       {accounts ? (
         <button className="btn full" disabled={!canPay} aria-busy={busy === "paying" || undefined} onClick={() => void pay()}>
-          {busy === "paying" ? "Waiting for the network" : `Pay ${amount === undefined ? "" : exactCash(amount)}`}
+          {busy === "paying" ? "Waiting for the network" : `Pay ${amount === undefined ? "" : exactCash(fund, amount)}`}
         </button>
       ) : (
-        <button className="btn full" disabled={busy !== undefined} aria-busy={busy === "creating" || undefined} onClick={() => void demo.create()}>
+        <button
+          className="btn full"
+          disabled={busy !== undefined}
+          aria-busy={busy === "creating" || undefined}
+          onClick={() => void demo.create()}
+        >
           {busy === "creating" ? "Creating the accounts" : "Create the demo company (2 transactions)"}
         </button>
       )}
@@ -165,7 +179,7 @@ function Order({ demo, amount, supplier, invoiceNumber }: OrderProps) {
           )
         ) : (
           <>
-            Three throwaway testnet accounts in this browser: a company with 10,000 {DEON.share} and 0 XLM, its payment platform, and a
+            Three throwaway testnet accounts in this browser: a company with 10,000 {fund.share} and 0 XLM, its payment platform, and a
             supplier. No wallet needed.
           </>
         )}
@@ -173,26 +187,47 @@ function Order({ demo, amount, supplier, invoiceNumber }: OrderProps) {
       <div className="quote">
         <div className="row">
           <span className="mut">Shares sold</span>
-          <span>{quote ? `${sharesText(DEON, quote.shares, 5)} at NAV ${formatAmount(quote.nav, 7, 7)}` : loading ? "…" : "–"}</span>
+          <span>{quote ? `${sharesText(fund, quote.shares, 5)} at NAV ${formatAmount(quote.nav, 7, 7)}` : loading ? "…" : "–"}</span>
         </div>
         <div className="row">
           <span className="mut">That NAV</span>
-          <span>{nav && vault.data ? `the official one, our copy, ${formatDuration(vault.data.now - nav.timestamp)} old` : "–"}</span>
+          <span>{nav && vault.data ? <NavSource fund={fund} vault={vault.data} age={vault.data.now - nav.timestamp} /> : "–"}</span>
         </div>
         <div className="row">
           <span className="mut">Vault fee ({feeBps === undefined ? "–" : formatBps(feeBps)})</span>
-          <span>{quote ? cashText(DEON, quote.fee) : "–"}</span>
+          <span>{quote ? cashText(fund, quote.fee) : "–"}</span>
         </div>
         <div className="row">
           <span className="mut">Network fee</span>
           <span>0 XLM for you, paid by your platform</span>
+        </div>
+        <div className="row">
+          <span className="mut">Asking the fund instead</span>
+          <span>{dayInWords(issuerPaysOn(new Date()))} at the earliest</span>
         </div>
       </div>
     </div>
   );
 }
 
-function PaidInvoice({ demo, receipt, onNew }: { demo: CompanyDemo; receipt: Receipt; onNew: () => void }) {
+/** Where the price on screen comes from, in a few words. */
+function NavSource({ fund, vault: { proof }, age }: { fund: SpikoFund; vault: VaultState; age: number }) {
+  if (fund.nav === "copied") return <>the official one, our copy, {formatDuration(age)} old</>;
+  return (
+    <>
+      {fund.model}'s, {formatDuration(age)} old,{" "}
+      {proof ? (
+        <a href={explorer.slot(proof.slot)} target="_blank" rel="noreferrer">
+          signed by {proof.signers} Ethereum validators ↗
+        </a>
+      ) : (
+        "proven from Ethereum"
+      )}
+    </>
+  );
+}
+
+function PaidInvoice({ fund, demo, receipt, onNew }: { fund: SpikoFund; demo: CompanyDemo; receipt: Receipt; onNew: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   // The button the visitor pressed is gone: the result takes its place on screen and in the keyboard's path.
   useEffect(() => {
@@ -203,12 +238,12 @@ function PaidInvoice({ demo, receipt, onNew }: { demo: CompanyDemo; receipt: Rec
     <div className="next receipt" role="status" ref={card} tabIndex={-1}>
       <h2>Invoice paid</h2>
       <p>
-        The supplier received exactly <b>{exactCash(receipt.amount)}</b>.
+        The supplier received exactly <b>{exactCash(fund, receipt.amount)}</b>.
       </p>
       <div className="quote">
         <div className="row">
           <span className="mut">Shares sold by the company</span>
-          <span>{sharesText(DEON, receipt.shares, 5)}</span>
+          <span>{sharesText(fund, receipt.shares, 5)}</span>
         </div>
         <div className="row">
           <span className="mut">Network fee, paid by the platform</span>
@@ -238,7 +273,7 @@ function PaidInvoice({ demo, receipt, onNew }: { demo: CompanyDemo; receipt: Rec
   );
 }
 
-function Parties({ demo }: { demo: CompanyDemo }) {
+function Parties({ fund, demo }: { fund: SpikoFund; demo: CompanyDemo }) {
   const { vault } = useApp();
   const { accounts, state } = demo;
   return (
@@ -259,12 +294,12 @@ function Parties({ demo }: { demo: CompanyDemo }) {
       }
     >
       <Party name="Your company" address={accounts?.company} role="Holds the fund, signs once">
-        {sharesText(DEON, state?.shares)}
+        {sharesText(fund, state?.shares)}
         <br />
         <span className="mut">{state ? `${formatAmount(state.companyXlm, 7, 0)} XLM` : "–"}</span>
       </Party>
       <Party name="Spillway vault" role="Buys the shares, checks approval, NAV and caps">
-        {cashText(DEON, vault.data?.freeLiquidity)}
+        {cashText(fund, vault.data?.freeLiquidity)}
         <br />
         <span className="mut">free for exits</span>
       </Party>
@@ -272,7 +307,7 @@ function Parties({ demo }: { demo: CompanyDemo }) {
         <Amount value={state?.platformXlm} digits={0} /> XLM
       </Party>
       <Party name="Supplier" address={accounts?.supplier} role="Receives the exact amount">
-        <span className={state && state.supplierCash > 0n ? "good" : undefined}>{cashText(DEON, state?.supplierCash)}</span>
+        <span className={state && state.supplierCash > 0n ? "good" : undefined}>{cashText(fund, state?.supplierCash)}</span>
       </Party>
     </Part>
   );

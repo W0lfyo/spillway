@@ -3,6 +3,7 @@ import { GuardsCard } from "../components/GuardsCard.tsx";
 import { Stage } from "../components/Stage.tsx";
 import { AmountBlank, AmountNote, Balance, Connect, Part, RecentTxs } from "../components/ui.tsx";
 import { cashText, sharesText } from "../funds.ts";
+import { dayInWords, issuerPaysOn } from "../lib/calendar.ts";
 import { explainError } from "../lib/errors.ts";
 import { exitProblem, minimumPayout, suggestedSale } from "../lib/exit.ts";
 import { formatAmount, formatBps, formatDuration, parseAmount, shortAddress, toInputValue } from "../lib/format.ts";
@@ -157,7 +158,9 @@ export function ExitScreen() {
               </div>
               <div className="row">
                 <span className="mut">Waiting for the issuer instead</span>
-                <span>T+1 business day, {formatDuration(fund.settlementDelay)} on this testnet</span>
+                <span>
+                  {dayInWords(issuerPaysOn(new Date()))} at the earliest, {formatDuration(fund.settlementDelay)} on this testnet
+                </span>
               </div>
             </div>
           </div>

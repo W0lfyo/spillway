@@ -28,6 +28,7 @@
  *
  * Usage: npm run keeper [-- --force-nav]
  */
+import { errorText } from "@spillway/contracts/patience";
 import { mockOperator, navOracle } from "@spillway/contracts";
 import { Err } from "@stellar/stellar-sdk/contract";
 import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
@@ -35,7 +36,6 @@ import { connectClassic, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";
 import { say, waitUntil } from "./lib/demo.ts";
 import { type DeploymentRecord, requireDeployment } from "./lib/deployment.ts";
 import { DOLLAR_FUND } from "./lib/dollar-stack.ts";
-import { errorText } from "./lib/errors.ts";
 import { amount, heading } from "./lib/format.ts";
 import { adapterStep, isNewNav, orDoneByOthers, redemptionStep, submissionStep, waitForMaturity } from "./lib/keeper-plan.ts";
 import { KEEPER_KEY, loadKeypair } from "./lib/keys.ts";

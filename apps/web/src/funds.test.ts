@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { cashText, DEON, DOVN, FUNDS, sharesText, valueAtNav } from "./funds.ts";
+import { cashText, DEON, DOVN, DSOFR, FUNDS, sharesText, valueAtNav } from "./funds.ts";
 import { href, parseHash } from "./state/route.ts";
 
 describe("funds", () => {
-  it("shows the fund on eurSAFO's code first", () => {
-    expect(FUNDS[0]).toBe(DEON);
+  it("shows the fund with a proven price first", () => {
+    expect(FUNDS[0]).toBe(DSOFR);
+    expect(FUNDS.map((fund) => fund.kind === "spiko" && fund.nav)).toEqual(["proven", "copied", false]);
   });
-  it("gives every fund contracts of its own", () => {
+  it("gives every fund contracts of its own, but for the two contracts Spiko's funds share", () => {
     const ids = FUNDS.flatMap((fund) => fund.contracts.map(({ id }) => id));
-    expect(new Set(ids).size).toBe(ids.length);
+    const shared = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+    const names = shared.map((id) => DSOFR.contracts.find((contract) => contract.id === id)?.name);
+    expect(names.sort()).toEqual(["Permission manager, Spiko's bytecode", "Redemption contract, Spiko's bytecode"]);
     for (const fund of FUNDS) expect(fund.contracts.map(({ id }) => id)).toContain(fund.ids.vault);
   });
   it("values and writes amounts in each fund's decimals", () => {
@@ -25,8 +28,14 @@ describe("the address", () => {
     for (const fund of FUNDS) expect(parseHash(href("vault", fund.key))).toEqual({ route: "vault", fund: fund.key });
     expect(parseHash(href("home", "dovn"))).toEqual({ route: "home", fund: "dovn" });
   });
-  it("pays from dEON whatever the link says: the other fund has no payment contract", () => {
-    for (const hash of ["#/pay", "#/pay?fund=dovn"]) expect(parseHash(hash)).toEqual({ route: "pay", fund: "deon" });
+  it("pays from a fund that has a payment contract, whatever the link says", () => {
+    for (const fund of ["dsofr", "deon"] as const) expect(parseHash(href("pay", fund))).toEqual({ route: "pay", fund });
+    expect(parseHash("#/pay?fund=dovn")).toEqual({ route: "pay", fund: "dsofr" });
+  });
+  it("opens the attacks on the fund with a proven price only", () => {
+    for (const hash of ["#/cheat?fund=dsofr", "#/cheat?fund=deon", "#/cheat?fund=dovn"]) {
+      expect(parseHash(hash)).toEqual({ route: "cheat", fund: "dsofr" });
+    }
   });
   it("accepts links without a fund, and unknown ones", () => {
     expect(parseHash("#/exit")).toEqual({ route: "exit", fund: undefined });

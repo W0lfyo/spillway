@@ -36,7 +36,7 @@ describe("valueOf", () => {
   });
   it("gives the visitor the app's sentence, not the contract's", () => {
     const error = errorOf(refused("The payer has already paid an invoice with this reference."));
-    expect(explainError(error)).toMatch(/this invoice is already paid\. Nothing was sold/);
+    expect(explainError(error)).toMatch(/This invoice is already paid, so the contract refused\. Nothing was sold/);
   });
   it("still says that a contract refused when the error has no documentation", () => {
     expect(explainError(errorOf(refused("")))).toBe("The contract refused the call (not allowed).");

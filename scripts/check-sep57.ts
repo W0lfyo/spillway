@@ -20,11 +20,11 @@
  *
  * Pass `--markdown` to also print the transactions as a Markdown table.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { Account, MuxedAccount } from "@stellar/stellar-sdk";
 import { freshActor } from "./lib/accounts.ts";
 import { CONTRACTS } from "./lib/artifacts.ts";
 import { nextLedger, say, summary, waitUntil } from "./lib/demo.ts";
-import { errorText } from "./lib/errors.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
 import {
   connect,

@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { Header } from "./components/Header.tsx";
 import { Toasts } from "./components/ui.tsx";
 import { REPO_URL } from "./config.ts";
+import { CheatScreen } from "./screens/CheatScreen.tsx";
 import { ExitScreen } from "./screens/ExitScreen.tsx";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { LiquidityScreen } from "./screens/LiquidityScreen.tsx";
@@ -23,6 +24,7 @@ export function App() {
           {route === "pay" && <PayScreen />}
           {route === "lp" && <LiquidityScreen />}
           {route === "vault" && <VaultScreen />}
+          {route === "cheat" && <CheatScreen />}
         </Fragment>
       </main>
       <footer className="bottom">

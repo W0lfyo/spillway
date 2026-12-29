@@ -3,6 +3,7 @@
  * bringing it a new price. Neither needs a right: the proof is what counts.
  * See `docs/decisions/0013-proven-nav.md`.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { provenNav } from "@spillway/contracts";
 import {
   committeeAt,
@@ -18,7 +19,6 @@ import {
 } from "@spillway/contracts/ethereum";
 import type { Actor } from "./accounts.ts";
 import { PROVEN_NAV_CONTRACT } from "./artifacts.ts";
-import { errorText } from "./errors.ts";
 import { orDoneByOthers } from "./keeper-plan.ts";
 import { deployContract } from "./stack.ts";
 import { type Journal, send } from "./tx.ts";

@@ -67,7 +67,7 @@ button:disabled { cursor: not-allowed; }
 
 /* The header lies over the picture of the first screen. */
 header.top { position: relative; z-index: 5; display: flex; align-items: center; gap: 12px 26px; padding: 18px var(--pad); min-height: 74px; }
-.logo { flex: 1; font-size: 22px; font-weight: 650; letter-spacing: -.035em; }
+.logo { flex: 1; white-space: nowrap; font-size: 22px; font-weight: 650; letter-spacing: -.035em; }
 .logo i { display: inline-block; font-style: normal; transform: translateY(-.15em); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
 .logo:hover i { transform: translateY(-.3em); }
 .tabs { display: flex; gap: 26px; }
@@ -144,7 +144,7 @@ h3 { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
 .fund-line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 32px; padding-block: 10px 16px; font-size: 14px; color: var(--mut); }
 .notice summary { cursor: pointer; }
 .notice p { max-width: 90ch; margin-top: 8px; }
-.funds { display: flex; gap: 20px; white-space: nowrap; }
+.funds { display: flex; flex-wrap: wrap; gap: 6px 20px; white-space: nowrap; }
 .funds a { padding: 4px 0 3px; border-bottom: 1.5px solid transparent; }
 .funds a[aria-current] { color: var(--ink); border-color: currentColor; }
 .funds a:hover { color: var(--ink); }
@@ -196,6 +196,8 @@ h2 { font-size: clamp(26px, 2.4vw, 36px); font-weight: 600; letter-spacing: -.04
 .check { display: flex; gap: 14px; align-items: baseline; padding: 9px 0; }
 .dot { flex: none; width: 1.2em; text-align: center; font-weight: 700; color: var(--good); }
 .dot.w { color: var(--warn); } .dot.b { color: var(--bad); } .dot.m { color: var(--mut); }
+.trial { display: grid; gap: 14px; justify-items: start; margin-top: 22px; }
+.trial [role="status"]:empty { display: none; }
 .party { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .party:first-child { padding-top: 0; }
 .party b { display: block; font-weight: 600; }
@@ -244,7 +246,7 @@ footer.bottom { display: flex; justify-content: space-between; flex-wrap: wrap; 
   body { font-size: 16px; }
   header.top { gap: 10px 14px; padding-block: 12px; min-height: 60px; flex-wrap: wrap; }
   .logo { font-size: 20px; }
-  .tabs { gap: 15px; }
+  .tabs { gap: 13px; font-size: 15px; }
   .net { display: none; }
   .theme { margin-right: -8px; }
   .account { order: 9; flex: 1 1 100%; }

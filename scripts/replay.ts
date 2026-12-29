@@ -11,11 +11,11 @@
  *
  * Usage: npm run replay [-- <file written by npm run demand -- --json>]
  */
+import { errorText } from "@spillway/contracts/patience";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "./lib/artifacts.ts";
 import { say } from "./lib/demo.ts";
-import { errorText } from "./lib/errors.ts";
 import { heading } from "./lib/format.ts";
 import { heldInFund, type OrderDay, replay } from "./lib/replay.ts";
 import { EURSAFO_YIELD } from "./lib/spiko.ts";

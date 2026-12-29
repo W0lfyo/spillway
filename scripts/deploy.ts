@@ -37,8 +37,8 @@
  *
  * Usage: npm run deploy
  */
+import { errorText } from "@spillway/contracts/patience";
 import type { spillwayVault } from "@spillway/contracts";
-import { errorText } from "./lib/errors.ts";
 import { type Actor, actorFromKeypair } from "./lib/accounts.ts";
 import { CLASSIC_CONTRACTS, CONTRACTS, DOLLAR_CONTRACTS, OPERATOR_CONTRACT, PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
 import { deployClassicStack, FUND_CODE, STABLECOIN_CODE } from "./lib/classic.ts";

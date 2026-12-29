@@ -26,6 +26,7 @@
  * Markdown table. `npm run check:sep57` and `npm run check:classic` run the
  * same vault contract against the two other kinds of fund share.
  */
+import { errorText } from "@spillway/contracts/patience";
 import { fundPay, spillwayVault } from "@spillway/contracts";
 import { invoiceReference } from "@spillway/contracts/invoice";
 import { Keypair } from "@stellar/stellar-sdk";
@@ -34,7 +35,6 @@ import { PAY_CONTRACT, SPIKO_CONTRACTS } from "./lib/artifacts.ts";
 import { assetOf } from "./lib/classic.ts";
 import { say, summary, waitUntil } from "./lib/demo.ts";
 import { withTimeout } from "./lib/network.ts";
-import { errorText } from "./lib/errors.ts";
 import { amount, heading, SPLP_DECIMALS } from "./lib/format.ts";
 import { deployPay } from "./lib/pay.ts";
 import { openSponsoredAccounts, sendSponsored, xlmBalance } from "./lib/sponsor.ts";
@@ -47,7 +47,7 @@ import {
   deploySpikoStack,
   ensureSpikoBytecode,
   EURO_FUND,
-  mainnetWasmHash,
+  runningWasmHash,
   readOfficialNavs,
   ROLE,
   SHARE,
@@ -75,7 +75,7 @@ const euros = (value: bigint, minFraction = 2) => `${amount(value, minFraction)}
 /** Compares the bytecode the demo deploys with the one eurSAFO runs on mainnet at this moment. */
 async function compareWithMainnet(): Promise<void> {
   for (const { label, hash, mainnet } of Object.values(SPIKO_BYTECODE)) {
-    const running = await withTimeout(mainnetWasmHash(mainnet), 10_000).catch(() => undefined);
+    const running = await withTimeout(runningWasmHash(mainnet), 10_000).catch(() => undefined);
     const verdict =
       running === undefined ? "mainnet could not be read" : running === hash ? "same on mainnet now" : `mainnet now runs ${running.slice(0, 12)}…`;
     say(`  ${label.padEnd(19)} ${hash.slice(0, 12)}…  ${verdict}`);
