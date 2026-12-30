@@ -19,6 +19,8 @@
 
 Or [try to cheat the vault](https://w0lfyo.github.io/spillway/#/cheat): four attacks, each refused by the live contracts or the network while you watch. Three are simulated on the live state, the last is really sent.
 
+**[Watch the video](https://youtu.be/9A6RDKHTqWg)** (1 min 54, in English with captions): a false price refused, a payment in real time, and what is still simulated.
+
 <a href="https://w0lfyo.github.io/spillway/#/pay">
   <picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/readme/paid-dark.webp">
@@ -48,7 +50,7 @@ npm run judge
 npm run demo
 ```
 
-The public vault buys at most 500,000 ctUSD of shares a day, from all visitors together. The demo has a vault of its own. There is also a [video](https://youtu.be/8JY78-kge-c) (2 min 49) of the first version, in euros and at a 0.20% fee.
+The public vault buys at most 500,000 ctUSD of shares a day, from all visitors together. The demo has a vault of its own.
 
 ## How it works
 
