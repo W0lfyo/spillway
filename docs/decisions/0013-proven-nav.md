@@ -23,7 +23,7 @@ It then serves the price through SEP-40, like any other feed. The vault's code d
 
 - **No admin, no publisher, no upgrade.** The fund, the feed's address and the hashes of the code behind it are fixed when the contract is created.
 - **Two committees are kept,** the one in office and the next. Older validators' keys stop counting.
-- **The block must be recent.** A price is read only from a block less than 27 hours old, the time a committee is in office, and older than the block the validators signed. So the keys of validators who left longer ago cannot sign a price, even when nobody brought the committees that came after them.
+- **The block must be recent.** A price is read only from a block less than 27 hours old, the time a committee is in office, and older than the block the validators signed. So validators who left office longer ago cannot sign a price directly.
 - **The code of the feed is checked, not only its address.** The proof reads raw storage, whose meaning depends on the code. If Chainlink changes the aggregator for another program, the contract stops accepting prices instead of misreading them.
 - **Every number comes from the caller,** so every length is checked, and each part of the proof has its own error. The caller also gives one coordinate of each absent validator's key, which would cost more to compute than to check.
 - **Cost, measured on testnet:** 58 million instructions of the 400 million a transaction may use, 37.3 KB ([`c2c5e251…`](https://stellar.expert/explorer/testnet/tx/c2c5e251eb82720bd4918a0cb44424ccab5ff84b3809c405b0560dc9152810cf)). Its keys travel compressed, which halves the size.
@@ -35,6 +35,7 @@ It proves that Chainlink's contract held this price in a block Ethereum's valida
 
 - **342 of 512 validators.** They would lose no stake for a false signature of this kind. Forging a price takes their keys, not one publisher's.
 - **Whoever creates the contract picks the first committee.** We compare the answers of two independent servers, and anyone can compare the contract's `committees()` with an Ethereum node.
+- **Somebody has to bring the committees.** The contract follows them one by one, and it cannot tell that the last one it knows has left office. If nobody calls it for a long time, 342 of those 512 validators could still name a false successor, go forward from there to today, then sign a false price. Our keeper brings the new committee when it brings the price; `npm run prove` does it from any account. We could have made the feed stop for good after some days without news: we did not, because nobody could then start the vault again after a mere outage.
 - **Somebody has to bring the price.** Our keeper does, any account can (`npm run prove`). Until then the vault uses the previous one: a holder who knows that today's NAV fell could sell at yesterday's. The vault's guards bound it, as for any feed.
 
 ### It goes through Ethereum's next upgrade, and stops at a later one

@@ -17,7 +17,7 @@
 
 <a href="https://w0lfyo.github.io/spillway/#/pay"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-try-dark.png"><img src="docs/readme/button-try-light.png" height="48" alt="Try it in your browser"></picture></a>&nbsp;&nbsp;<a href="#check-it-yourself"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-run-dark.png"><img src="docs/readme/button-run-light.png" height="48" alt="Run it with one command"></picture></a>
 
-Or [try to cheat the vault](https://w0lfyo.github.io/spillway/#/cheat): four attacks, refused on the live contracts while you watch.
+Or [try to cheat the vault](https://w0lfyo.github.io/spillway/#/cheat): four attacks, each refused by the live contracts or the network while you watch. Three are simulated on the live state, the last is really sent.
 
 <a href="https://w0lfyo.github.io/spillway/#/pay">
   <picture>

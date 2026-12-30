@@ -62,9 +62,9 @@ export function GuardsCard({ vault, account }: { vault?: VaultState; account?: A
           </div>
         </Check>
       )}
-      <Check state={firstNav ? "ok" : state(navMove)}>
+      <Check state={firstNav ? "unknown" : state(navMove)}>
         NAV move since the previous one:{" "}
-        {firstNav ? "none, it is the first" : navMove.value === undefined ? "–" : formatBps(navMove.value, 3)} (limit{" "}
+        {firstNav ? "nothing to compare yet, it is the first" : navMove.value === undefined ? "–" : formatBps(navMove.value, 3)} (limit{" "}
         {navMove.limit === undefined ? "–" : formatBps(navMove.limit)})
       </Check>
       {!proven && (

@@ -74,8 +74,8 @@ pub const MAX_HISTORY: u32 = 30;
 /// are forgotten, so that their keys no longer count.
 pub const MAX_COMMITTEES: u32 = 2;
 /// Oldest block a price is read from, in seconds: the time a committee is in
-/// office. Validators who left longer ago cannot sign a price, even if nobody
-/// has brought the committees that came after them.
+/// office. It does not bound `advance`: when nobody brings the next committee,
+/// those of the last one known keep the power to name it (decision 0013).
 pub const MAX_BLOCK_AGE: u64 = SLOTS_PER_PERIOD * SECONDS_PER_SLOT;
 
 /// About 30 days of ledgers at 5 seconds per ledger.

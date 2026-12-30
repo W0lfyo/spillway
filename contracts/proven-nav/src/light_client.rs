@@ -173,7 +173,7 @@ pub(crate) fn verify(
     }
 
     // A block names only older ones as final. Without this check, validators
-    // who left could sign an old header that names a recent one.
+    // who left could get a price from one old header that names a recent one.
     let finalized_slot = finalized.slot();
     let place = places(config, attested_slot).finalized;
     let state = root_from(e, finalized.root(e), &block.finality_branch, place)?;
